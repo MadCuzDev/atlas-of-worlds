@@ -1,4 +1,4 @@
-const treeView={selection:'',option:'',zoom:.55,query:'',scroll:null,center:null};
+const treeView={selection:'',option:'',zoom:.5,query:'',scroll:null,center:null};
 const passiveKind={start:'Class Start',small:'Small Passive',notable:'Notable',mastery:'Mastery',keystone:'Keystone',socket:'Jewel Socket'};
 let passiveTooltipAnchor=null, passiveTooltipDismiss;
 const passiveNodeSelector='[data-action="tree-node"]';
@@ -125,21 +125,112 @@ function treeDetails(){
  ${blocked?`<p class="treeCopy">${escapeHTML(blocked)}</p>`:''}
  ${reference?`<div class="treeReference">${reference}</div>`:''}`;
 }
+let treeArtApplied=false;
+function treeArtReady(){return typeof TREE_IMAGES==='object'&&TREE_IMAGES.line}
+function applyTreeArt(){
+ if(treeArtApplied||!treeArtReady())return;
+ const style=document.documentElement.style;
+ for(const [key,image] of Object.entries(TREE_IMAGES))style.setProperty('--tree-'+key,'url("'+image+'")');
+ treeArtApplied=true;
+}
+function nodeArt(node,used,available){
+ const art=PASSIVE_ART,lit=used||available;
+ const plate=(rect,sheet,cls)=>{
+  const [w,h]=art.sheetSize[sheet];
+  return '<i class="'+cls+'" style="width:'+rect[2]+'px;height:'+rect[3]+'px;background-image:var(--tree-'+sheet+');background-size:'+w+'px '+h+'px;background-position:'+(-rect[0])+'px '+(-rect[1])+'px"></i>';
+ };
+ let icon=null,frame=null;
+ switch(node.kind){
+  case 'small':{
+   const rect=art.coords[lit?'small':'smallOff'][node.sprite];
+   if(!rect)return null;
+   icon=plate(rect,lit?'skills':'skillsOff','nodeIcon');
+   frame=plate(art.frame[lit?'PSSkillFrameActive':'PSSkillFrame'],'frame','nodeFrame');
+   break;
+  }
+  case 'notable':{
+   const rect=art.coords[lit?'notable':'notableOff'][node.sprite];
+   if(!rect)return null;
+   icon=plate(rect,lit?'skills':'skillsOff','nodeIcon');
+   frame=plate(art.frame['NotableFrame'+(used?'Allocated':available?'CanAllocate':'Unallocated')],'frame','nodeFrame');
+   break;
+  }
+  case 'keystone':{
+   const rect=art.coords[lit?'keystone':'keystoneOff'][node.sprite];
+   if(!rect)return null;
+   icon=plate(rect,lit?'skills':'skillsOff','nodeIcon');
+   frame=plate(art.frame['KeystoneFrame'+(used?'Allocated':available?'CanAllocate':'Unallocated')],'frame','nodeFrame');
+   break;
+  }
+  case 'mastery':{
+   if(used&&art.coords.mastery[node.sprite])icon=plate(art.coords.mastery[node.sprite],'mastery','nodeIcon');
+   else if(art.coords.masteryOff[node.spriteOff])icon=plate(art.coords.masteryOff[node.spriteOff],'masteryOff','nodeIcon');
+   else if(art.coords.mastery[node.sprite])icon=plate(art.coords.mastery[node.sprite],'mastery','nodeIcon');
+   else return null;
+   break;
+  }
+  case 'socket':
+   icon=plate(art.jewel.JewelSocketActiveBlue,'jewel','nodeIcon');
+   break;
+  case 'start':{
+   const rect=art.start['center'+node.classId];
+   if(!rect)return null;
+   icon=plate(rect,'groupBg','nodeIcon');
+   break;
+  }
+  default:return null;
+ }
+ const box=(...rects)=>rects.filter(Boolean).reduce(([w,h],rect)=>[Math.max(w,rect[0]),Math.max(h,rect[1])],[0,0]);
+ const sizes=[];
+ if(icon)sizes.push(icon.match(/width:(\d+)px;height:(\d+)px/).slice(1,3).map(Number));
+ if(frame)sizes.push(frame.match(/width:(\d+)px;height:(\d+)px/).slice(1,3).map(Number));
+ const [w,h]=box(...sizes);
+ return {html:(icon||'')+(frame||''),width:w,height:h};
+}
 function treeNodes(){
  const tree=state.passiveTree, n=treeSelected(), route=passiveRoute(n.id);
  const onRoute=new Set(route), allocated=new Set(tree.allocated), root=passiveStartId(tree);
  const query=treeView.query.trim().toLowerCase();
+ const art=treeArtReady();
  return Object.values(PASSIVE_NODES).map(node=>{
   const used=allocated.has(node.id)||node.id===root;
   const available=node.kind==='start'?false:node.links.some(id=>id===root||allocated.has(id));
   const match=query&&(node.name.toLowerCase().includes(query)||passiveNodeLines(node).some(s=>s.toLowerCase().includes(query)));
   const kind=passiveKind[node.kind], title=node.name+' · '+kind;
-  const icon=node.kind==='start'?PASSIVE_CLASSES[node.classId].name[0]:node.icon;
   const socketed=node.kind==='socket'&&tree.socketed[node.id];
   const label=node.kind==='start'||node.kind==='keystone'?node.name:'';
-  return `<button type="button" data-action="tree-node" data-value="${node.id}" class="treeNode node-${node.kind} hue-${node.color} ${used?'is-allocated':available?'is-reachable':''} ${onRoute.has(node.id)?'is-route':''} ${node.id===n.id?'is-selected':''} ${match?'is-match':''} ${pobPreview.highlights.has(node.id)?'is-pob-match':''}" aria-label="${escapeHTML(title)}${used?', allocated':''}" aria-pressed="${node.id===n.id}" style="left:${node.x}px;top:${node.y}px">
-  <span aria-hidden="true">${socketed?'♦':icon}</span>${label?`<small aria-hidden="true">${escapeHTML(label)}</small>`:''}</button>`;
+  const painted=art?nodeArt(node,used,available):null;
+  const body=painted?painted.html+(socketed?'<i class="nodeSocketed" aria-hidden="true">♦</i>':''):
+   '<span aria-hidden="true">'+(socketed?'♦':node.icon)+'</span>';
+  const box=painted?'width:'+painted.width+'px;height:'+painted.height+'px;':'';
+  return '<button type="button" data-action="tree-node" data-value="'+node.id+'" class="treeNode node-'+node.kind+' hue-'+node.color+' '+(used?'is-allocated':available?'is-reachable':'')+' '+(onRoute.has(node.id)?'is-route':'')+' '+(node.id===n.id?'is-selected':'')+' '+(match?'is-match':'')+' '+(pobPreview.highlights.has(node.id)?'is-pob-match':'')+'" aria-label="'+escapeHTML(title)+(used?', allocated':'')+'" aria-pressed="'+(node.id===n.id)+'" style="left:'+node.x+'px;top:'+node.y+'px;'+box+'">'+
+   body+(label?'<small aria-hidden="true">'+escapeHTML(label)+'</small>':'')+'</button>';
  }).join('');
+}
+function treeArtDefs(){
+ const art=PASSIVE_ART, [lw,lh]=art.sheetSize.line, [gw,gh]=art.sheetSize.groupBg, [bw,bh]=art.sheetSize.bg;
+ const symbol=(id,src,rect)=>'<symbol id="'+id+'" viewBox="'+rect[0]+' '+rect[1]+' '+rect[2]+' '+rect[3]+'"'+(src==='line'?' preserveAspectRatio="none"':'')+'><use href="#treeImg-'+src+'"/></symbol>';
+ return '<defs>'+
+  '<pattern id="boardBg" width="'+bw+'" height="'+bh+'" patternUnits="userSpaceOnUse"><image href="'+TREE_IMAGES.bg+'" width="'+bw+'" height="'+bh+'"/></pattern>'+
+  '<image id="treeImg-line" href="'+TREE_IMAGES.line+'" width="'+lw+'" height="'+lh+'"/>'+
+  Object.entries(art.line).map(([key,rect])=>symbol('line-'+key,'line',rect)).join('')+
+  '<image id="treeImg-groupBg" href="'+TREE_IMAGES.groupBg+'" width="'+gw+'" height="'+gh+'"/>'+
+  Object.entries(art.groupBgKeys).map(([key,rect])=>symbol('bg-'+key,'groupBg',rect)).join('')+
+  '</defs>'+
+  '<rect width="'+PASSIVE_BOARD.width+'" height="'+PASSIVE_BOARD.height+'" fill="url(#boardBg)"/>'+
+  '<g>'+art.groupBgs.map(g=>'<use href="#bg-'+g.i+'" x="'+g.x+'" y="'+g.y+'" width="'+g.w+'" height="'+g.h+'"/>').join('')+'</g>';
+}
+function straightEdgeUse(edge,symbol){
+ const [ax,ay,bx,by]=edge.p;
+ const length=Math.hypot(bx-ax,by-ay);
+ if(length<1)return '';
+ const mx=(ax+bx)/2,my=(ay+by)/2,angle=Math.atan2(by-ay,bx-ax)*180/Math.PI;
+ return '<use href="#'+symbol+'" x="'+(mx-length/2)+'" y="'+(my-8.5)+'" width="'+length+'" height="17" transform="rotate('+angle+' '+mx+' '+my+')"/>';
+}
+function edgePath(edge){
+ if(edge.d)return '<path d="'+edge.d+'"/>';
+ const [ax,ay,bx,by]=edge.p;
+ return '<path d="M'+ax+' '+ay+' L'+bx+' '+by+'"/>';
 }
 function treeEdges(){
  const tree=state.passiveTree, used=new Set([passiveStartId(tree),...tree.allocated]);
@@ -148,12 +239,22 @@ function treeEdges(){
  for(const edge of PASSIVE_TREE.edges){
   const active=used.has(edge.a)&&used.has(edge.b);
   const preview=(planned.has(edge.a)&&(used.has(edge.b)||planned.has(edge.b)))||(planned.has(edge.b)&&used.has(edge.a));
-  groups[active?'allocated':preview?'planned':'idle'].push(edge.d);
+  groups[active?'allocated':preview?'planned':'idle'].push(edge);
  }
- return Object.entries(groups).filter(([,paths])=>paths.length).map(([kind,paths])=>
-  `<g class="edge-${kind}">${paths.map(d=>'<path d="'+d+'"/>').join('')}</g>`).join('');
+ const art=treeArtReady();
+ const symbols={allocated:'line-Active',planned:'line-Intermediate',idle:'line-Normal'};
+ let out=art?treeArtDefs():'';
+ for(const [kind,edges] of Object.entries(groups)){
+  if(!edges.length)continue;
+  out+='<g class="edge-'+kind+'">'+edges.map(edge=>{
+   if(art&&edge.p)return straightEdgeUse(edge,symbols[kind]);
+   return edgePath(edge);
+  }).join('')+'</g>';
+ }
+ return out;
 }
 function passiveScreen(){
+ applyTreeArt();
  const tree=state.passiveTree, [questPoints]=passiveQuestTotals(), points=passivePoints();
  return `<header class="passiveHeader"><div><h1>Passive Skill Tree</h1><p>The official passive tree: ${Object.keys(PASSIVE_NODES).length.toLocaleString('en-US')} passives from the ${POE_PASSIVE_REFERENCE.share.version.replaceAll('_','.')} export. Allocate connected passives from your class start.</p></div>
  <div class="passiveCounts"><div><strong>${points}</strong><span>Skill points</span></div><div><strong>${refundBalance()}</strong><span>Refund points</span></div><div><strong>${fmt(amount('regret'))}</strong><span>Orbs of Regret</span></div></div></header>
@@ -194,14 +295,14 @@ function treeZoom(mode,anchor){
  const old=treeView.zoom;
  const zoom=mode==='fit'?Math.min(viewport.clientWidth/PASSIVE_BOARD.width,viewport.clientHeight/PASSIVE_BOARD.height)*.98:
   old*(mode==='in'?1.25:.8);
- treeView.zoom=clamp(zoom,.08,1.8);
+ treeView.zoom=clamp(zoom,.03,1.5);
  const x=anchor?.x??viewport.clientWidth/2,y=anchor?.y??viewport.clientHeight/2;
  const scale=$('#treeScale');
  const left=(viewport.scrollLeft+x-scale.offsetLeft)*treeView.zoom/old-x,top=(viewport.scrollTop+y)*treeView.zoom/old-y;
  scale.style.width=PASSIVE_BOARD.width*treeView.zoom+'px';scale.style.height=PASSIVE_BOARD.height*treeView.zoom+'px';
  const board=$('#treeBoard');
  board.style.transform='scale('+treeView.zoom+')';
- board.classList.toggle('is-overview',treeView.zoom<.3);
+ board.classList.toggle('is-overview',treeView.zoom<.15);
  viewport.scrollLeft=mode==='fit'?0:left+scale.offsetLeft;viewport.scrollTop=mode==='fit'?0:top;
  treeRememberScroll();
 }

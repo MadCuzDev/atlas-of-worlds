@@ -10,11 +10,12 @@ Open `dist/index.html` in a browser to play. To rebuild after editing, run `pyth
 - `src/engine.js` contains campaign, combat, item, crafting, map, and save logic.
 - `src/passives.js` builds the playable graph from `src/passive-tree.js` and defines the allocation rules.
 - `src/passive-ui.js` renders the tree and tooltips.
-- `src/passive-tree.js` is the generated passive graph: every node with its position, and every connection with a pre-baked SVG path.
+- `src/passive-tree.js` is the generated passive graph: every node with its position and sprite keys, and every connection as an arc path or a straight segment.
+- `src/passive-art.js` is the generated sprite-sheet metadata: where each official icon, frame, connector and background sits inside the sheets in `assets/tree/`.
 - `src/passive-reference.js` contains the class metadata, supported stat values, and share-code version data extracted from GGG's export.
 - `src/pob-import.js` reads Path of Building exports and matches supported passives.
 - `src/ui.js` renders the game screens and handles player actions.
-- `assets/` contains the runtime background and its original PNG.
+- `assets/` contains the runtime background and its original PNG, and `assets/tree/` the official passive-tree sprite sheets (the export's 0.5 zoom level, re-encoded as WebP).
 
 ## Passive tree data
 
@@ -23,9 +24,11 @@ The passive tree is the official one. `data.json` in this directory is the GGG p
 To move to a newer GGG export, replace `data.json` and regenerate:
 
 ```sh
-node tools/read-passive-export.mjs            # writes src/passive-tree.js and src/passive-reference.js
+node tools/read-passive-export.mjs            # writes src/passive-tree.js, src/passive-art.js and src/passive-reference.js
 python3 build.py
 ```
+
+The tree's visuals are the official sprite sheets from the same export generation (the 0.5 zoom sheets mirrored from `web.poecdn.com` into `assets/tree/` as WebP, e.g. `https://web.poecdn.com/gen/image/WzI1.../skills.png` and its siblings). `build.py` embeds them into `dist/index.html` as data URLs so the game stays playable offline. If a newer export changes the sheets, re-download the 0.5 zoom sheets and re-encode them as WebP; `src/passive-art.js` records the coordinates the sheets must match.
 
 The generator resolves node positions with the same orbit layout Path of Building uses (`sin`/`cos` of the orbit angle times the orbit radius, with the exact 16 and 40 node angle tables), drops ascendancy, blight and proxy nodes, and keeps the official skill IDs as node IDs so Path of Building share codes and tree links match directly.
 

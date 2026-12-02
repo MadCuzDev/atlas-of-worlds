@@ -184,13 +184,18 @@ const keystoneDescriptions = {
 for (const name of Object.keys(simulatedKeystones)) keystoneLines(name);
 
 // Board scaling: orbit units to board pixels, centred on the class starts.
-const SCALE = 0.45;
+// 0.5 matches the official 0.5 zoom level, whose sprite sheets are checked
+// into assets/tree, so node art renders at its native exported size.
+const SCALE = 0.5;
 const unitPositions = new Map();
 for (const node of mainNodes) unitPositions.set(node.skill, position(node));
-let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-for (const [x, y] of unitPositions.values()) {
-  minX = Math.min(minX, x); minY = Math.min(minY, y);
-  maxX = Math.max(maxX, x); maxY = Math.max(maxY, y);
+let minX = source.min_x, minY = source.min_y, maxX = source.max_x, maxY = source.max_y;
+if (![minX, minY, maxX, maxY].every(Number.isFinite)) {
+  minX = Infinity; minY = Infinity; maxX = -Infinity; maxY = -Infinity;
+  for (const [x, y] of unitPositions.values()) {
+    minX = Math.min(minX, x); minY = Math.min(minY, y);
+    maxX = Math.max(maxX, x); maxY = Math.max(maxY, y);
+  }
 }
 const px = ([x, y]) => [Math.round((x - minX) * SCALE), Math.round((y - minY) * SCALE)];
 const board = { width: Math.ceil((maxX - minX) * SCALE), height: Math.ceil((maxY - minY) * SCALE) };
@@ -224,6 +229,8 @@ for (const node of mainNodes) {
   const cls = nearestClass([x, y]);
   const entry = { k: kind, n: node.name, x, y, c: classColors[cls] };
   if (kind === 'start') entry.cls = classOrder[node.classStartIndex];
+  if (node.icon) entry.i = node.icon;
+  if (node.isMastery && node.inactiveIcon) entry.q = node.inactiveIcon;
   const lines = statLines(node);
   const stats = simulatorStats(lines);
   if (Object.keys(stats).length) entry.s = stats;
@@ -290,9 +297,9 @@ for (const [a, b] of edgePairs.values()) {
     while (delta <= -Math.PI) delta += Math.PI * 2;
     while (delta > Math.PI) delta -= Math.PI * 2;
     const sweep = delta > 0 ? 1 : 0;
-    edges.push({ a: String(a.skill), b: String(b.skill), d: 'M' + pa[0] + ' ' + pa[1] + ' A' + radius + ' ' + radius + ' 0 0 ' + sweep + ' ' + pb[0] + ' ' + pb[1] });
+    edges.push({ a: String(a.skill), b: String(b.skill), o: a.orbit, d: 'M' + pa[0] + ' ' + pa[1] + ' A' + radius + ' ' + radius + ' 0 0 ' + sweep + ' ' + pb[0] + ' ' + pb[1] });
   } else {
-    edges.push({ a: String(a.skill), b: String(b.skill), d: 'M' + pa[0] + ' ' + pa[1] + ' L' + pb[0] + ' ' + pb[1] });
+    edges.push({ a: String(a.skill), b: String(b.skill), p: [pa[0], pa[1], pb[0], pb[1]] });
   }
 }
 edges.sort((x, y) => x.a === y.a ? (x.b < y.b ? -1 : 1) : (x.a < y.a ? -1 : 1));
@@ -305,12 +312,94 @@ const share = {
   points: source.points || null
 };
 
+// Visual metadata for the official sprite sheets (assets/tree, the export's
+// 0.5 zoom level). Sprites are keyed by the same icon paths stored on nodes.
+const ZOOM = '0.5';
+function spriteTable(key) {
+  const sheet = source.sprites[key] && source.sprites[key][ZOOM];
+  if (!sheet) throw new Error('Missing sprite sheet ' + key + ' at zoom ' + ZOOM);
+  return sheet;
+}
+function rectOf(sheet, icon) {
+  const rect = sheet.coords[icon];
+  if (!rect) throw new Error('Sprite ' + icon + ' missing from sheet at zoom ' + ZOOM);
+  return [rect.x, rect.y, rect.w, rect.h];
+}
+const sheets = {};
+const sheetFor = key => {
+  const sheet = spriteTable(key);
+  sheets[key] = [sheet.w, sheet.h];
+  return sheet;
+};
+const activeSkills = sheetFor('normalActive');
+sheetFor('notableActive');
+sheetFor('keystoneActive');
+const disabledSkills = sheetFor('normalInactive');
+sheetFor('notableInactive');
+sheetFor('keystoneInactive');
+const masterySheet = sheetFor('mastery');
+const masteryOffSheet = sheetFor('masteryInactive');
+const frameSheet = sheetFor('frame');
+const jewelSheet = sheetFor('jewel');
+const startSheet = sheetFor('startNode');
+const groupSheet = sheetFor('groupBackground');
+const lineSheet = sheetFor('line');
+const backgroundSheet = sheetFor('background');
+
+const coords = { small: {}, smallOff: {}, notable: {}, notableOff: {}, keystone: {}, keystoneOff: {}, mastery: {}, masteryOff: {} };
+for (const node of mainNodes) {
+  if (node.isMastery) {
+    coords.mastery[node.icon] = rectOf(masterySheet, node.icon);
+    coords.masteryOff[node.inactiveIcon] = rectOf(masteryOffSheet, node.inactiveIcon);
+  } else if (node.isKeystone) {
+    coords.keystone[node.icon] = rectOf(spriteTable('keystoneActive'), node.icon);
+    coords.keystoneOff[node.icon] = rectOf(spriteTable('keystoneInactive'), node.icon);
+  } else if (node.isNotable) {
+    coords.notable[node.icon] = rectOf(spriteTable('notableActive'), node.icon);
+    coords.notableOff[node.icon] = rectOf(spriteTable('notableInactive'), node.icon);
+  } else if (node.classStartIndex === undefined && !node.isJewelSocket) {
+    coords.small[node.icon] = rectOf(activeSkills, node.icon);
+    coords.smallOff[node.icon] = rectOf(disabledSkills, node.icon);
+  }
+}
+const namedCoords = (sheet, keys) => Object.fromEntries(keys.map(key => [key, rectOf(sheet, key)]));
+const groupBackgrounds = [];
+for (const group of Object.values(source.groups)) {
+  if (!group.background || !group.background.image) continue;
+  const rect = groupSheet.coords[group.background.image];
+  if (!rect) throw new Error('Missing group background ' + group.background.image);
+  const [x, y] = px([group.x, group.y]);
+  groupBackgrounds.push({ i: group.background.image, x: Math.round(x - rect.w / 2), y: Math.round(y - rect.h / 2), w: rect.w, h: rect.h });
+}
+const passiveArt = {
+  sheetSize: {
+    skills: [activeSkills.w, activeSkills.h], skillsOff: [disabledSkills.w, disabledSkills.h],
+    mastery: [masterySheet.w, masterySheet.h], masteryOff: [masteryOffSheet.w, masteryOffSheet.h],
+    frame: [frameSheet.w, frameSheet.h], jewel: [jewelSheet.w, jewelSheet.h],
+    start: [startSheet.w, startSheet.h], groupBg: [groupSheet.w, groupSheet.h],
+    line: [lineSheet.w, lineSheet.h], bg: [backgroundSheet.w, backgroundSheet.h]
+  },
+  coords,
+  frame: namedCoords(frameSheet, ['PSSkillFrame', 'PSSkillFrameActive', 'PSSkillFrameHighlighted',
+    'NotableFrameUnallocated', 'NotableFrameCanAllocate', 'NotableFrameAllocated',
+    'KeystoneFrameUnallocated', 'KeystoneFrameCanAllocate', 'KeystoneFrameAllocated']),
+  jewel: namedCoords(jewelSheet, ['JewelSocketActiveBlue']),
+  start: Object.fromEntries(Object.entries(startSheet.coords).filter(([key]) => key.startsWith('center')).map(([key, rect]) => [key, [rect.x, rect.y, rect.w, rect.h]])),
+  line: { Active: rectOf(lineSheet, 'LineConnectorActive'), Normal: rectOf(lineSheet, 'LineConnectorNormal'), Intermediate: rectOf(lineSheet, 'LineConnectorIntermediate') },
+  groupBgKeys: Object.fromEntries(Object.entries(groupSheet.coords).map(([key, rect]) => [key, [rect.x, rect.y, rect.w, rect.h]])),
+  groupBgs: groupBackgrounds
+};
+
 writeFileSync(path.join(root, 'src', 'passive-reference.js'),
   'const POE_PASSIVE_REFERENCE=' + JSON.stringify({ classes, keystoneValues, share }, null, 2) + ';\n', 'utf8');
 writeFileSync(path.join(root, 'src', 'passive-tree.js'),
   '// Generated from the official GGG passive tree export data.json by tools/read-passive-export.mjs.\n' +
   '// Do not edit; regenerate instead. Export sha256 ' + hash + '.\n' +
   'const PASSIVE_TREE=' + JSON.stringify({ board, nodes: outNodes, edges }) + ';\n', 'utf8');
+writeFileSync(path.join(root, 'src', 'passive-art.js'),
+  '// Generated from the official GGG passive tree export data.json by tools/read-passive-export.mjs.\n' +
+  '// Sprite rectangles for the official sheets in assets/tree (0.5 zoom level). Do not edit.\n' +
+  'const PASSIVE_ART=' + JSON.stringify(passiveArt) + ';\n', 'utf8');
 
 const counts = {};
 for (const entry of Object.values(outNodes)) counts[entry.k] = (counts[entry.k] || 0) + 1;

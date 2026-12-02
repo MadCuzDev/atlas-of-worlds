@@ -45,6 +45,8 @@ function createPassiveGraph(){
    text:entry.l||[],links:[],icon:PASSIVE_ICONS[entry.k]
   };
   if(entry.cls)nodes[id].classId=entry.cls;
+  if(entry.i)nodes[id].sprite=entry.i;
+  if(entry.q)nodes[id].spriteOff=entry.q;
   if(entry.ks)nodes[id].keystone=entry.ks;
   if(entry.d)nodes[id].description=entry.d;
   if(entry.e)nodes[id].effects=entry.e.map(effect=>({id:effect.i,text:effect.t,stats:effect.s||{}}));

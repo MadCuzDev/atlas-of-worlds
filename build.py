@@ -1,4 +1,5 @@
 from base64 import b64encode
+from json import dumps
 from pathlib import Path
 
 root = Path(__file__).resolve().parent
@@ -7,11 +8,32 @@ art = b64encode((root / "assets" / "coast.webp").read_bytes()).decode("ascii")
 styles = (source / "styles.css").read_text(encoding="utf-8")
 styles += f'\n.hero{{background-image:url("data:image/webp;base64,{art}")}}\n'
 
+# Official passive-tree sprite sheets (the 0.5 zoom level of the GGG export,
+# mirrored into assets/tree) are embedded so dist/index.html stays playable
+# offline, like everything else in the build.
+tree_sheets = {
+    "skills": "skills.webp",
+    "skillsOff": "skills-disabled.webp",
+    "mastery": "mastery.webp",
+    "masteryOff": "mastery-disabled.webp",
+    "frame": "frame.webp",
+    "jewel": "jewel.webp",
+    "line": "line.webp",
+    "groupBg": "group-background.webp",
+    "bg": "background.webp",
+}
+tree_images = {
+    key: "data:image/webp;base64," + b64encode((root / "assets" / "tree" / name).read_bytes()).decode("ascii")
+    for key, name in tree_sheets.items()
+}
+
 html = (source / "game.html").read_text(encoding="utf-8")
 parts = {
     "STYLES": styles,
     "PASSIVE_REFERENCE": (source / "passive-reference.js").read_text(encoding="utf-8"),
     "PASSIVE_TREE": (source / "passive-tree.js").read_text(encoding="utf-8"),
+    "PASSIVE_ART": (source / "passive-art.js").read_text(encoding="utf-8"),
+    "TREE_IMAGES": "const TREE_IMAGES=" + dumps(tree_images, separators=(",", ":")) + ";\n",
     "PASSIVES": (source / "passives.js").read_text(encoding="utf-8"),
     "ENGINE": (source / "engine.js").read_text(encoding="utf-8"),
     "PASSIVE_UI": (source / "passive-ui.js").read_text(encoding="utf-8"),
