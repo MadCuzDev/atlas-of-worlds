@@ -1261,17 +1261,24 @@ function treeDetails(){
 }
 let treeArtApplied=false;
 function treeArtReady(){return typeof TREE_IMAGES==='object'&&TREE_IMAGES.line}
+// Each sheet's data URL goes into exactly one stylesheet rule, so a node
+// sprite is a class reference and the browser never re-parses a multi-megabyte
+// url() per element. Inline background-image here cost ~1.2s of style recalc
+// for a screenful of nodes.
 function applyTreeArt(){
  if(treeArtApplied||!treeArtReady())return;
- const style=document.documentElement.style;
- for(const [key,image] of Object.entries(TREE_IMAGES))style.setProperty('--tree-'+key,'url("'+image+'")');
+ const style=document.createElement('style');
+ style.id='treeSheetSprites';
+ style.textContent=Object.entries(TREE_IMAGES)
+  .map(([key,image])=>'.treeSheet-'+key+'{background-image:url("'+image+'")}').join('');
+ document.head.appendChild(style);
  treeArtApplied=true;
 }
 function nodeArt(node,used,available){
  const art=PASSIVE_ART,lit=used||available;
  const plate=(rect,sheet,cls)=>{
   const [w,h]=art.sheetSize[sheet];
-  return '<i class="'+cls+'" style="width:'+rect[2]+'px;height:'+rect[3]+'px;background-image:var(--tree-'+sheet+');background-size:'+w+'px '+h+'px;background-position:'+(-rect[0])+'px '+(-rect[1])+'px"></i>';
+  return '<i class="'+cls+' treeSheet-'+sheet+'" style="width:'+rect[2]+'px;height:'+rect[3]+'px;background-size:'+w+'px '+h+'px;background-position:'+(-rect[0])+'px '+(-rect[1])+'px"></i>';
  };
  let icon=null,frame=null;
  switch(node.kind){
