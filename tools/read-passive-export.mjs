@@ -297,7 +297,7 @@ for (const [a, b] of edgePairs.values()) {
     while (delta <= -Math.PI) delta += Math.PI * 2;
     while (delta > Math.PI) delta -= Math.PI * 2;
     const sweep = delta > 0 ? 1 : 0;
-    edges.push({ a: String(a.skill), b: String(b.skill), o: a.orbit, d: 'M' + pa[0] + ' ' + pa[1] + ' A' + radius + ' ' + radius + ' 0 0 ' + sweep + ' ' + pb[0] + ' ' + pb[1] });
+    edges.push({ a: String(a.skill), b: String(b.skill), o: a.orbit, p: [pa[0], pa[1], pb[0], pb[1]], d: 'M' + pa[0] + ' ' + pa[1] + ' A' + radius + ' ' + radius + ' 0 0 ' + sweep + ' ' + pb[0] + ' ' + pb[1] });
   } else {
     edges.push({ a: String(a.skill), b: String(b.skill), p: [pa[0], pa[1], pb[0], pb[1]] });
   }

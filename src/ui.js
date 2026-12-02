@@ -302,8 +302,13 @@ document.addEventListener('click',event=>{
   case 'pob-inspect':void inspectPobBuild(button);return;
   case 'pob-highlight':highlightPobBuild(value);return;
   case 'pob-clear':pobPreview.highlights.clear();update(false);return;
-  case 'tree-allocate':error=allocatePassive(value,treeView.option);break;
-  case 'tree-refund':error=refundPassive(value);treeView.option='';break;
+  case 'tree-allocate':
+  case 'tree-refund':{
+   error=action==='tree-allocate'?allocatePassive(value,treeView.option):refundPassive(value);
+   if(action==='tree-refund')treeView.option='';
+   if(error){notify(error);return;}
+   save();renderLive();refreshTreeCounters();refreshTreeSelection();return;
+  }
   case 'stash-filter':stashFilter=stashFilter==='All'?'Owned':'All';break;
   case 'settings':openDialog(settings());return;
   case 'log':openDialog(panelTitle('Activity History','✧',btn('Close','close-dialog','small'))+logPanel(30).match(/<ul[\s\S]*<\/ul>/)[0]);return;
@@ -378,7 +383,7 @@ document.addEventListener('input',event=>{
  hidePassiveTooltip();
  treeView.query=event.target.value;
  $('#treeResults').innerHTML=treeSearchResults();
- $('#treeNodes').innerHTML=treeNodes();
+ treePaint(treeVisibleBounds());
 });
 document.addEventListener('keydown',event=>{
  if(event.key==='Escape')hidePassiveTooltip();

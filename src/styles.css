@@ -54,6 +54,16 @@ dialog{width:min(530px,calc(100% - 30px));max-height:85vh;overflow:auto;border:1
 .treeNode small{position:absolute;top:calc(100% + 3px);left:50%;transform:translateX(-50%);padding:2px 4px;color:#e3ddd1;background:#172023c9;border-radius:3px;white-space:nowrap;pointer-events:none;font:700 12px var(--sans)}
 .treeNode.node-start small{color:var(--hue);font-size:13px}
 .treeBoard.is-overview .treeNode small{display:none}
+.treeBoard.is-overview .treeNode{width:22px;height:22px;background:var(--hue);opacity:.5}
+.treeBoard.is-overview .treeNode.node-socket{width:28px;height:28px;background:transparent;border:4px solid var(--hue)}
+.treeBoard.is-overview .treeNode.node-notable{width:32px;height:32px}
+.treeBoard.is-overview .treeNode.node-keystone{width:42px;height:42px}
+.treeBoard.is-overview .treeNode.node-start{width:64px;height:64px;opacity:.85}
+.treeBoard.is-overview .treeNode.is-reachable{opacity:.75}
+.treeBoard.is-overview .treeNode.is-allocated{background:var(--gold);opacity:1}
+.treeBoard.is-overview .treeNode.is-match,.treeBoard.is-overview .treeNode.is-pob-match{background:#8fd8c4;opacity:1}
+.treeBoard.is-overview .treeNode.is-route{background:#d9a567}
+.treeBoard.is-overview .treeNode.is-selected{outline:20px solid #fff;outline-offset:6px}
 .treeNode:not(.is-allocated):not(.is-reachable) .nodeIcon{filter:grayscale(.75) brightness(.55)}
 .treeNode.node-start:not(.is-allocated) .nodeIcon{filter:grayscale(.55) brightness(.5)}
 .treeNode.is-allocated .nodeIcon{filter:drop-shadow(0 0 6px #f2c07a80) brightness(1.08)}
