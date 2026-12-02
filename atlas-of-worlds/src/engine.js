@@ -1,0 +1,652 @@
+'use strict';
+const ROMAN=['I','II','III','IV','V','VI','VII','VIII','IX','X'];
+const CAMPAIGN = ROMAN.map(n=>['Act '+n,'Act '+n+' · Area','Act '+n+' · Boss','Clear two areas and defeat the act boss to progress.']);
+const BOSSES = [
+ ['The Black Star',5,'polaric',5200,2100,'Polaric Void'],
+ ['The Infinite Hunger',8,'writhing',11200,4200,'Seething Chyme'],
+ ['The Searing Exarch',11,'incandescent',24000,7800,'Absence of Patience and Wisdom'],
+ ['The Eater of Worlds',14,'screaming',42000,12000,'Absence of Symmetry and Harmony'],
+ ['The Maven',17,'maven',70000,17000,'Absence of Mercy and Empathy']
+];
+const MAPS = ['Beach Map','Dunes Map','Jungle Valley Map','Atoll Map','Cemetery Map','City Square Map','Crimson Temple Map','Burial Chambers Map','Strand Map','Mesa Map','Coves Map','Bog Map','Tower Map','Tropical Island Map','Defiled Cathedral Map','Glacier Map','Abomination Map'];
+const CURRENCY = {
+ spark:["Orb of Transmutation",'✦','blue',0,1], shift:["Orb of Alteration",'◈','gray',0,1], bind:["Orb of Binding",'✧','green',0,1],
+ gild:["Orb of Alchemy",'◉','gold',0,2], flux:["Chaos Orb",'✺','red',0,2], chisel:["Blacksmith's Whetstone",'⟐','gray',0,1],
+ purge:["Orb of Scouring",'◇','gray',0,2], augment:["Orb of Augmentation",'✚','blue',1,2], chance:["Orb of Chance",'☄','violet',1,2],
+ gem:["Jeweller's Orb",'◬','blue',1,2], dye:["Chromatic Orb",'◒','violet',2,2], thread:["Orb of Fusing",'⛓','gray',2,2],
+ regal:["Regal Orb",'♜','gold',3,2], essence:["Deafening Essence of Greed",'◆','red',3,3], annul:["Orb of Annulment",'⊖','gray',4,3],
+ fossil:["Jagged Fossil",'⟡','green',4,3], catalyst:["Prismatic Catalyst",'✣','gold',5,3], vaal:["Vaal Orb",'⬗','red',6,4],
+ life:["Wild Crystallised Lifeforce",'❋','green',6,4], exalt:["Exalted Orb",'❈','gold',8,4],
+ divine:["Divine Orb",'☼','violet',9,4], mirror:["Mirror of Kalandra",'◐','blue',19,8],
+ fracture:["Fracturing Orb",'▣','blue',12,6], influence:["Crusader's Exalted Orb",'☽','violet',13,6], awakener:["Awakener's Orb",'✥','violet',15,7],
+ veil:["Veiled Exalted Orb",'☁','gray',10,4], eldritch:["Lesser Eldritch Ichor",'⌖','blue',11,5], ember:["Lesser Eldritch Ember",'☀','red',11,5],
+ temper:["Tempering Orb",'♦','red',14,5], tailoring:["Tailoring Orb",'▧','green',14,5], compass:["Cartographer's Chisel",'◩','gray',10,2],
+ scarabH:["Ambush Scarab",'♜','gold',10,3], scarabF:["Essence Scarab",'✹','red',10,3], scarabA:["Domination Scarab",'❖','green',10,3],
+ imprint:["Craicic Chimeral",'◌','green',8,4], split:["Fenumal Plagued Arachnid",'◫','gray',13,5],
+ scrap:["Armourer's Scrap",'▤','gray',0,2], resonator:['Primitive Chaotic Resonator','◫','green',4,3],
+ hunter:["Hunter's Exalted Orb",'◆','green',13,6], regret:['Orb of Regret','◇','gray',3,3], unmake:['Orb of Unmaking','◇','gray',10,2],
+ taintWeapon:["Tainted Blacksmith's Whetstone",'⬗','red',11,5], taintArmour:["Tainted Armourer's Scrap",'⬗','red',11,5],
+ polaric:['Polaric Invitation','❄','blue',99,4], writhing:['Writhing Invitation','◈','blue',99,4], incandescent:['Incandescent Invitation','☀','red',99,4],
+ screaming:['Screaming Invitation','◉','blue',99,4], maven:["The Maven's Writ",'✧','violet',99,4]
+};
+const SLOT = {
+ weapon:['Weapon','⚔',['Corroded Blade','Longsword','Bastard Sword','Vaal Greatsword']],
+ helmet:['Helmet','♛',['Iron Hat','Barbute Helmet','Close Helmet','Eternal Burgonet']],
+ body:['Body armour','♜',['Simple Robe','Copper Plate','Full Plate','Astral Plate']],
+ gloves:['Gloves','✋',['Iron Gauntlets','Steel Gauntlets','Antique Gauntlets','Titan Gauntlets']],
+ boots:['Boots','♟',['Iron Greaves','Steel Greaves','Antique Greaves','Titan Greaves']],
+ ring:['Ring','◈',['Iron Ring','Coral Ring','Two-Stone Ring','Vermillion Ring']],
+ amulet:['Amulet','◇',['Amber Amulet','Jade Amulet','Turquoise Amulet','Onyx Amulet']]
+};
+// Base properties and ranges are from the linked PoEDB item pages.
+const BASES={
+ weapon:[
+  {physical:[8,16],aps:1.45,accuracy:40,level:3},{physical:[11,26],aps:1.4,accuracy:60,level:8},
+  {physical:[17,29],aps:1.45,accuracy:90,level:12},{physical:[68,142],aps:1.30,accuracy:470,level:63}
+ ],
+ helmet:[{armour:[9,13],level:1},{armour:[92,115],level:18},{armour:[130,150],level:26},{armour:[373,429],level:69}],
+ body:[{es:[14,20],level:3},{armour:[176,221],level:17},{armour:[284,319],level:28},{armour:[711,782],res:10,level:62}],
+ gloves:[{armour:[6,9],level:1},{armour:[116,127],level:35},{armour:[129,154],level:39},{armour:[242,278],level:69}],
+ boots:[{armour:[6,9],level:1},{armour:[32,42],level:9},{armour:[122,144],level:37},{armour:[241,278],level:68}],
+ ring:[{physical:[1,4],level:2},{life:25,level:4},{res:14,dualRes:true,level:20},{incLife:6,level:80}],
+ amulet:[{str:25,level:7},{dex:25,level:7},{dex:20,int:20,level:20},{str:13,dex:13,int:13,level:25}]
+};
+const average=range=>range?(range[0]+range[1])/2:0;
+function baseProperties(item){
+ const b=BASES[item.slot][item.base];
+ if(item.rarity==='relic')return ['6 Linked White Sockets','No Socket Requirements'];
+ return [
+  b.physical?'Physical Damage '+b.physical.join('–'):'',
+  b.aps?'Attacks per Second '+b.aps.toFixed(2):'',
+  b.armour?'Armour '+b.armour.join('–'):'',
+  b.es?'Energy Shield '+b.es.join('–'):'',
+  b.accuracy?'+'+b.accuracy+' to Accuracy Rating':'',
+  b.life?'+'+b.life+' to Maximum Life':'',
+  b.incLife?b.incLife+'% increased Maximum Life':'',
+  b.res?'+'+b.res+'% to '+(b.dualRes?'Fire and Lightning Resistances':'All Elemental Resistances'):'',
+  b.str?'+'+b.str+' to Strength':'',
+  b.dex?'+'+b.dex+' to Dexterity':'',
+  b.int?'+'+b.int+' to Intelligence':''
+ ].filter(Boolean);
+}
+const AFFIX = {
+ power:['Physical Damage','pre',12,'flat'], damage:['Increased Physical Damage','pre',20,'%'], life:['to Maximum Life','pre',32,'flat'], leech:['% of Physical Attack Damage Leeched as Life','pre',7,'tenths'],
+ armour:['Armour','pre',32,'flat'], ward:['Energy Shield','pre',25,'flat'], speed:['Increased Attack Speed','suf',12,'%'],
+ resist:['to all Elemental Resistances','suf',9,'%'], crit:['Increased Critical Strike Chance','suf',5,'%'], multi:['Critical Strike Multiplier','suf',15,'%'],
+ regen:['Life regenerated per second','suf',10,'flat'], loot:['Increased Rarity of Items Found','suf',8,'%']
+};
+const ATLAS = [
+ ['prospect','Twice Tempted',1,'Adds a Strongbox to your Maps.'],
+ ['swift','Supplication',1,'Adds a Shrine to your Maps.'],
+ ['shelter','Syncretism',1,'Shrines grant an additional effect.'],
+ ['forge','Prolific Essence',2,'Adds an Imprisoned Monster to your Maps.'],
+ ['hoard','Tamper-Proof',2,'Strongboxes are Rare and Corrupted.'],
+ ['lure','Amplified Energies',2,'Raises the tier of Essences in your Maps.'],
+ ['echo','Bumper Crop',3,'Harvest has a chance to spawn an extra crop.'],
+ ['bane','Secret Compartments',3,'Strongboxes have a chance to be openable again.']
+];
+const SCARABS = [['scarabH',4,'Additional Strongboxes'],['scarabF',3,'Additional Imprisoned Monsters'],['scarabA',3,'Additional Shrines']];
+function mapMechanics(m){
+ return {
+  boxes:(m.scarabs.includes('scarabH')?4:0)+(hasAtlas('prospect')?1:0),
+  essences:(m.scarabs.includes('scarabF')?3:0)+(hasAtlas('forge')?1:0),
+  shrines:(m.scarabs.includes('scarabA')?3:0)+(hasAtlas('swift')?1:0)
+ };
+}
+const SKILLS = {
+ cleave:['Cleave','A melee attack that hits enemies in an arc.',1,1,0],
+ volley:['Heavy Strike','Single-target attack with a chance to deal Double Damage.',1.27,1,-.10],
+ ward:['Perforate','Sand Stance spreads spikes over a wider area.',.98,1,.12],
+ curse:['Lacerate','Blood Stance grants a chance to cause Bleeding.',1.12,1,.02]
+};
+const SAVE_KEY='ashen-atlas-v1';
+const MAX_LEVEL=100;
+const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
+const random=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
+const pick=list=>list[random(0,list.length-1)];
+const amount=(key)=>state.cash[key] || 0;
+const give=(key,count=1)=>{state.cash[key]=amount(key)+count;};
+const spend=(key,count=1)=>{if(amount(key)<count)return false;give(key,-count);return true;};
+const clone=value=>JSON.parse(JSON.stringify(value));
+const id=()=>globalThis.crypto?.randomUUID?.() || Math.random().toString(36).slice(2);
+function makeItem(slot,ilvl,rarity='normal',starter=false){
+ const quality=0, base=starter?0:BASES[slot].findLastIndex((b,index)=>index===0||ilvl>=b.level);
+ const item={id:id(),slot,ilvl,base,rarity,quality,sockets:slot==='ring'||slot==='amulet'?0:1,links:1,
+  colors:slot==='ring'||slot==='amulet'?[]:['R'],mods:[],locks:[],implicit:[],corrupt:false};
+ if(rarity==='relic')makeTabula(item);
+ else if(rarity!=='normal')reroll(item,rarity);
+ return item;
+}
+function makeTabula(item){
+ item.base=0;item.rarity='relic';item.mods=[];item.implicit=[];item.sockets=6;item.links=6;item.colors=Array(6).fill('W');
+}
+function migrate(x){
+ if(!x||x.v!==1)return x;
+ if(!Object.hasOwn(x,'passiveTree')){
+  x.passiveTree=initialPassiveTree();
+  if(x.paths&&Object.values(x.paths).some(n=>Number.isInteger(n)&&n>0)&&Array.isArray(x.log)){
+   x.log.unshift({text:'Passive skill points are available to allocate in the new tree.',icon:'✦',tone:'gold',time:Date.now()});
+   x.log=x.log.slice(0,30);
+  }
+ }
+ delete x.paths;
+ if(x.passiveTree&&Array.isArray(x.passiveTree.allocated)&&
+  x.passiveTree.allocated.some(id=>!Object.hasOwn(PASSIVE_NODES,String(id)))){
+  const old=x.passiveTree;
+  x.passiveTree={...initialPassiveTree(),
+   classId:Object.hasOwn(PASSIVE_CLASSES,old.classId)?old.classId:'duelist',
+   jewels:Array.isArray(old.jewels)?old.jewels:[],
+   refundsSpent:Number.isInteger(old.refundsSpent)?old.refundsSpent:0};
+  if(Array.isArray(x.log)){
+   x.log.unshift({text:'The passive tree now follows the official layout. Allocated passives were refunded.',icon:'✦',tone:'gold',time:Date.now()});
+   x.log=x.log.slice(0,30);
+  }
+ }
+ if(x.terminology===2)return x;
+ for(const [k,to] of [['craft','spark'],['key','polaric'],['crest','flux']]){
+  if(x.cash?.[k])x.cash[to]=(x.cash[to]||0)+x.cash[k];
+  if(x.cash)delete x.cash[k];
+ }
+ const fix=item=>{
+  if(!item||typeof item!=='object')return;
+  if(item.influence==='Eclipse')item.influence='Crusader';
+  if(item.influence==='Converged')item.influence='Crusader and Hunter';
+  if(item.enchant==='Temper')item.enchant='Tempering Orb';
+  if(item.enchant==='Tailor')item.enchant='Tailoring Orb';
+  if(Array.isArray(item.locks))item.locks=item.locks.map(k=>k==='life'?'caster':k);
+  if(item.rarity==='relic'){
+   if(item.slot==='body'&&item.base===0)makeTabula(item);
+   else item.rarity='rare';
+  }
+  if(item.imprint&&typeof item.imprint==='object'&&!item.imprint.imprint)fix(item.imprint);
+ };
+ for(const item of Object.values(x.gear||{}))fix(item);
+ for(const item of Array.isArray(x.bag)?x.bag:[])fix(item);
+ x.terminology=2;
+ if(Array.isArray(x.log))x.log=[];
+ return x;
+}
+function starter(){
+ const time=Date.now();
+ return {v:1,terminology:2,time,act:0,clears:Array(10).fill(0),mapWins:Array(17).fill(0),bossWins:Array(5).fill(0),level:1,xp:0,skills:'cleave',passiveTree:initialPassiveTree(),
+  cash:{spark:4,shift:2,bind:2,gild:1,flux:2,chisel:5,scrap:5},gear:Object.fromEntries(Object.keys(SLOT).map(slot=>[slot,makeItem(slot,1,'normal',true)])),
+  bag:[makeItem('weapon',2),makeItem('body',2)],atlas:[],map:{tier:1,rarity:'normal',scarabs:[],quality:0,mods:[],repeat:true},active:null,
+  log:[{text:'Act I available.',icon:'⚑',tone:'blue',time},{text:'Currency available in the Stash.',icon:'◈',tone:'gold',time}],total:0};
+}
+function validSave(x){
+ const record=value=>value && typeof value==='object' && !Array.isArray(value);
+ const natural=(value,max=1e9)=>Number.isInteger(value)&&value>=0&&value<=max;
+ const numericArray=(a,len)=>Array.isArray(a)&&a.length===len&&a.every(n=>natural(n));
+ const mods=a=>Array.isArray(a)&&a.length<=8&&a.every(m=>record(m)&&Object.hasOwn(AFFIX,m.key)&&natural(m.tier,6)&&m.tier>0&&natural(m.value,1000)&&(!m.tag||['bench','fractured','implicit','veiled'].includes(m.tag))&&(!m.source||['Crusader','Hunter','Eater of Worlds','Searing Exarch'].includes(m.source)));
+ const item=(i,slot=i?.slot)=>record(i)&&i.slot===slot&&Object.hasOwn(SLOT,slot)&&typeof i.id==='string'&&/^[a-z0-9-]{1,80}$/i.test(i.id)&&natural(i.ilvl,100)&&natural(i.base,3)&&['normal','magic','rare','relic'].includes(i.rarity)&&natural(i.quality,40)&&natural(i.sockets,6)&&natural(i.links,6)&&mods(i.mods)&&mods(i.implicit)&&Array.isArray(i.colors)&&i.colors.every(c=>['R','G','B','W'].includes(c))&&Array.isArray(i.locks)&&i.locks.every(l=>['pre','suf','attack','caster','multi'].includes(l))&&(!i.influence||['Crusader','Hunter','Crusader and Hunter'].includes(i.influence))&&(!i.enchant||['Tempering Orb','Tailoring Orb'].includes(i.enchant))&&(!i.imprint||(record(i.imprint)&&!i.imprint.imprint&&item(i.imprint,slot)))&&(!i.corrupt||i.corrupt===true);
+ const map=m=>record(m)&&natural(m.tier,17)&&m.tier>=1&&['normal','magic','rare'].includes(m.rarity)&&Array.isArray(m.scarabs)&&m.scarabs.every(k=>SCARABS.some(s=>s[0]===k))&&new Set(m.scarabs).size===m.scarabs.length&&natural(m.quality,20)&&Array.isArray(m.mods)&&m.mods.every(k=>Object.hasOwn(MAP_MODS,k))&&typeof m.repeat==='boolean';
+ const encounter=e=>record(e)&&['campaign','map','boss'].includes(e.mode)&&natural(e.index,e.mode==='map'?16:e.mode==='boss'?4:9)&&Number.isFinite(e.elapsed)&&e.elapsed>=0&&(e.mode!=='map'||map(e.map));
+ return record(x)&&x.v===1&&Number.isFinite(x.time)&&natural(x.act,9)&&numericArray(x.clears,10)&&numericArray(x.mapWins,17)&&numericArray(x.bossWins,5)&&natural(x.level,MAX_LEVEL)&&x.level>=1&&natural(x.xp)&&Object.hasOwn(SKILLS,x.skills)&&validPassiveTree(x.passiveTree,x)&&record(x.cash)&&Object.keys(x.cash).every(k=>Object.hasOwn(CURRENCY,k)&&natural(x.cash[k]))&&record(x.gear)&&Object.keys(SLOT).every(k=>item(x.gear[k],k))&&Array.isArray(x.bag)&&x.bag.length<=42&&x.bag.every(i=>item(i))&&Array.isArray(x.atlas)&&x.atlas.every(k=>ATLAS.some(a=>a[0]===k))&&new Set(x.atlas).size===x.atlas.length&&map(x.map)&&(x.active===null||encounter(x.active))&&Array.isArray(x.log)&&x.log.length<=30&&x.log.every(l=>record(l)&&typeof l.text==='string'&&typeof l.icon==='string'&&['blue','red','green','gold'].includes(l.tone)&&Number.isFinite(l.time)&&Math.abs(l.time)<8.64e15)&&natural(x.total);
+}
+function restore(){
+ try{const raw=migrate(JSON.parse(localStorage.getItem(SAVE_KEY)));if(validSave(raw))return raw;}catch(e){}
+ return starter();
+}
+let storageOK=true;
+function save(){
+ state.time=Date.now();
+ try{localStorage.setItem(SAVE_KEY,JSON.stringify(state));storageOK=true;}catch(e){storageOK=false;}
+}
+function log(text,icon='✦',tone='gold'){
+ state.log.unshift({text,icon,tone,time:Date.now()});
+ if(state.log.length>30)state.log.pop();
+}
+function actComplete(i){return state.clears[i]>=3;}
+function campaignDone(){return actComplete(9);}
+function actUnlocked(i){return i===0 || actComplete(i-1);}
+function tierUnlocked(tier){return tier===1 || state.mapWins[tier-2]>0;}
+function atlasPoints(){return state.mapWins.filter(Boolean).length-state.atlas.reduce((sum,k)=>sum+ATLAS.find(a=>a[0]===k)[2],0);}
+function hasAtlas(key){return state.atlas.includes(key);}
+function affixCap(item,side){return item.rarity==='magic'?1:item.rarity==='normal'?0:3-(side==='suf'?item.locks.length:0);}
+function locked(item,mod){return mod.tag==='fractured'||item.locks.includes(AFFIX[mod.key][1]);}
+function rollMod(item,key,tag){
+ const maxTier=clamp(6-Math.floor((item.ilvl-1)/16),1,6);
+ const tier=random(maxTier,Math.min(6,maxTier+2));
+ const value=Math.round(AFFIX[key][2]*(7-tier)*random(85,115)/100);
+ return {key,tier,value,...(tag?{tag}:{})};
+}
+function affixPool(item,side,bias){
+ return Object.keys(AFFIX).filter(key=> {
+  const [name,type]=AFFIX[key];
+  return (!side||type===side)&&!item.mods.some(m=>m.key===key)&&item.mods.filter(m=>AFFIX[m.key][1]===type).length<affixCap(item,type)&&
+   !(item.locks.includes('attack')&&['power','damage','speed','crit','multi','leech'].includes(key))&&!(item.locks.includes('caster')&&['ward'].includes(key))&&
+   (!['power','leech'].includes(key)||['weapon','ring','amulet'].includes(item.slot))&&(!bias||bias(key));
+ });
+}
+function addMod(item,bias,tag){
+ const pool=affixPool(item,null,bias);
+ if(!pool.length)return false;
+ const mod=rollMod(item,pick(pool),tag);
+ item.mods.push(mod);
+ return true;
+}
+function reroll(item,rarity,count,forced,bias){
+ item.mods=item.mods.filter(mod=>locked(item,mod));
+ item.rarity=rarity;
+ if(forced&&!item.mods.some(m=>m.key===forced)&&affixPool(item,null,k=>k===forced).length)item.mods.push(rollMod(item,forced));
+ const target=count??(rarity==='magic'?random(1,2):rarity==='normal'?0:random(4,6));
+ while(item.mods.length<target){
+  if(bias&&Math.random()<.75&&addMod(item,bias))continue;
+  if(!addMod(item))break;
+ }
+ item.locks=[];
+}
+function revealName(item){
+ return item.rarity==='relic'?'Tabula Rasa':SLOT[item.slot][2][item.base];
+}
+function rarityLabel(item){return {normal:'Normal',magic:'Magic',rare:'Rare',relic:'Unique'}[item.rarity];}
+function poeUrl(name){
+ return 'https://poedb.tw/us/'+encodeURIComponent(name.replaceAll("'",'').replaceAll(' ','_'));
+}
+function currencyUrl(key){
+ if(['scarabH','scarabF','scarabA'].includes(key))return 'https://poedb.tw/us/Fragment_Stash_Tab';
+ if(key==='imprint')return poeUrl('Imprint');
+ return poeUrl(CURRENCY[key][0]);
+}
+function itemDescription(item){return [
+ rarityLabel(item)+' · Item level '+item.ilvl,
+ item.quality?'+'+item.quality+'% quality':'',
+ item.sockets?item.sockets+(item.sockets===1?' socket':' sockets')+' · '+item.links+' linked':'',
+ item.influence?item.influence+' influence':'',
+ item.enchant?'Enchanted':'',
+ item.catalyst?'Resistance quality '+item.catalyst+'%':'',
+ item.corrupt?'Corrupted':'',
+ item.mirrored?'Mirrored':''
+ ].filter(Boolean).join(' · ');}
+function build(gear=state.gear,tree=state.passiveTree){
+ const {values:p,keystones}=passiveTotals(tree);
+ const mod=key=>p[key]||0;
+ let strength=mod('str'),dexterity=mod('dex'),intelligence=mod('int'),baseAccuracy=0,bootGloveArmour=0,helmetES=0;
+ let bodyHasLife=false;
+ const a=Object.fromEntries(Object.keys(AFFIX).map(k=>[k,0]));
+ let support=0,socketGuard=0,basePower=0,baseArmour=0,baseLife=0,baseES=0,lifeIncrease=0,attackRate=1.45;
+ for(const item of Object.values(gear)){
+  if(item.rarity!=='relic'){
+   const base=BASES[item.slot][item.base];
+   const quality=1+item.quality/100;
+   basePower+=average(base.physical)*quality;
+   baseArmour+=average(base.armour)*quality;
+   baseLife+=base.life||0;
+   strength+=base.str||0;dexterity+=base.dex||0;intelligence+=base.int||0;
+   baseAccuracy+=base.accuracy||0;
+   if(item.slot==='boots'||item.slot==='gloves')bootGloveArmour+=average(base.armour)*quality;
+   if(item.slot==='helmet')helmetES+=average(base.es)*quality;
+   baseES+=average(base.es)*quality;
+   lifeIncrease+=base.incLife||0;
+   a.resist+=(base.res||0)*(base.dualRes?2/3:1)*(1+(item.catalyst||0)/100);
+   if(base.aps)attackRate=base.aps;
+   if(item.enchant==='Tempering Orb')basePower+=average(base.physical)*.08;
+   if(item.enchant==='Tailoring Orb')baseArmour+=average(base.armour)*.08;
+  }
+  if(item.slot==='weapon'||item.slot==='body'){
+   support+=Math.max(0,item.links-1)*.095;
+   for(const color of item.colors.slice(1,Math.min(item.links,item.sockets))){
+    if(color==='R'||color==='W')support+=.026;
+    if(color==='G'||color==='W')a.speed+=3;
+    if(color==='B'||color==='W')socketGuard+=.045;
+   }
+  }
+  for(const affix of [...item.mods,...item.implicit]){
+   if(affix.tag==='veiled')continue;
+   a[affix.key]+=affix.value*(1+(affix.key==='resist'?(item.catalyst||0)/100:0));
+   if(affix.key==='life'&&item.slot==='body')bodyHasLife=true;
+   if(affix.key==='armour'&&(item.slot==='boots'||item.slot==='gloves'))bootGloveArmour+=affix.value;
+   if(affix.key==='ward'&&item.slot==='helmet')helmetES+=affix.value;
+  }
+ }
+ const level=state.level, skill=SKILLS[state.skills];
+ const ci=keystones.has('ci'), blood=keystones.has('blood'), iron=keystones.has('iron'), acrobatics=keystones.has('acrobatics');
+ const resolute=keystones.has('resolute'), precise=keystones.has('precise');
+ const magebane=keystones.has('magebane'), unwavering=keystones.has('unwavering'), zealot=keystones.has('zealot');
+ const life=ci?1:(130+level*22+baseLife+a.life+mod('life')+Math.floor(strength/2))*
+  (1+(lifeIncrease+mod('lifePct')+(bodyHasLife?0:mod('lifeWithoutBody')))/100)*(blood?1+keystoneValues.bloodLife/100:1);
+ const accuracy=Math.max(0,(baseAccuracy+level*4+dexterity*(mod('dexAccuracy')?3:2)+mod('accuracy')+level*mod('accuracyLevel')+intelligence*mod('intAccuracy'))*(1+mod('accuracyPct')/100));
+ const enemyEvasion=14+level*2.4;
+ const hitChance=rating=>resolute?1:clamp(1.25*rating/(rating+(enemyEvasion/5)**.9),.05,1);
+ const hit=hitChance(accuracy), uniqueHit=hitChance(accuracy*(1+mod('uniqueAccuracy')/100));
+ const power=16+level*4.4+basePower+a.power;
+ // The simulator's supported base weapon types are all two-handed melee weapons.
+ const speed=attackRate*(1+(a.speed+mod('speed')+mod('twoHandSpeed')+mod('closeAttackSpeed')*2)/100);
+ const increased=1+(a.damage+mod('damage')+mod('globalDamage')+mod('meleeDamage')+mod('twoHandPhys')+mod('twoHandHit')+Math.floor(strength/5))/100;
+ const criticalScale=.05*(1+mod('crit')/100)+a.crit/100;
+ const crit=resolute||precise?0:clamp(criticalScale,0,1);
+ const critMulti=1.5+(a.multi+mod('multi'))/100;
+ const attackMore=precise&&accuracy>life?1+keystoneValues.preciseDamage/100:1;
+ const lifeCost=blood?7:0;
+ const stunLoss=unwavering?0:.04*(1-clamp(mod('avoidStun')/100,0,1))/(1+mod('stunThreshold')/100);
+ const attackBase=life>lifeCost?power*speed*increased*(1+support)*skill[2]*attackMore*(1-stunLoss):0;
+ const extraFullLifeCrit=crit?Math.min(1-crit,.05*mod('fullLifeCrit')/100):0;
+ const dps=attackBase*hit*(1+(crit+extraFullLifeCrit*.15)*(critMulti-1));
+ const dpsUnique=attackBase*uniqueHit*(1+(crit+extraFullLifeCrit*.025)*(critMulti+mod('uniqueMulti')/100-1));
+
+ const energyShield=(baseES+a.ward+mod('esFlat')+helmetES*mod('helmetES'))*(1+(mod('es')+Math.floor(intelligence/5))/100);
+ const evasionRating=(25+level*3)*(1+(mod('evasion')+mod('recentEvasion')*.65+(iron||magebane?0:Math.floor(dexterity/5)))/100);
+ const evasion=iron?0:evasionRating;
+ const evade=evasion&&!unwavering?clamp(1-1.25*(25+level*2.5)/(25+level*2.5+(evasion/5)**.9),0,.70):0;
+ const armour=(baseArmour+a.armour+mod('armourFlat')+Math.floor(strength*mod('armourPerStr'))+bootGloveArmour*mod('bootsGlovesArmour')+(iron?evasionRating:0))*(1+mod('armour')/100);
+ const reduction=clamp(armour/(armour+level*21+70),0,.90);
+ const resistPenalty=(state.clears[4]>=3?15:0)+(state.clears[9]>=3?15:0);
+ const elementalResistances=['fire','cold','lightning'].map(element=>{
+  const cap=Math.min(.90,.75+(mod('maxRes')+mod(element+'Cap'))/100);
+  return clamp((a.resist+mod('resist')+mod(element+'Res')-resistPenalty)/100,-.60,cap);
+ });
+ const resistance=elementalResistances.reduce((sum,value)=>sum+value,0)/elementalResistances.length;
+ // Combat is averaged over an encounter. Conditional full-life suppression assumes partial uptime.
+ const suppressionChance=mod('suppress')+mod('fullLifeSuppress')*.65+(magebane?Math.floor(dexterity/keystoneValues.magebaneDexterity):0);
+ const suppression=acrobatics?0:clamp(suppressionChance/100,0,1);
+ const spellDodge=acrobatics?clamp(suppressionChance*keystoneValues.acrobaticsConversion/10000,0,keystoneValues.acrobaticsCap/100):0;
+ const regeneration=a.regen+mod('regen')/100*(zealot?energyShield:life);
+ const lifeRecovery=ci?0:(zealot?0:regeneration)+Math.min(life*.2,power*speed*increased*(a.leech/1000+mod('leech')/100));
+ const rechargeUptime=.12*(1+mod('esRechargeDelay')/100);
+ const recharge=energyShield/3*rechargeUptime*(1+mod('esRecharge')/100);
+ const shieldRecovery=energyShield*mod('esRegen')/100+(zealot?regeneration:0)+recharge;
+ const recovery=Math.max(.65,1+(lifeRecovery+shieldRecovery-speed*lifeCost)/(life+energyShield));
+ const physical=.55*(1-reduction)*(1-evade)*(1-(energyShield>0?mod('fullEsPhys')*.0065:0));
+ const elemental=.39*(1-resistance)*(.4*(1-evade)+.6*(1-suppression*.5)*(1-spellDodge));
+ const chaos=ci?0:.06/life;
+ const damageRate=((physical+elemental)/(life+energyShield)+chaos)*(1-Math.min(.30,mod('extraCritReduction')/100)*.10);
+ const armourMovement=mod('ignoreArmourMovement')||!BASES.body[gear.body.base].armour||gear.body.rarity==='relic'?1:1.035;
+ const clearTimeFactor=armourMovement*(mod('extraStrike')&&state.skills==='volley'?.94:1)*(1-mod('undamagedMovement')*.004);
+ const ehp=recovery*(1+socketGuard)*skill[3]/damageRate;
+ return {dps,dpsUnique,ehp,power,speed,crit,critMulti,life,energyShield,armour,reduction,resistance,recovery,support,loot:a.loot/100,
+  strength,dexterity,intelligence,hit,accuracy,evasion,evade,suppression,spellDodge,clearTimeFactor};
+}
+const MAP_MODS={
+ hordes:['Monsters have more Life',1.29,1,1.18], fury:['Monsters deal increased Damage',1,1.25,1.20], ward:['Monsters have increased Armour',1.19,1.08,1.19],
+ storm:['Monsters deal extra Physical Damage as Lightning',1.03,1.21,1.19], thicket:['Increased Monster Pack Size',1.17,1.13,1.18], echo:['Monsters have increased Attack and Cast Speed',1.15,1.15,1.20]
+};
+function mapRoll(rarity){
+ if(rarity==='normal')return [];
+ const pool=Object.keys(MAP_MODS);
+ return Array.from({length:rarity==='magic'?random(1,2):random(4,6)},()=>pool.splice(random(0,pool.length-1),1)[0]);
+}
+const MAP_COST={normal:null,magic:'spark',rare:'gild'};
+function mapPrice(m){return [[MAP_COST[m.rarity],1],['compass',m.quality/5],...m.scarabs.map(k=>[k,1])].filter(([k,n])=>k&&n);}
+function encounterData(mode,index,m=state.map,stats=build()){
+ const activeMap=mode==='map';
+ let name, area, hp, pressure, reward, stage, typical, floor;
+ if(mode==='campaign'){
+  const act=CAMPAIGN[index];
+  const boss=state.clears[index]===2;
+  name=boss?act[2]:act[1];area=boss?'Act boss':'Campaign zone';
+  hp=620*1.42**index*(boss?1.29:1);pressure=118*1.31**index*(boss?1.28:1);
+  reward=2.1+index*.48+(boss?1:0);stage=index;typical=12;floor=5;
+ }else if(activeMap){
+  name=MAPS[index];area='Tier '+m.tier+' · '+m.rarity;
+  hp=15000*1.165**index;pressure=2150*1.16**index;reward=6.9+index*.64;stage=10+Math.floor(index*.58);typical=15;floor=6;
+  for(const key of m.mods){const [,h,p,r]=MAP_MODS[key];hp*=h;pressure*=p;reward*=r;}
+  const {boxes,essences}=mapMechanics(m);
+  reward*=1+m.quality/100+boxes*(hasAtlas('hoard')?.19:.12)+(hasAtlas('bane')?boxes*.025:0);
+  hp*=1+boxes*.025+essences*.045;
+ }else{
+  const [boss,,,reqDps,reqEhp,zone]=BOSSES[index];
+  name=boss;area=zone;hp=reqDps*12;pressure=reqEhp;reward=20+index*9;stage=12+index*2;typical=18;floor=8;
+ }
+ const shrines=activeMap?mapMechanics(m).shrines:0;
+ const shrineEffect=activeMap&&hasAtlas('shelter')?1.5:1;
+ const uniqueBoss=mode==='boss'||(mode==='campaign'&&state.clears[index]===2);
+ const dps=(uniqueBoss?stats.dpsUnique:stats.dps)*(1+shrines*.07*shrineEffect);
+ const ehp=stats.ehp*(1+shrines*.045*shrineEffect);
+ const time=clamp(hp/dps,floor,typical*12)*(1-SKILLS[state.skills][4])*(uniqueBoss?1:stats.clearTimeFactor);
+ const survival=dps>0?ehp/(pressure*Math.max(1,(time/typical)**.57)):0;
+ return {name,area,hp,pressure,reward,stage,time,survival,dps,ehp};
+}
+function start(mode,index,map=state.map){
+ if(state.active)return 'Leave the current area first.';
+ if(mode==='campaign'&&!actUnlocked(index))return 'Complete the previous act to unlock this one.';
+ if(mode!=='campaign'&&!campaignDone())return 'Complete Act X to unlock the endgame.';
+ if(mode==='map'){
+  if(!tierUnlocked(index+1))return 'Clear the previous map tier first.';
+  const cost=mapPrice(map);
+  const missing=cost.find(([key,count])=>amount(key)<count);
+  if(missing)return 'You need '+missing[1]+' '+CURRENCY[missing[0]][0]+'.';
+  for(const [key,n] of cost)spend(key,n);
+ }
+ if(mode==='boss'){
+  const [,tier,invitation]=BOSSES[index];
+  if(!state.mapWins[tier-1])return 'Clear tier '+tier+' first.';
+  if(!spend(invitation))return 'Requires '+CURRENCY[invitation][0]+'.';
+ }
+ state.active={mode,index,elapsed:0,...(mode==='map'?{map:clone(map)}:{})};
+ log('Entered '+encounterData(mode,index,map).name+'.','⚑','blue');
+ return '';
+}
+function getXP(xp){
+ state.xp+=xp;
+ let gained=0;
+ while(state.level<MAX_LEVEL&&state.xp>=xpNeed()){
+  state.xp-=xpNeed();state.level++;gained++;
+ }
+ if(state.level>=MAX_LEVEL)state.xp=0;
+ if(gained)log('Reached level '+state.level+' · '+gained+' skill '+(gained===1?'point':'points')+' earned.','✚','green');
+}
+function xpNeed(){return Math.round(32+state.level**1.15*8);}
+function rewardItems(data,active){
+ const d=data.stage, map=active.mode==='map', boss=active.mode==='boss';
+ const weights=Object.entries(CURRENCY).filter(([k,row])=>d>=row[3]&&!['life','essence'].includes(k));
+ const preferred=['spark','shift','bind','gild','flux','chisel','scrap'];
+ const collected={};
+ function award(key,n=1){give(key,n);collected[key]=(collected[key]||0)+n;}
+ const rolls=clamp(Math.round(data.reward/2.15),1,65);
+ for(let i=0;i<rolls;i++){
+  const [key,row]=pick(weights);
+  if(Math.random()<.52||Math.random()<row[4]*.075)award(pick(preferred),random(1,Math.max(1,Math.ceil(d/8))));
+  else if(Math.random()<.55/row[4]+Math.min(.36,(d-row[3])*.025))award(key);
+  else award(pick(preferred));
+ }
+ if(map){
+  const {essences}=mapMechanics(active.map);
+  for(let i=0;i<essences;i++){
+   if(Math.random()<(hasAtlas('lure')?.85:.45))award('essence');
+  }
+  const harvest=Math.random()<.25;
+  if(harvest)award('life',random(40,90)+(hasAtlas('echo')&&Math.random()<.25?random(40,90):0));
+  for(const [,tier,key] of BOSSES)if(active.index+1===tier&&(!state.mapWins[active.index]||Math.random()<.35))award(key);
+ }
+ if(boss)award(pick(['exalt','divine','fracture','influence','hunter','awakener']));
+ if(state.clears[9]===2&&active.mode==='campaign'&&active.index===9){award('scarabH',2);award('scarabF',2);award('scarabA',2);award('compass',4);}
+ const short=Object.entries(collected).filter(([,n])=>n).slice(0,6).map(([key,n])=>n+' '+CURRENCY[key][0]).join(', ');
+ log('Loot · '+short+(Object.keys(collected).length>6?' and more.':'.'),'◆','gold');
+ if(d>=3&&state.passiveTree.jewels.length<20&&Math.random()<(map?.14:boss?.5:.09)){
+  const base=pick(Object.keys(PASSIVE_JEWELS));
+  state.passiveTree.jewels.push({id:id(),base});
+  log('Found '+PASSIVE_JEWELS[base][0]+'.','⬗','blue');
+ }
+ const dropChance=.53+(map?.18:0)+(boss?.55:0)+Math.min(.35,build().loot*.10);
+ if(!map&&!boss&&d>=3&&Math.random()<.14){give('essence');log('Found '+CURRENCY.essence[0]+'.','◆','gold');}
+ const number=(Math.random()<dropChance?1:0)+(boss?1:0);
+ for(let i=0;i<number;i++){
+  if(state.bag.length>=42)continue;
+  const slot=pick(Object.keys(SLOT)), ilvl=clamp(active.mode==='campaign'?2+active.index*7:67+active.index*(boss?4:1),1,96);
+  const rarity=boss||Math.random()<.45+Math.min(.42,d*.02+build().loot*.035)?'rare':d>1?'magic':'normal';
+  const item=makeItem(slot,ilvl,rarity);
+  item.sockets=item.sockets?random(1,socketsCap(item)):0;
+  item.links=item.sockets?random(1,item.sockets):1;
+  syncColors(item);
+  state.bag.unshift(item);log('Found '+revealName(item)+'.','⬗','blue');
+ }
+}
+function completeRun(active,data){
+ const {mode,index}=active;
+ state.active=null;
+ if(data.survival<.72){
+  log('Defeated in '+data.name+' · Improve effective health or clear speed.','✕','red');
+  return;
+ }
+ state.total++;
+ rewardItems(data,active);
+ getXP(23+data.stage*16+(mode==='boss'?130:0));
+ if(mode==='campaign'){
+  state.clears[index]++;
+  if(state.clears[index]===3){
+   const [points,refunds]=PASSIVE_QUEST_REWARDS[index];
+   log('Quest rewards · '+points+' passive skill points and '+refunds+' refund points.','✦','green');
+   log('Act '+(index+1)+' complete · '+(index===9?'Atlas unlocked.':CAMPAIGN[index+1][0]+' unlocked.'),'✧','green');
+   return;
+  }
+  state.active={mode,index,elapsed:0};
+ }else if(mode==='map'){
+  state.mapWins[index]++;
+  if(state.mapWins[index]===1)log('Tier '+(index+1)+' complete · Atlas point earned.','✧','green');
+  else log(data.name+' cleared.','✓','green');
+  if(active.map.repeat){
+   const error=start('map',index,active.map);
+   if(error)log('Repeat stopped · '+error,'■','red');
+  }
+ }else{
+  state.bossWins[index]++;
+  log(data.name+' defeated.','♜','green');
+ }
+}
+function advance(seconds){
+ let changed=false, iterations=0;
+ while(seconds>0&&state.active&&iterations<4000){
+  const active=state.active, data=encounterData(active.mode,active.index,active.map);
+  const remaining=Math.max(0,data.time-active.elapsed);
+  if(seconds<remaining){active.elapsed+=seconds;break;}
+  seconds-=remaining;
+  completeRun(active,data);changed=true;iterations++;
+ }
+ return changed;
+}
+const RECIPE_GROUPS=['Currency','Crafting Bench','Essence, Delve & Harvest','Influence & Bestiary'];
+const isRare=i=>i.rarity==='rare';
+const modSide=(i,key)=>AFFIX[key][1];
+const mutable=i=>i.mods.filter(m=>!locked(i,m));
+const socketsCap=i=>i.sockets?Math.min(['weapon','body'].includes(i.slot)?6:4,i.ilvl>=50?6:i.ilvl>=35?5:i.ilvl>=25?4:i.ilvl>=2?3:2):0;
+function syncColors(item){
+ item.colors=item.colors.slice(0,item.sockets);
+ while(item.colors.length<item.sockets)item.colors.push(pick(['R','G','B']));
+}
+function vendorReturn(item){
+ if(item.sockets===6&&item.links===6)return ['thread',20];
+ if(item.sockets===6)return ['gem',7];
+ const colors=item.colors.slice(0,item.links);
+ if(['R','G','B'].every(c=>colors.includes(c)))return ['dye',1];
+ return null;
+}
+const qcap=i=>i.rarity==='relic'?1:Math.max(1,5-Math.floor(i.ilvl/20));
+const benchRoom=(i,key)=>!i.mods.some(m=>m.key===key)&&i.mods.filter(m=>modSide(i,m.key)===modSide(i,key)).length<affixCap(i,modSide(i,key))&&i.mods.filter(m=>m.tag==='bench').length+i.locks.length<(i.locks.includes('multi')?3:1);
+const isArmour=i=>['helmet','body','gloves','boots'].includes(i.slot);
+const fractured=i=>i.mods.some(mod=>mod.tag==='fractured');
+const raiseQuality=i=>{i.quality=Math.min(20,i.quality+qcap(i));};
+const canMeta=(i,k)=>!i.locks.includes(k)&&!(k==='pre'&&i.locks.includes('suf'))&&!(k==='suf'&&i.locks.includes('pre'))&&i.mods.filter(m=>AFFIX[m.key][1]==='suf').length<affixCap(i,'suf')&&i.mods.filter(m=>m.tag==='bench').length+i.locks.length<(i.locks.includes('multi')?3:1);
+const signaturePool=(i,who)=>affixPool(i,null,k=>(who==='Crusader'?['resist','ward','armour']:['life','crit','regen']).includes(k));
+const canInfluence=(i,who)=>isRare(i)&&i.ilvl>=68&&!i.influence&&!fractured(i)&&!i.implicit.some(m=>m.source)&&signaturePool(i,who).length>0;
+function applyInfluence(item,who){
+ item.influence=who;
+ item.mods.push({...rollMod(item,pick(signaturePool(item,who))),source:who});
+}
+function awakenerDonors(item){
+ const single=i=>['Crusader','Hunter'].includes(i.influence);
+ if(!single(item))return [];
+ return state.bag.filter(i=>i.slot===item.slot&&i!==item&&single(i)&&i.influence!==item.influence&&!i.corrupt&&!i.mirrored);
+}
+const canEldritch=i=>isArmour(i)&&!i.influence&&i.rarity!=='relic';
+function applyEldritch(i,source){
+ const other=source==='Eater of Worlds'?'Searing Exarch':'Eater of Worlds';
+ const pools=source==='Eater of Worlds'?{helmet:['regen','ward'],body:['life','armour'],gloves:['speed','damage'],boots:['regen','ward']}:
+  {helmet:['resist','regen'],body:['armour','resist'],gloves:['speed','crit'],boots:['resist','regen']};
+ i.implicit=i.implicit.filter(m=>m.source===other);
+ const key=pick(pools[i.slot]),mod=rollMod({...i,ilvl:1},key,'implicit');
+ i.implicit.push({...mod,source,tier:6});
+}
+function enchant(i,name){
+ i.enchant=name;
+ if(i.sockets&&Math.random()<.20){
+  i.sockets=random(1,socketsCap(i));i.links=random(1,i.sockets);syncColors(i);
+ }
+}
+const recipe=(group,name,desc,cost,valid,apply,target='regular')=>({group,name,desc,cost,valid,apply,target});
+function canCraft(item,recipe,donor){
+ return !!recipe&&!item.mirrored&&(recipe.target==='corrupted'?Boolean(item.corrupt):!item.corrupt)&&recipe.valid(item,donor);
+}
+const RECIPES=[
+ recipe('Currency','Orb of Transmutation','Upgrade a normal item to magic and roll modifiers.',{spark:1},i=>i.rarity==='normal',i=>reroll(i,'magic')),
+ recipe('Currency','Orb of Alteration','Reroll magic modifiers.',{shift:1},i=>i.rarity==='magic',i=>reroll(i,'magic')),
+ recipe('Currency','Orb of Augmentation','Add a missing magic modifier.',{augment:1},i=>i.rarity==='magic'&&affixPool(i).length,i=>addMod(i)),
+ recipe('Currency','Orb of Binding','Upgrade a normal item to rare. Link up to four sockets.',{bind:1},i=>i.rarity==='normal',i=>{reroll(i,'rare',4);if(i.sockets){i.sockets=Math.min(4,socketsCap(i));i.links=Math.min(4,i.sockets);syncColors(i);}}),
+ recipe('Currency','Orb of Alchemy','Upgrade a normal item to rare and roll modifiers.',{gild:1},i=>i.rarity==='normal',i=>reroll(i,'rare')),
+ recipe('Currency','Chaos Orb','Roll new modifiers on a rare item.',{flux:1},isRare,i=>reroll(i,'rare')),
+ recipe('Currency','Orb of Scouring','Remove unprotected modifiers and restore normal rarity when possible.',{purge:1},i=>i.rarity!=='normal'&&i.rarity!=='relic',i=>{const stay=i.mods.filter(m=>locked(i,m));reroll(i,stay.length?'rare':'normal',0);}),
+ recipe('Currency','Orb of Chance','Upgrade a normal item to a random rarity.',{chance:1},i=>i.rarity==='normal',i=>{const r=Math.random();if(r<.025&&i.slot==='body'&&i.base===0)makeTabula(i);else reroll(i,r<.24?'rare':'magic');}),
+ recipe('Currency','Regal Orb','Upgrade magic to rare, retaining and adding modifiers.',{regal:1},i=>i.rarity==='magic',i=>{i.rarity='rare';addMod(i);}),
+ recipe('Currency','Exalted Orb','Add a random modifier to a rare item.',{exalt:1},i=>isRare(i)&&affixPool(i).length,i=>addMod(i)),
+ recipe('Currency','Orb of Annulment','Remove one random unprotected modifier.',{annul:1},i=>mutable(i).length,i=>i.mods.splice(i.mods.indexOf(pick(mutable(i))),1)),
+ recipe('Currency','Divine Orb','Reroll modifier values within their current tiers.',{divine:1},i=>mutable(i).length,i=>{for(const m of mutable(i))m.value=Math.round(AFFIX[m.key][2]*(7-m.tier)*random(85,115)/100);}),
+ recipe('Currency',CURRENCY.chisel[0],'Increase the quality of a weapon, up to 20%.',{chisel:1},i=>i.slot==='weapon'&&i.quality<20,i=>raiseQuality(i)),
+ recipe('Currency',CURRENCY.scrap[0],'Increase the quality of an armour item, up to 20%.',{scrap:1},i=>isArmour(i)&&i.quality<20,i=>raiseQuality(i)),
+ recipe('Currency','Jeweller’s Orb','Randomize sockets within the base and item-level limit.',{gem:1},i=>i.rarity!=='relic'&&socketsCap(i)>1,i=>{i.sockets=random(1,socketsCap(i));i.links=Math.min(i.sockets,i.links);syncColors(i);}),
+ recipe('Currency','Orb of Fusing','Randomize the largest linked socket group.',{thread:1},i=>i.rarity!=='relic'&&i.sockets>1,i=>{i.links=random(1,i.sockets);}),
+ recipe('Currency','Chromatic Orb','Randomize the colors of existing sockets.',{dye:1},i=>i.rarity!=='relic'&&i.sockets>0,i=>{i.colors=Array.from({length:i.sockets},()=>pick(['R','G','B']));}),
+ recipe('Crafting Bench','Four Linked Sockets','Guarantee four connected sockets on an eligible base.',{thread:5},i=>i.rarity!=='relic'&&i.sockets>=4,i=>{i.links=4;}),
+ recipe('Crafting Bench','Six Linked Sockets','Guarantee six connected sockets on an eligible base.',{thread:1500},i=>i.rarity!=='relic'&&i.sockets===6,i=>{i.links=6;}),
+ recipe('Crafting Bench','+# to Maximum Life','Add a crafted life prefix when space is available.',{spark:6},i=>i.slot!=='weapon'&&benchRoom(i,'life'),i=>i.mods.push({key:'life',tier:4,value:25+Math.floor(i.ilvl*.7),tag:'bench'})),
+ recipe('Crafting Bench','+#% to All Elemental Resistances','Add a crafted resistance suffix when space is available.',{shift:8},i=>i.slot!=='weapon'&&benchRoom(i,'resist'),i=>i.mods.push({key:'resist',tier:4,value:9+Math.floor(i.ilvl*.21),tag:'bench'})),
+ recipe('Crafting Bench','#% Increased Physical Damage','Add a crafted increased damage prefix when space is available.',{spark:4},i=>i.slot==='weapon'&&benchRoom(i,'damage'),i=>i.mods.push({key:'damage',tier:4,value:16+Math.floor(i.ilvl*.47),tag:'bench'})),
+ recipe('Crafting Bench','Remove Crafted Modifiers','Remove bench modifiers and crafting restrictions.',{purge:1},i=>i.locks.length||i.mods.some(m=>m.tag==='bench'),i=>{i.mods=i.mods.filter(m=>m.tag!=='bench');i.locks=[];}),
+ recipe('Crafting Bench','Prefixes Cannot Be Changed','Preserve active prefixes during the next reforge or annulment.',{divine:2},i=>isRare(i)&&canMeta(i,'pre'),i=>i.locks.push('pre')),
+ recipe('Crafting Bench','Suffixes Cannot Be Changed','Preserve active suffixes during the next reforge or annulment.',{divine:2},i=>isRare(i)&&canMeta(i,'suf'),i=>i.locks.push('suf')),
+ recipe('Crafting Bench','Cannot Roll Attack Modifiers','Block new attack modifiers until the next reforge.',{divine:1},i=>isRare(i)&&canMeta(i,'attack'),i=>i.locks.push('attack')),
+ recipe('Crafting Bench','Cannot Roll Caster Modifiers','Prevent Caster modifiers from being added while this craft is present.',{divine:1},i=>isRare(i)&&canMeta(i,'caster'),i=>i.locks.push('caster')),
+ recipe('Crafting Bench','Can Have up to 3 Crafted Modifiers','Allow up to three crafted modifiers total, including this modifier.',{divine:2},i=>isRare(i)&&canMeta(i,'multi'),i=>i.locks.push('multi')),
+ recipe('Essence, Delve & Harvest',CURRENCY.essence[0],'Reforge with a guaranteed Life modifier. Grants maximum Life on armour, Life regeneration on jewellery, and physical attack damage leeched as Life on weapons.',{essence:1},i=>i.rarity==='normal'||isRare(i),i=>{
+  const key=i.slot==='weapon'?'leech':isArmour(i)?'life':'regen';
+  i.locks=[];i.mods=i.mods.filter(m=>m.tag==='fractured');
+  reroll(i,'rare',undefined,key);
+  const mod=i.mods.find(m=>m.key===key&&m.tag!=='fractured');
+  if(mod)mod.value=key==='leech'?random(41,44):key==='regen'?random(48,64):i.slot==='body'?random(160,174):random(91,105);
+ }),
+ recipe('Essence, Delve & Harvest',CURRENCY.fossil[0],'Use a one-socket Resonator to reforge a rare with more Physical modifiers and no Chaos modifiers.',{fossil:1,resonator:1},i=>i.rarity==='normal'||isRare(i),i=>{
+  i.locks=[];
+  reroll(i,'rare',undefined,undefined,k=>['power','damage','leech'].includes(k));
+ }),
+ recipe('Essence, Delve & Harvest','Reforge Life','Spend Wild Crystallised Lifeforce at the Horticrafting Station to reforge a Rare item with a Life modifier.',{life:75},i=>isRare(i),i=>reroll(i,'rare',undefined,i.slot==='weapon'?'leech':'life',k=>['life','regen','leech'].includes(k))),
+ recipe('Essence, Delve & Harvest',CURRENCY.catalyst[0],'Add quality to jewellery that enhances Resistance modifiers.',{catalyst:1},i=>['ring','amulet'].includes(i.slot)&&(i.catalyst||0)<20,i=>{i.catalyst=Math.min(20,(i.catalyst||0)+(i.rarity==='normal'?5:i.rarity==='magic'?2:1));}),
+ recipe('Currency',CURRENCY.vaal[0],'Corrupt an item. Possible outcomes include a new implicit, white sockets, or a Rare reforge.',{vaal:1},i=>true,i=>{
+  const roll=random(1,4);
+  if(roll===1){i.locks=[];reroll(i,'rare');}
+  if(roll===2)i.implicit=[rollMod(i,pick(['damage','life','resist']),'implicit')];
+  if(roll===3&&i.sockets)i.colors[random(0,i.sockets-1)]='W';
+  i.corrupt=true;
+ }),
+ recipe('Influence & Bestiary',CURRENCY.fracture[0],'Lock a random modifier on an eligible Rare item with at least four modifiers.',{fracture:1},i=>isRare(i)&&i.mods.length>=4&&!i.influence&&!fractured(i),i=>{pick(i.mods).tag='fractured';}),
+ recipe('Influence & Bestiary',CURRENCY.influence[0],'Add Crusader influence and a Crusader modifier to an eligible Rare item.',{influence:1},i=>canInfluence(i,'Crusader'),i=>applyInfluence(i,'Crusader')),
+ recipe('Influence & Bestiary',CURRENCY.hunter[0],'Add Hunter influence and a Hunter modifier to an eligible Rare item.',{hunter:1},i=>canInfluence(i,'Hunter'),i=>applyInfluence(i,'Hunter')),
+ recipe('Influence & Bestiary',CURRENCY.awakener[0],'Consume an item of the same class with a different influence. Reforge the target with both influences and retain one influenced modifier from each item when possible.',{awakener:1},(i,donor)=>awakenerDonors(i).some(item=>item===donor),(i,donor)=>{
+  const mods=[...new Map([pick(i.mods.filter(m=>m.source===i.influence)),pick(donor.mods.filter(m=>m.source===donor.influence))].filter(Boolean).map(m=>[m.key,m])).values()];
+  state.bag.splice(state.bag.indexOf(donor),1);
+  i.influence='Crusader and Hunter';
+  i.locks=[];i.mods=mods;
+  const target=random(4,6);
+  while(i.mods.length<target&&addMod(i)){}
+ }),
+ recipe('Influence & Bestiary','Veiled Exalted Orb','Replace a random mutable modifier with a hidden one.',{veil:1},i=>isRare(i)&&!i.mods.some(m=>m.tag==='veiled')&&mutable(i).length,i=>{const m=pick(mutable(i));i.mods.splice(i.mods.indexOf(m),1);addMod(i,undefined,'veiled');}),
+ recipe('Influence & Bestiary','Unveil Modifier','Reveal and strengthen the veiled modifier.',{},i=>i.mods.some(m=>m.tag==='veiled'),i=>{const m=i.mods.find(m=>m.tag==='veiled');m.value=Math.round(m.value*1.35);delete m.tag;}),
+ recipe('Influence & Bestiary',CURRENCY.eldritch[0],'Apply a Lesser Eater of Worlds implicit, retaining any Searing Exarch implicit.',{eldritch:1},canEldritch,i=>applyEldritch(i,'Eater of Worlds')),
+ recipe('Influence & Bestiary',CURRENCY.ember[0],'Apply a Lesser Searing Exarch implicit, retaining any Eater of Worlds implicit.',{ember:1},canEldritch,i=>applyEldritch(i,'Searing Exarch')),
+ recipe('Influence & Bestiary',CURRENCY.temper[0],'Add or replace a weapon enchantment. Socket count and links may change.',{temper:1},i=>i.slot==='weapon',i=>enchant(i,'Tempering Orb')),
+ recipe('Influence & Bestiary',CURRENCY.tailoring[0],'Add or replace a body armour enchantment. Socket count and links may change.',{tailoring:1},i=>i.slot==='body'&&i.rarity!=='relic',i=>enchant(i,'Tailoring Orb')),
+ recipe('Influence & Bestiary','Create an Imprint','Use a Craicic Chimeral at the Blood Altar to imprint a Magic item.',{imprint:1},i=>i.rarity==='magic'&&!i.imprint&&!fractured(i),i=>{i.imprint=clone(i);}),
+ recipe('Influence & Bestiary','Imprint','Return the item to its recorded state and consume the imprint.',{},i=>!!i.imprint&&!fractured(i),i=>{const prior=i.imprint;delete i.imprint;Object.assign(i,prior);}),
+ recipe('Influence & Bestiary','Split an Item','Use a Fenumal Plagued Arachnid at the Blood Altar to divide explicit modifiers between two copies.',{split:1},i=>isRare(i)&&!i.split&&!i.imprint&&!i.influence&&!i.locks.length&&i.mods.length>=2&&!fractured(i)&&state.bag.length<42,i=>{const other={...clone(i),id:id(),split:true};other.mods=i.mods.splice(Math.ceil(i.mods.length/2));i.split=true;state.bag.unshift(other);}),
+ recipe('Influence & Bestiary','Mirror of Kalandra','Make an unmodifiable copy without consuming the original.',{mirror:1},i=>i.rarity!=='relic'&&state.bag.length<42,i=>{const copy={...clone(i),id:id(),mirrored:true};delete copy.imprint;state.bag.unshift(copy);}),
+ recipe('Currency',CURRENCY.taintWeapon[0],'Randomise the quality of a corrupted weapon.',{taintWeapon:1},i=>i.slot==='weapon',i=>{i.quality=random(0,29);},'corrupted'),
+ recipe('Currency',CURRENCY.taintArmour[0],'Randomise the quality of corrupted armour.',{taintArmour:1},isArmour,i=>{i.quality=random(0,29);},'corrupted')
+];
+function craft(item,index,donor){
+ const r=RECIPES[index];
+ if(!canCraft(item,r,donor))return 'This recipe is unavailable for the selected item.';
+ for(const [k,n] of Object.entries(r.cost))if(amount(k)<n)return 'You need '+CURRENCY[k][0]+'.';
+ for(const [key,count] of Object.entries(r.cost))spend(key,count);
+ r.apply(item,donor);
+ log(r.name+' · '+revealName(item)+'.','⚒','gold');
+ return '';
+}
+const initial=restore();
+let state=initial;

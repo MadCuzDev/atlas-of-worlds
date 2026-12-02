@@ -1,0 +1,211 @@
+const PASSIVE_CLASSES={
+ witch:{name:'Witch',...POE_PASSIVE_REFERENCE.classes.witch,color:'int'},
+ shadow:{name:'Shadow',...POE_PASSIVE_REFERENCE.classes.shadow,color:'dexint'},
+ ranger:{name:'Ranger',...POE_PASSIVE_REFERENCE.classes.ranger,color:'dex'},
+ duelist:{name:'Duelist',...POE_PASSIVE_REFERENCE.classes.duelist,color:'strdex'},
+ marauder:{name:'Marauder',...POE_PASSIVE_REFERENCE.classes.marauder,color:'str'},
+ templar:{name:'Templar',...POE_PASSIVE_REFERENCE.classes.templar,color:'strint'},
+ scion:{name:'Scion',...POE_PASSIVE_REFERENCE.classes.scion,color:'scion'}
+};
+const PASSIVE_REGION={int:'Witch',dexint:'Shadow',dex:'Ranger',strdex:'Duelist',str:'Marauder',strint:'Templar',scion:'Centre'};
+const PASSIVE_STATS={
+ str:['Strength',false],dex:['Dexterity',false],int:['Intelligence',false],life:['to maximum Life',false],
+ lifePct:['increased maximum Life',true],regen:['of Life Regenerated per second',true],
+ esRegen:['of Energy Shield Regenerated per second',true],damage:['increased Physical Damage',true],
+ speed:['increased Attack Speed',true],crit:['increased Critical Strike Chance',true],multi:['to Critical Strike Multiplier',true],
+ armour:['increased Armour',true],armourFlat:['to Armour',false],evasion:['increased Evasion Rating',true],es:['increased Energy Shield',true],
+ esFlat:['to maximum Energy Shield',false],resist:['to all Elemental Resistances',true],fireRes:['to Fire Resistance',true],
+ maxRes:['to maximum Elemental Resistances',true],accuracy:['to Accuracy Rating',false],accuracyPct:['increased Accuracy Rating',true],
+ suppress:['chance to Suppress Spell Damage',true],leech:['of Physical Attack Damage Leeched as Life',true],
+ globalDamage:['increased Damage',true],meleeDamage:['increased Melee Physical Damage',true],
+ twoHandPhys:['increased Physical Damage with two-handed melee weapons',true],
+ twoHandHit:['increased Damage with Hits from two-handed melee weapons',true],
+ twoHandSpeed:['increased Attack Speed with two-handed melee weapons',true],
+ esRecharge:['increased Energy Shield Recharge Rate',true],
+ esRechargeDelay:['faster start of Energy Shield Recharge',true],
+ fullLifeSuppress:['chance to Suppress Spell Damage while on Full Life',true],
+ fireCap:['to maximum Fire Resistance',true],coldCap:['to maximum Cold Resistance',true],lightningCap:['to maximum Lightning Resistance',true],
+ coldRes:['to Cold Resistance',true],lightningRes:['to Lightning Resistance',true],
+ avoidStun:['chance to Avoid being Stunned',true],stunThreshold:['increased Stun Threshold',true],
+ ignoreArmourMovement:['ignore movement penalties from Armour',false]
+};
+const {keystoneValues}=POE_PASSIVE_REFERENCE;
+const PASSIVE_JEWELS={
+ crimson:['Crimson Jewel',{lifePct:5,damage:12}],
+ viridian:['Viridian Jewel',{speed:5,evasion:10}],
+ cobalt:['Cobalt Jewel',{es:7,multi:10}]
+};
+const PASSIVE_ICONS={start:'◆',small:'•',notable:'◉',mastery:'✦',keystone:'★',socket:'⬡'};
+const PASSIVE_BOARD={width:PASSIVE_TREE.board.width,height:PASSIVE_TREE.board.height};
+function createPassiveGraph(){
+ const nodes={};
+ for(const [id,entry] of Object.entries(PASSIVE_TREE.nodes)){
+  nodes[id]={
+   id,kind:entry.k,name:entry.n,x:entry.x,y:entry.y,color:entry.c,stats:entry.s||{},
+   text:entry.l||[],links:[],icon:PASSIVE_ICONS[entry.k]
+  };
+  if(entry.cls)nodes[id].classId=entry.cls;
+  if(entry.ks)nodes[id].keystone=entry.ks;
+  if(entry.d)nodes[id].description=entry.d;
+  if(entry.e)nodes[id].effects=entry.e.map(effect=>({id:effect.i,text:effect.t,stats:effect.s||{}}));
+ }
+ const edges=PASSIVE_TREE.edges.map(edge=>[edge.a,edge.b]);
+ for(const [a,b] of edges){nodes[a].links.push(b);nodes[b].links.push(a);}
+ return {nodes,edges};
+}
+const PASSIVE_GRAPH=createPassiveGraph();
+const PASSIVE_NODES=PASSIVE_GRAPH.nodes;
+const PASSIVE_STARTS=Object.fromEntries(Object.values(PASSIVE_NODES)
+ .filter(node=>node.kind==='start').map(node=>[node.classId,node.id]));
+const passiveStartId=tree=>PASSIVE_STARTS[tree.classId];
+// Quest rewards are awarded with act completion in the incremental campaign.
+const PASSIVE_QUEST_REWARDS=[[3,2],[2,2],[2,2],[1,2],[2,2],[3,2],[3,2],[3,2],[2,2],[3,2]];
+function passiveQuestTotals(save=state){
+ return PASSIVE_QUEST_REWARDS.reduce(([points,refunds],[p,r],i)=>save.clears[i]>=3?[points+p,refunds+r]:[points,refunds],[0,0]);
+}
+function initialPassiveTree(){
+ return {classId:'duelist',allocated:[],masteries:{},socketed:{},jewels:[],refundsSpent:0};
+}
+const passiveMasteryEffect=(node,id)=>node.effects.find(effect=>effect.id===id);
+function normalConnectivity(tree,allocated=new Set(tree.allocated)){
+ const seen=new Set([passiveStartId(tree)]);
+ const queue=[...seen];
+ for(let i=0;i<queue.length;i++){
+  for(const next of PASSIVE_NODES[queue[i]].links){
+   if(!seen.has(next)&&allocated.has(next)){seen.add(next);queue.push(next);}
+  }
+ }
+ return seen;
+}
+function validPassiveTree(tree,save){
+ if(!tree||!Object.hasOwn(PASSIVE_CLASSES,tree.classId)||!Array.isArray(tree.allocated)||!Array.isArray(tree.jewels)||
+  !tree.masteries||typeof tree.masteries!=='object'||Array.isArray(tree.masteries)||
+  !tree.socketed||typeof tree.socketed!=='object'||Array.isArray(tree.socketed))return false;
+ if(!Number.isInteger(tree.refundsSpent)||tree.refundsSpent<0||tree.refundsSpent>passiveQuestTotals(save)[1])return false;
+ const ids=new Set(tree.allocated);
+ if(tree.allocated.length!==ids.size||ids.size>save.level-1+passiveQuestTotals(save)[0])return false;
+ if(![...ids].every(id=>Object.hasOwn(PASSIVE_NODES,id)&&PASSIVE_NODES[id].kind!=='start'))return false;
+ const connected=normalConnectivity(tree,ids), chosen=new Set();
+ for(const id of ids){
+  const n=PASSIVE_NODES[id];
+  if(!connected.has(id))return false;
+  if(n.kind==='mastery'){
+   const choice=tree.masteries[id];
+   if(chosen.has(id)||!passiveMasteryEffect(n,choice))return false;
+   chosen.add(id);
+  }
+ }
+ if(Object.keys(tree.masteries).length!==chosen.size)return false;
+ if(tree.jewels.length>20||!tree.jewels.every(j=>j&&Object.hasOwn(PASSIVE_JEWELS,j.base)&&typeof j.id==='string'&&/^[a-z0-9-]{1,80}$/i.test(j.id)))return false;
+ const available=new Set(tree.jewels.map(j=>j.id)), used=new Set();
+ if(available.size!==tree.jewels.length)return false;
+ for(const [node,jewel] of Object.entries(tree.socketed)){
+  if(!ids.has(node)||PASSIVE_NODES[node].kind!=='socket'||!available.has(jewel)||used.has(jewel))return false;
+  used.add(jewel);
+ }
+ return true;
+}
+function passiveTotals(tree=state.passiveTree){
+ const cls=PASSIVE_CLASSES[tree.classId], values={str:cls.str,dex:cls.dex,int:cls.int};
+ const add=stats=>{for(const [key,value] of Object.entries(stats))values[key]=(values[key]||0)+value;};
+ const keystones=new Set();
+ for(const id of tree.allocated){
+  const n=PASSIVE_NODES[id];
+  if(n.kind==='keystone'&&n.keystone)keystones.add(n.keystone);
+  if(n.kind==='mastery')add(passiveMasteryEffect(n,tree.masteries[id]).stats);
+  else if(n.kind==='socket'&&tree.socketed[id]){
+   const jewel=tree.jewels.find(j=>j.id===tree.socketed[id]);
+   add(PASSIVE_JEWELS[jewel.base][1]);
+  }else add(n.stats);
+ }
+ return {values,keystones};
+}
+function passiveDescriptions(stats){
+ return Object.entries(stats).map(([key,value])=>{
+  const [label,percent]=PASSIVE_STATS[key];
+  const prefix=['str','dex','int'].includes(key)||label.startsWith('to ')?'+':'';
+  return prefix+value+(percent?'%':'')+' '+label;
+ });
+}
+function passiveNodeLines(node,tree=state.passiveTree){
+ if(node.kind==='start'){
+  const {str,dex,int}=PASSIVE_CLASSES[node.classId];
+  return passiveDescriptions({str,dex,int});
+ }
+ if(node.kind==='mastery'){
+  const chosen=passiveMasteryEffect(node,tree.masteries[node.id]);
+  if(chosen)return chosen.text;
+  return ['Choose one effect after allocating this Mastery.'];
+ }
+ return node.text.length?node.text:passiveDescriptions(node.stats);
+}
+function passivePoints(tree=state.passiveTree){
+ return state.level-1+passiveQuestTotals()[0]-tree.allocated.length;
+}
+function refundBalance(){
+ return passiveQuestTotals()[1]-state.passiveTree.refundsSpent;
+}
+function passiveRoute(target,tree=state.passiveTree){
+ const allocated=new Set(tree.allocated), n=PASSIVE_NODES[target];
+ if(!n||n.kind==='start'||allocated.has(target))return [];
+ const root=passiveStartId(tree);
+ const queue=[target], parent=new Map([[target,null]]);
+ for(let i=0;i<queue.length;i++){
+  const current=queue[i];
+  if(current===root||allocated.has(current)){
+   const route=[];
+   let step=parent.get(current);
+   while(step){route.push(step);step=parent.get(step);}
+   return route;
+  }
+  for(const next of PASSIVE_NODES[current].links){
+   if(!parent.has(next)&&(PASSIVE_NODES[next].kind!=='start'||next===root)){
+    parent.set(next,current);queue.push(next);
+   }
+  }
+ }
+ return [];
+}
+function passiveAllocateProblem(id,choice){
+ const t=state.passiveTree,n=PASSIVE_NODES[id];
+ if(!n||n.kind==='start'||t.allocated.includes(id))return 'Select an unallocated passive.';
+ if(passivePoints()<1)return 'No passive skill points available.';
+ if(passiveRoute(id).length!==1)return 'Allocate the connected passives first.';
+ if(n.kind==='mastery'&&!passiveMasteryEffect(n,choice))return 'Choose a Mastery effect.';
+ return '';
+}
+function allocatePassive(id,choice){
+ const error=passiveAllocateProblem(id,choice);
+ if(error)return error;
+ const t=state.passiveTree;
+ t.allocated.push(id);
+ if(PASSIVE_NODES[id].kind==='mastery')t.masteries[id]=choice;
+ return '';
+}
+function passiveRefundProblem(id){
+ const t=state.passiveTree;
+ if(!t.allocated.includes(id))return 'Select an allocated passive.';
+ const remaining=new Set(t.allocated.filter(key=>key!==id)), connected=normalConnectivity(t,remaining);
+ for(const key of remaining)if(!connected.has(key))return 'Refund the dependent passives first.';
+ if(refundBalance()<1&&amount('regret')<1)return 'Requires an Orb of Regret or a passive refund point.';
+ return '';
+}
+function refundPassive(id){
+ const error=passiveRefundProblem(id);
+ if(error)return error;
+ const t=state.passiveTree;
+ if(refundBalance()>0)t.refundsSpent++;
+ else spend('regret');
+ t.allocated=t.allocated.filter(key=>key!==id);
+ delete t.masteries[id];delete t.socketed[id];
+ return '';
+}
+function socketPassiveJewel(node,id){
+ const t=state.passiveTree;
+ if(!t.allocated.includes(node)||PASSIVE_NODES[node].kind!=='socket')return 'Allocate the Jewel Socket first.';
+ if(!id){delete t.socketed[node];return '';}
+ if(!t.jewels.some(j=>j.id===id))return 'Choose an owned Jewel.';
+ for(const [socket,jewel] of Object.entries(t.socketed))if(jewel===id)delete t.socketed[socket];
+ t.socketed[node]=id;
+ return '';
+}

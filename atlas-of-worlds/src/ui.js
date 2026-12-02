@@ -1,0 +1,415 @@
+const $=s=>document.querySelector(s);
+const rectKeys=['spark','shift','gild','flux','exalt','divine','purge'];
+const roman=ROMAN;
+let view='campaign', selectedItem='weapon', craftGroup=RECIPE_GROUPS[0], selectedDonor='', stashFilter='All', tipTimer;
+const fmt=(n)=>Math.round(n).toLocaleString('en-US');
+const decimal=(n,d=1)=>n.toFixed(d);
+const pct=n=>decimal(n*100,1)+'%';
+const escapeHTML=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const actStatus=()=>CAMPAIGN[state.act];
+const navs=[['campaign','⚔','Campaign'],['atlas','⌖','Atlas of Worlds'],['bosses','♜','Bosses'],['forge','⚒','Crafting'],['build','◉','Character'],['passives','✧','Passive Skill Tree'],['stash','▤','Stash']];
+const selected=()=>SLOT[selectedItem]?state.gear[selectedItem]:state.bag.find(i=>i.id===selectedItem);
+const donorItem=()=>state.bag.find(i=>i.id===selectedDonor);
+const ref=(label,url)=>`<a class="poeref" href="${url}" target="_blank" rel="noopener noreferrer">${label}</a>`;
+const btn=(label,action,classes='',disabled=false,value='',attr='')=>`<button type="button" class="btn ${classes}" data-action="${action}" data-value="${value}" ${disabled?'disabled':''} ${attr}>${label}</button>`;
+function notify(message){
+ const t=$('#toast');
+ t.textContent=message;t.classList.add('on');
+ clearTimeout(tipTimer);tipTimer=setTimeout(()=>t.classList.remove('on'),3400);
+}
+function panelTitle(name,symbol='',extra=''){
+ return `<header class="rowHead"><h2 class="sectionTitle">${symbol?`<span aria-hidden="true" class="symbol">${symbol}</span>`:''}${name}</h2>${extra}</header>`;
+}
+function screenTitle(name,desc){
+ return `<div class="screenTitle"><h1>${name}</h1><p>${desc}</p></div>`;
+}
+function meter(rows){
+ return `<div class="meterList">${rows.map(([label,value])=>`<div><span>${label}</span><strong>${value}</strong></div>`).join('')}</div>`;
+}
+function cur(key){
+ const [name,symbol,tone]=CURRENCY[key];
+ return `<div class="currencyRow"><span aria-hidden="true" class="currencyIcon ${tone}">${symbol}</span><span class="currencyLabel">${ref(name,currencyUrl(key))}</span><strong>${fmt(amount(key))}</strong></div>`;
+}
+function equipRow(slot){
+ const [label,symbol]=SLOT[slot], item=state.gear[slot];
+ return `<button type="button" class="equipRow" data-action="forge-item" data-value="${slot}"><span class="itemIcon" aria-hidden="true">${symbol}</span><span><span class="slotLabel">${label}</span><strong class="rar-${item.rarity}">${revealName(item)}</strong></span><span class="chev" aria-hidden="true">›</span></button>`;
+}
+function renderShell(){
+ const completed=state.clears.filter(x=>x>=3).length;
+ $('#profileLevel').textContent='Level '+state.level+' · '+PASSIVE_CLASSES[state.passiveTree.classId].name;
+ $('#journeyName').textContent=campaignDone()?'Atlas unlocked':actStatus()[0];
+ $('#journeyCount').textContent=completed+' / 10 acts';
+ $('#journeyBar').style.width=completed*10+'%';
+ $('#nav').innerHTML=navs.map(([key,symbol,label])=>{
+  const locked=['atlas','bosses'].includes(key)&&!campaignDone();
+  return `<button type="button" class="navbtn ${view===key?'active':''}" ${view===key?'aria-current="page"':''} data-action="nav" data-value="${key}"><span class="navicon" aria-hidden="true">${symbol}</span>${label}${locked?'<span class="lock" aria-label="Locked">♙</span>':''}</button>`;
+ }).join('');
+ const s=build();
+ const rows=[['⚔','Effective DPS',fmt(s.dps),'gold'],['◈','Effective HP',fmt(s.ehp),'green'],['♥','Max Life',fmt(s.life),'red'],['✦','Character Level',state.level,'blue']];
+ $('#stats').innerHTML=rows.map(([icon,label,value,tone])=>`<div class="stat"><div class="statIcon ${tone}" aria-hidden="true">${icon}</div><div><div class="statLabel">${label}</div><strong>${value}</strong></div></div>`).join('');
+ $('#rail').innerHTML=`<section class="panel">${panelTitle('Currency Stash Tab','◈','<button class="textbtn" data-action="nav" data-value="stash">View all</button>')}<div class="currencyList">${rectKeys.map(cur).join('')}</div></section><section class="panel">${panelTitle('Equipped Gear','⚔','<button class="textbtn" data-action="nav" data-value="forge">Crafting Bench</button>')}<div class="equipList">${Object.keys(SLOT).map(equipRow).join('')}</div></section>`;
+ $('#save').innerHTML=storageOK?'<i></i> Autosave on':'Saving unavailable';
+}
+function livePanel(){
+ return `<section class="panel" id="livePanel">${panelTitle('Current Area','⚔','<span id="liveTag" class="tag">Idle</span>')}
+ <div class="encounter"><span class="encIcon" aria-hidden="true">⚑</span><div class="encInfo"><strong id="encName"></strong><small id="encArea"></small></div><span id="encNumber" class="encNumber"></span></div>
+ <div class="track green encProg" role="progressbar" aria-label="Encounter progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="encProgress"><i id="encBar"></i></div>
+ <div class="micro"><span id="encHint"></span><span id="encTime"></span></div></section>`;
+}
+function renderLive(){
+ const tag=$('#liveTag');
+ if(!tag)return;
+ const active=state.active;
+ if(!active){
+  $('#encName').textContent='No active area';
+  $('#encArea').textContent='Enter an area to find currency and equipment.';
+  $('#encNumber').textContent='—';
+  $('#encHint').textContent='Idle';
+  $('#encTime').textContent='';
+  $('#encBar').style.width='0%';
+  $('#encProgress').setAttribute('aria-valuenow','0');
+  tag.className='tag';tag.textContent='Idle';
+  return;
+ }
+ const d=encounterData(active.mode,active.index,active.map), rate=clamp(active.elapsed/d.time*100,0,100);
+ $('#encName').textContent=d.name;
+ $('#encArea').textContent=d.area+' · '+(d.survival<.72?'High risk':d.survival<1?'Low effective HP':'Sufficient effective HP');
+ $('#encNumber').textContent=Math.floor(rate)+'%';
+ $('#encHint').textContent='Health '+fmt(d.hp)+' · Monster Damage '+fmt(d.pressure);
+ $('#encTime').textContent=Math.max(0,Math.ceil(d.time-active.elapsed))+'s remaining';
+ $('#encBar').style.width=rate+'%';
+ $('#encProgress').setAttribute('aria-valuenow',Math.floor(rate));
+ tag.className='tag running';tag.textContent='● Running';
+}
+function logPanel(limit=5){
+ const entries=state.log.slice(0,limit).map(l=>`<li><span class="logIcon ${l.tone}" aria-hidden="true">${escapeHTML(l.icon)}</span><span>${escapeHTML(l.text)}</span><time>${new Date(l.time).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}</time></li>`).join('');
+ return `<section class="panel">${panelTitle('Activity Log','✧','<button class="textbtn" data-action="log">View history</button>')}<ul class="log">${entries}</ul></section>`;
+}
+function campaign(){
+ const [name,,,desc]=actStatus();
+ const next=state.act<9&&actUnlocked(state.act+1);
+ const label=actComplete(state.act)?'Repeat Area':'Enter Area';
+ const stages=CAMPAIGN.map(([n],i)=>{
+  const done=actComplete(i), unlocked=actUnlocked(i);
+  return `<button class="stageBtn ${state.act===i?'active':''}" data-action="act" data-value="${i}" ${unlocked?'':'disabled'} ${state.act===i?'aria-pressed="true"':'aria-pressed="false"'}><span class="roman">${roman[i]}</span><span><strong>${n}</strong><small>${done?'Complete':unlocked?state.clears[i]+' / 3 clears':'Locked'}</small></span></button>`;
+ }).join('');
+ return `<section class="hero"><span class="eyebrow"><span aria-hidden="true">✧</span> Act ${roman[state.act]} · Campaign</span><h1>${name}</h1><p>${desc}</p><div class="buttonrow">${btn(state.active?'■ &nbsp; Leave Area':'▶ &nbsp; '+label,state.active?'stop':'campaign-run','primary')}${next?btn('Continue to Act '+roman[state.act+1],'act','subtle',false,state.act+1):campaignDone()?btn('Open Atlas of Worlds','nav','subtle',false,'atlas'):btn('View Acts','view-stages','subtle')}</div></section>
+ ${livePanel()}${logPanel()}<section id="stages" class="panel">${panelTitle('Acts','⚑','<span class="tag">'+state.clears.filter(x=>x>=3).length+' / 10 complete</span>')}<div class="stageList">${stages}</div></section>`;
+}
+function lockedScreen(name){
+ return screenTitle(name,'Complete the ten-act campaign to unlock the Atlas.')+`<section class="panel">${panelTitle('Map Device','⌖')}<p class="summaryText">Finish Act X to open the map device, allocate Atlas points, and challenge pinnacle bosses.</p>${btn('Return to Campaign','nav','primary',false,'campaign')}</section>`;
+}
+function estimate(d){
+ return meter([['Estimated clear time',Math.ceil(d.time)+' sec'],['Monster Life',fmt(d.hp)],['Monster Damage',fmt(d.pressure)],['Effective HP / Monster Damage',pct(d.survival)],['Estimated Currency Drops',fmt(clamp(Math.round(d.reward/2.15),1,65))]]);
+}
+function atlas(){
+ if(!campaignDone())return lockedScreen('Atlas of Worlds');
+ const m=state.map,d=encounterData('map',m.tier-1),available=atlasPoints();
+ const opt=(k,label,on,enabled=true)=>`<option value="${k}" ${on?'selected':''} ${enabled?'':'disabled'}>${label}</option>`;
+ const mechanics=mapMechanics(m);
+ const price=mapPrice(m).map(([k,n])=>n+' '+CURRENCY[k][0]+(amount(k)<n?' (need more)':'')).join(' · ');
+ const nodes=ATLAS.map(([k,name,cost,desc])=>`<button class="atlasBtn ${hasAtlas(k)?'active':''}" data-action="atlas-node" data-value="${k}" aria-pressed="${hasAtlas(k)}" ${!hasAtlas(k)&&available<cost?'disabled':''}><span><strong>${name}</strong><small>${desc}</small><small>${cost} ${cost===1?'point':'points'}</small></span></button>`).join('');
+ const active=Boolean(state.active);
+ return screenTitle('Atlas of Worlds','Choose map tier, rarity, quality, and Scarabs before activating the Map Device.')+
+ `<section class="panel">${panelTitle('Map Device','⌖','<span class="tag">'+state.mapWins.filter(Boolean).length+' / 17 tiers cleared</span>')}
+ <div class="grid3"><div class="field"><label for="tier">Map tier</label><select id="tier" data-map="tier">${MAPS.map((name,i)=>opt(i+1,'T'+(i+1)+' · '+name,m.tier===i+1,tierUnlocked(i+1))).join('')}</select></div>
+ <div class="field"><label for="rarity">Rarity</label><select id="rarity" data-map="rarity">${['normal','magic','rare'].map(r=>opt(r,r[0].toUpperCase()+r.slice(1),m.rarity===r)).join('')}</select></div>
+ <div class="field"><label for="quality">Quality</label><select id="quality" data-map="quality">${[0,5,10,15,20].map(n=>opt(n,n+'%',m.quality===n)).join('')}</select></div></div>
+ <div class="scarabs">${SCARABS.map(([k,n,label])=>`<label class="check" title="${n} ${label}"><input type="checkbox" data-scarab="${k}" ${m.scarabs.includes(k)?'checked':''}> ${CURRENCY[k][0]} (${amount(k)})</label>`).join('')}</div>
+ <label class="check"><input type="checkbox" data-map="repeat" ${m.repeat?'checked':''}> Repeat map until currency runs out</label>
+ <div class="notice">${ref(MAPS[m.tier-1],poeUrl(MAPS[m.tier-1]))}<br>${m.mods.length?m.mods.map(k=>MAP_MODS[k][0]).join(' · '):'No explicit modifiers'}<br>${mechanics.boxes} Strongboxes · ${mechanics.essences} Imprisoned Monsters · ${mechanics.shrines} Shrines<br>${price?'Each run costs '+price:'No currency cost'}</div>
+ <div class="buttonrow artisanActions">${btn('Run Map','map-run','primary')}${btn('Apply Chaos Orb','map-roll','',m.rarity!=='rare')}${active?btn('Leave Area','stop','warn'):''}</div>
+ </section><section class="panel">${panelTitle('Map Stats','◈',d.survival<.72?'<span class="tag failure">Likely defeat</span>':'')}${estimate(d)}</section>
+ <section class="panel">${panelTitle('Atlas Passive Skill Tree','✧','<span class="tag">'+available+' available</span>')}<p class="summaryText">The first clear of a tier grants an Atlas point. Refunding an allocated passive consumes an Orb of Unmaking.</p><div class="atlasGrid">${nodes}</div></section>${livePanel()}${logPanel()}`;
+}
+function bossScreen(){
+ if(!campaignDone())return lockedScreen('Pinnacle Bosses');
+ return screenTitle('Pinnacle Bosses','Use invitations in the Map Device. Clear the listed map tier to earn the corresponding invitation.')+
+ `<section class="panel">${panelTitle('Invitations','♜')}
+ <div class="atlasGrid">${BOSSES.map(([name,tier,key,,,area],i)=>{
+  const unlocked=state.mapWins[tier-1],data=encounterData('boss',i);
+  return `<article class="panel" style="margin:0;padding:10px"><h3 class="sectionTitle" style="font-size:16px">${name}</h3><p class="summaryText">${area} · ${state.bossWins[i]} defeated</p><p class="summaryText">${ref(CURRENCY[key][0],currencyUrl(key))} (${amount(key)}) · Tier ${tier}</p><p class="summaryText">${Math.ceil(data.time)}s estimated · ${pct(data.survival)} effective HP coverage</p>${btn('Activate','boss-run','small primary',!unlocked||amount(key)<1,i)}</article>`;
+ }).join('')}</div></section>${state.active?btn('Leave Area','stop','warn') : ''}${livePanel()}${logPanel()}`;
+}
+function affixText(mod){
+ if(mod.tag==='veiled')return 'Unidentified Veiled Modifier';
+ const [name,,,type]=AFFIX[mod.key];
+ return type==='tenths'?decimal(mod.value/10)+' '+name:'+'+mod.value+(type==='%'?'%':'')+' '+name;
+}
+function itemAffixes(item){
+ const shell=[], sides=[['Implicit modifiers',item.implicit],['Prefixes',item.mods.filter(m=>AFFIX[m.key][1]==='pre')],['Suffixes',item.mods.filter(m=>AFFIX[m.key][1]==='suf')]];
+ for(const [name,mods] of sides){
+  if(!mods.length)continue;
+  shell.push(`<ul class="affixes"><li class="slotLabel" style="color:var(--muted)">${name}</li>${mods.map(m=>`<li>${affixText(m)} <small>${m.tag==='veiled'?'':('T'+m.tier+(m.tag==='bench'?' · Crafted':m.tag==='fractured'?' · Fractured':'')+(m.source?' · '+m.source:''))}</small></li>`).join('')}</ul>`);
+ }
+ return shell.join('')||'<p class="summaryText">This item has no rolled modifiers.</p>';
+}
+function costString(cost){
+ const entries=Object.entries(cost);
+ return entries.length?entries.map(([key,n])=>n+' '+CURRENCY[key][0]).join(' · '):'Free';
+}
+function itemOption(item,val){
+ return `<option value="${val}" ${val===selectedItem?'selected':''}>${revealName(item)} · ${rarityLabel(item)} · Item level ${item.ilvl}</option>`;
+}
+function forge(){
+ let item=selected();
+ if(!item){selectedItem='weapon';item=selected();}
+ const inBag=!Object.hasOwn(SLOT,selectedItem);
+ const compare=inBag?build({...state.gear,[item.slot]:item}):null, stats=build();
+ const signed=n=>(n>=0?'+':'−')+fmt(Math.abs(n));
+ const recipes=RECIPES.map((r,i)=>{
+  if(r.group!==craftGroup)return '';
+  const lacks=Object.entries(r.cost).filter(([k,n])=>amount(k)<n).map(([k])=>CURRENCY[k][0]);
+  const valid=canCraft(item,r,donorItem());
+  return `<button class="recipe" data-action="craft" data-value="${i}" ${!valid||lacks.length?'disabled':''} title="${!valid?'Unavailable for this item':lacks.length?'Missing '+lacks.join(', '):r.desc}"><strong>${r.name}</strong><small>${r.desc}</small><span class="cost">${costString(r.cost)}</span></button>`;
+ }).join('');
+ const protectedMods=item.locks.map(l=>({pre:'Prefixes Cannot Be Changed',suf:'Suffixes Cannot Be Changed',attack:'Cannot Roll Attack Modifiers',caster:'Cannot Roll Caster Modifiers',multi:'Can Have up to 3 Crafted Modifiers'}[l])).join(' · ');
+ const donors=awakenerDonors(item);
+ const source=item.rarity==='relic'?'Tabula Rasa':SLOT[item.slot][2][item.base];
+ return screenTitle('Crafting','Use currency or the Crafting Bench on equipped items or items in your stash.')+
+ `<section class="panel">${panelTitle('Item','⚒')}
+ <div class="field"><label for="craftItem">Item</label><select id="craftItem" data-select-item><optgroup label="Equipped">${Object.entries(state.gear).map(([slot,i])=>itemOption(i,slot)).join('')}</optgroup><optgroup label="Equipment stash">${state.bag.map(i=>itemOption(i,i.id)).join('')}</optgroup></select></div>
+ <h3 class="itemTitle rar-${item.rarity}">${revealName(item)}</h3><p class="summaryText">${ref("PoEDB",poeUrl(source))}</p><p class="summaryText">${SLOT[item.slot][0]} · ${itemDescription(item)}${item.sockets?' · '+item.colors.slice(0,item.sockets).join(' '):''}</p>
+ ${baseProperties(item).length?'<p class="notice">'+baseProperties(item).join(' · ')+'</p>':''}${itemAffixes(item)}${donors.length?`<div class="field"><label for="awakenerDonor">Awakener’s Orb donor</label><select id="awakenerDonor" data-donor><option value="">Select an influenced item</option>${donors.map(d=>`<option value="${d.id}" ${d.id===selectedDonor?'selected':''}>${revealName(d)} · ${d.influence} · Item level ${d.ilvl}</option>`).join('')}</select></div>`:''}${protectedMods?'<p class="notice">'+protectedMods+'</p>':''}${item.imprint?'<p class="notice">Imprint recorded.</p>':''}
+ ${compare?'<p class="notice">If equipped · '+signed(compare.dps-stats.dps)+' DPS · '+signed(compare.ehp-stats.ehp)+' effective HP</p>':''}
+ ${inBag?`<div class="buttonrow artisanActions">${btn('Equip Item','equip','primary',false,item.id)}${btn(vendorReturn(item)?'Vendor Item':'Discard Item','salvage','warn',false,item.id)}</div>`:''}
+ </section><section class="panel">${panelTitle('Crafting Recipes','◈')}<div class="craftTabs">${RECIPE_GROUPS.map(g=>btn(g,'craft-tab',g===craftGroup?'selected':'',false,g,`aria-pressed="${g===craftGroup}"`)).join('')}</div>
+ ${item.mirrored?'<div class="notice">Mirrored</div>':item.corrupt?'<div class="notice">Corrupted. Tainted Currency recipes are available where applicable.</div>':''}<div class="recipeGrid">${recipes}</div></section>`;
+}
+function buildScreen(){
+ const b=build(), points=passivePoints();
+ return screenTitle('Character','Allocate passive skills, choose an active skill, and inspect damage and defenses.')+
+ `<section class="panel">${panelTitle('Active Skill Gems','⚔')}<div class="grid2">${Object.entries(SKILLS).map(([k,[name,desc]])=>`<button type="button" class="stageBtn ${k===state.skills?'active':''}" data-action="skill" data-value="${k}" aria-pressed="${k===state.skills}"><span><strong>${name}</strong><small>${desc}</small></span></button>`).join('')}</div></section>
+ <section class="panel">${panelTitle('Passive Skill Tree','✧','<span class="tag">'+points+' available</span>')}<p class="summaryText">${PASSIVE_CLASSES[state.passiveTree.classId].name} · ${state.passiveTree.allocated.length} allocated</p>${btn('Open Passive Skill Tree','nav','primary',false,'passives')}</section>
+ <section class="panel">${panelTitle('Attributes','◈')}${meter([['Strength',fmt(b.strength)],['Dexterity',fmt(b.dexterity)],['Intelligence',fmt(b.intelligence)]])}</section>
+ <div class="grid2"><section class="panel">${panelTitle('Offense','⚔')}${meter([['Effective DPS',fmt(b.dps)],['Physical Damage',fmt(b.power)],['Accuracy Rating',fmt(b.accuracy)],['Chance to Hit',pct(b.hit)],['Attacks per second',decimal(b.speed,2)],['Critical chance',pct(b.crit)],['Critical multiplier',pct(b.critMulti)],['Socket link multiplier',pct(1+b.support)]])}</section><section class="panel">${panelTitle('Defense','◈')}${meter([['Effective HP',fmt(b.ehp)],['Maximum Life',fmt(b.life)],['Energy Shield',fmt(b.energyShield)],['Armour',fmt(b.armour)],['Evasion Rating',fmt(b.evasion)],['Chance to Evade',pct(b.evade)],['Spell Suppression',pct(b.suppression)],['Spell Dodge',pct(b.spellDodge)],['Physical damage reduction',pct(b.reduction)],['Elemental resistance',pct(b.resistance)],['Increased Item Rarity',pct(b.loot)]])}</section></div>
+ <section class="panel">${panelTitle('References','◉')}<p class="summaryText">PoEDB documents the item base types, currency effects, and Atlas mechanics used here. Clear times, passive skill values, and drop rates use this simulator’s model.</p><div class="buttonrow"><a class="btn subtle" href="https://poedb.tw/us/" target="_blank" rel="noopener noreferrer">PoEDB</a><a class="btn subtle" href="https://pathofbuilding.community/" target="_blank" rel="noopener noreferrer">Path of Building Community</a></div></section>`;
+}
+function stash(){
+ const all=Object.keys(CURRENCY);
+ const keys=stashFilter==='Owned'?all.filter(k=>amount(k)):all;
+ return screenTitle('Stash','Browse currency, Scarabs, invitations, and equipment.')+
+ `<section class="panel">${panelTitle('Currencies','◈',btn(stashFilter==='All'?'Show Owned':'Show All','stash-filter','small'))}<div class="stashGrid">${keys.map(cur).join('')}</div></section>
+ <section class="panel">${panelTitle('Equipment','⚔','<span class="tag">'+state.bag.length+' / 42</span>')}${state.bag.length?`<div class="stageList">${state.bag.map(i=>`<button type="button" class="itemChoice" data-action="forge-item" data-value="${i.id}"><span class="itemIcon" aria-hidden="true">${SLOT[i.slot][1]}</span><span><strong class="rar-${i.rarity}">${revealName(i)}</strong><small>${rarityLabel(i)} · Item level ${i.ilvl}</small></span></button>`).join('')}</div>`:'<p class="summaryText">Equipment drops appear here after successful encounters.</p>'}</section>`;
+}
+const views={campaign,atlas,bosses:bossScreen,forge,build:buildScreen,passives:passiveScreen,stash};
+const activeFocus=()=>document.activeElement && Object.entries(document.activeElement.dataset||{}).filter(([k])=>['action','value','map','scarab','selectItem','donor','treeClass','treeSearch','treeJewel'].includes(k));
+function update(preserveFocus=true){
+ const focus=preserveFocus?activeFocus():null;
+ hidePassiveTooltip();
+ treeRememberScroll();
+ $('.shell').classList.toggle('tree-open',view==='passives');
+ renderShell();
+ $('#screen').innerHTML=views[view]();
+ renderLive();
+ if(view==='passives')setupTreeView();
+ if(focus?.length){
+  const match=[...document.querySelectorAll('button,select,input')].find(e=>!e.disabled&&focus.every(([key,value])=>e.dataset[key]===value));
+  match?.focus({preventScroll:true});
+ }
+}
+function openDialog(html){
+ const d=$('#dialog');
+ d.innerHTML=html;
+ if(!d.open)d.showModal();
+}
+function settings(){
+ return `${panelTitle('Save & Settings','⚙',btn('Close','close-dialog','small'))}<p class="summaryText">Progress is saved in this browser. Active areas can generate up to eight hours of offline progress.</p>
+ <label for="saveData">Save data</label><textarea id="saveData" aria-label="Save data" spellcheck="false" placeholder="Paste saved JSON here to import."></textarea><div class="buttonrow">${btn('Show Save Data','export')}${btn('Download Save','download')}${btn('Import Save','import')}${location.protocol!=='file:'?btn('Download HTML Game','download-game'):''}${btn('Reset Game','reset-confirm','warn')}</div>`;
+}
+function afterAction(){save();update();}
+function setView(next){view=next;window.scrollTo({top:0,behavior:'instant'});}
+document.addEventListener('click',event=>{
+ const button=event.target.closest('[data-action]');
+ if(!button||button.disabled)return;
+ const action=button.dataset.action,value=button.dataset.value??'';
+ let error='';
+ switch(action){
+  case 'nav':if(Object.hasOwn(views,value))setView(value);break;
+  case 'act':if(actUnlocked(Number(value)))state.act=Number(value);break;
+  case 'view-stages':$('#stages').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});return;
+  case 'campaign-run':error=start('campaign',state.act);break;
+  case 'map-run':error=start('map',state.map.tier-1);break;
+  case 'boss-run':error=start('boss',Number(value));break;
+  case 'stop':state.active=null;log('Left area.','■','blue');break;
+  case 'map-roll':
+   if(state.map.rarity!=='rare')return;
+   if(!spend('flux'))error='Rerolling requires one Chaos Orb.';
+   else state.map.mods=mapRoll(state.map.rarity);
+   break;
+  case 'atlas-node':{
+   const node=ATLAS.find(a=>a[0]===value);
+   if(hasAtlas(value)){
+    if(spend('unmake'))state.atlas=state.atlas.filter(k=>k!==value);
+    else error='Requires an Orb of Unmaking.';
+   }
+   else if(node&&atlasPoints()>=node[2])state.atlas.push(value);
+   break;
+  }
+  case 'forge-item':selectedItem=value;setView('forge');break;
+  case 'craft-tab':craftGroup=value;break;
+  case 'craft':{
+   const item=selected();
+   if(item){error=craft(item,Number(value),donorItem());if(!error)notify(RECIPES[Number(value)].name+' applied.');}
+   break;
+  }
+  case 'equip':{
+   const idx=state.bag.findIndex(i=>i.id===value);
+   if(idx<0)return;
+   const item=state.bag[idx];
+   state.bag[idx]=state.gear[item.slot];state.gear[item.slot]=item;selectedItem=item.slot;
+   log('Equipped '+rarityLabel(item)+' '+revealName(item)+'.','⚔','green');notify('Equipped '+rarityLabel(item)+' '+revealName(item)+'.');
+   break;
+  }
+  case 'salvage-confirm':{
+   const item=state.bag.find(i=>i.id===value);
+   if(!item)return;
+   const reward=vendorReturn(item);
+   state.bag=state.bag.filter(i=>i.id!==value);selectedItem=item.slot;
+   $('#dialog').close();
+   if(reward){give(...reward);log('Vendor recipe · '+reward[1]+' × '+CURRENCY[reward[0]][0]+'.','⚒','gold');}
+   else log('Discarded '+revealName(item)+'.','⚒','gold');
+   break;
+  }
+  case 'salvage':{
+   const item=selected(),reward=item&&vendorReturn(item);
+   if(!item)return;
+   const title=reward?'Vendor Item':'Discard Item';
+   const desc=reward?'Sell '+revealName(item)+' for '+reward[1]+' × '+CURRENCY[reward[0]][0]+'.':'Discard '+revealName(item)+'?';
+   openDialog(`${panelTitle(title,'⚒',btn('Cancel','close-dialog','small'))}<p class="summaryText">${desc}</p>${btn(title,'salvage-confirm','warn',false,value)}`);
+   return;
+  }
+  case 'skill':if(Object.hasOwn(SKILLS,value))state.skills=value;break;
+  case 'tree-node':
+  case 'tree-find':{
+   treeSelect(value,action==='tree-find');
+   if(button.closest('.treeResults'))treeView.query='';
+   refreshTreeSelection();
+   const search=$('#passiveSearch');
+   if(!treeView.query&&search.value){search.value='';$('#treeResults').innerHTML='';}
+   const node=[...$('#treeNodes').querySelectorAll('button')].find(node=>node.dataset.value===value);
+   node?.focus({preventScroll:true});
+   if(action==='tree-node'&&event.pointerType==='touch')showPassiveTooltip(node);
+   return;
+  }
+  case 'tree-option':
+   treeView.option=value;
+   $('#treeDetails').innerHTML=treeDetails();
+   [...$('#treeDetails').querySelectorAll('.treeOption')].find(node=>node.dataset.value===value)?.focus();
+   return;
+  case 'tree-zoom':treeZoom(value);return;
+  case 'pob-open':openDialog(pobDialogContent());$('#pobInput').focus();return;
+  case 'pob-inspect':void inspectPobBuild(button);return;
+  case 'pob-highlight':highlightPobBuild(value);return;
+  case 'pob-clear':pobPreview.highlights.clear();update(false);return;
+  case 'tree-allocate':error=allocatePassive(value,treeView.option);break;
+  case 'tree-refund':error=refundPassive(value);treeView.option='';break;
+  case 'stash-filter':stashFilter=stashFilter==='All'?'Owned':'All';break;
+  case 'settings':openDialog(settings());return;
+  case 'log':openDialog(panelTitle('Activity History','✧',btn('Close','close-dialog','small'))+logPanel(30).match(/<ul[\s\S]*<\/ul>/)[0]);return;
+  case 'close-dialog':$('#dialog').close();return;
+  case 'export':{
+   save();const area=$('#saveData');area.value=JSON.stringify(state);area.select();return;
+  }
+  case 'download-game':{
+   fetch(location.href).then(response=>{if(!response.ok)throw Error('Unavailable');return response.blob();}).then(blob=>{
+    const link=document.createElement('a');
+    link.href=URL.createObjectURL(blob);link.download='atlas-of-worlds.html';
+    link.click();setTimeout(()=>URL.revokeObjectURL(link.href),3000);
+   }).catch(()=>notify('The game download is unavailable.'));
+   return;
+  }
+  case 'download':{
+   save();const a=document.createElement('a');
+   a.href=URL.createObjectURL(new Blob([JSON.stringify(state,null,2)],{type:'application/json'}));a.download='atlas-of-worlds-save.json';
+   a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000);return;
+  }
+  case 'import':{
+   try{
+    const x=migrate(JSON.parse($('#saveData').value));
+    if(!validSave(x))throw Error('Invalid save');
+    state=x;selectedItem='weapon';setView('campaign');$('#dialog').close();notify('Game save imported.');
+   }catch(e){notify('The save data is invalid.');return;}
+   break;
+  }
+  case 'reset-confirm':openDialog(`${panelTitle('Reset Game','⚙',btn('Cancel','settings','small'))}<p class="summaryText">Replace your current save and start a new character.</p>${btn('Erase Save & Restart','reset','warn')}`);return;
+  case 'reset':{
+   state=starter();treeView.selection='';treeView.scroll=null;treeView.query='';selectedItem='weapon';setView('campaign');$('#dialog').close();notify('Act I available.');
+   break;
+  }
+  default:return;
+ }
+ if(error){notify(error);return;}
+ afterAction();
+});
+document.addEventListener('change',event=>{
+ const element=event.target;
+ if(Object.hasOwn(element.dataset,'pobSpec')){
+  const index=Number(element.value);
+  if(pobPreview.report?.specs[index]){
+   pobPreview.index=index;
+   $('#pobReport').innerHTML=pobReportContent();
+   $('#pobSpec').focus();
+  }
+  return;
+ }
+ if(Object.hasOwn(element.dataset,'treeClass')){
+  if(state.passiveTree.allocated.length||!Object.hasOwn(PASSIVE_CLASSES,element.value))return;
+  state.passiveTree.classId=element.value;treeSelect(PASSIVE_STARTS[element.value],true);
+ }else if(Object.hasOwn(element.dataset,'treeJewel')){
+  const error=socketPassiveJewel(treeSelected().id,element.value);
+  if(error){notify(error);return;}
+ }else if(Object.hasOwn(element.dataset,'selectItem')){selectedItem=element.value;selectedDonor='';}
+ else if(Object.hasOwn(element.dataset,'donor'))selectedDonor=element.value;
+ else if(element.dataset.scarab){
+  const k=element.dataset.scarab;
+  state.map.scarabs=state.map.scarabs.filter(x=>x!==k);
+  if(element.checked)state.map.scarabs.push(k);
+ }else if(element.dataset.map){
+  const k=element.dataset.map;
+  if(k==='tier'||k==='quality')state.map[k]=Number(element.value);
+  else if(k==='repeat'){state.map.repeat=element.checked;if(state.active?.mode==='map')state.active.map.repeat=element.checked;}
+  else if(k==='rarity'){state.map.rarity=element.value;state.map.mods=mapRoll(element.value);}
+ }else return;
+ afterAction();
+});
+document.addEventListener('input',event=>{
+ if(!Object.hasOwn(event.target.dataset,'treeSearch'))return;
+ hidePassiveTooltip();
+ treeView.query=event.target.value;
+ $('#treeResults').innerHTML=treeSearchResults();
+ $('#treeNodes').innerHTML=treeNodes();
+});
+document.addEventListener('keydown',event=>{
+ if(event.key==='Escape')hidePassiveTooltip();
+});
+document.addEventListener('pointerdown',event=>{
+ if(passiveTooltipAnchor&&!event.target.closest(passiveNodeSelector+', #passiveTooltip'))hidePassiveTooltip();
+});
+$('#passiveTooltip').addEventListener('pointerenter',()=>clearTimeout(passiveTooltipDismiss));
+$('#passiveTooltip').addEventListener('pointerleave',()=>{
+ if(!passiveTooltipAnchor?.matches(':focus-visible'))queuePassiveTooltipDismiss();
+});
+window.addEventListener('resize',hidePassiveTooltip);
+const away=Math.min(28800,Math.max(0,(Date.now()-state.time)/1000));
+if(away>20&&state.active){
+ const before=state.total;
+ advance(away);
+ if(state.total>before)log('Areas cleared offline · '+(state.total-before)+' clears.','◷','green');
+}
+save();
+update(false);
+let last=Date.now(), lastSave=last;
+setInterval(()=>{
+ const now=Date.now(), elapsed=clamp((now-last)/1000,0,28800);
+ last=now;
+ if(state.active){
+  if(advance(elapsed)){save();lastSave=now;update();}
+  else renderLive();
+ }
+ if(now-lastSave>5000){save();lastSave=now;}
+},250);
+document.addEventListener('visibilitychange',()=>{
+ if(document.visibilityState==='hidden')save();
+});
+window.addEventListener('pagehide',save);
