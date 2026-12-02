@@ -20,7 +20,11 @@ tree_sheets = {
     "jewel": "jewel.webp",
     "line": "line.webp",
     "groupBg": "group-background.webp",
-    "bg": "background.webp",
+    "bg-0": "background-0.webp",
+    "bg-1": "background-1.webp",
+    "bg-2": "background-2.webp",
+    "bg-3": "background-3.webp",
+    "bg-4": "background-4.webp",
 }
 tree_images = {
     key: "data:image/webp;base64," + b64encode((root / "assets" / "tree" / name).read_bytes()).decode("ascii")

@@ -28,7 +28,7 @@ node tools/read-passive-export.mjs            # writes src/passive-tree.js, src/
 python3 build.py
 ```
 
-The tree's visuals are the official sprite sheets from the same export generation (the 0.5 zoom sheets mirrored from `web.poecdn.com` into `assets/tree/` as WebP, e.g. `https://web.poecdn.com/gen/image/WzI1.../skills.png` and its siblings). `build.py` embeds them into `dist/index.html` as data URLs so the game stays playable offline. If a newer export changes the sheets, re-download the 0.5 zoom sheets and re-encode them as WebP; `src/passive-art.js` records the coordinates the sheets must match.
+The tree's visuals are the official sprite sheets from the same export generation (the 0.5 zoom sheets mirrored from `web.poecdn.com` into `assets/tree/` as WebP, e.g. `https://web.poecdn.com/gen/image/WzI1.../skills.png` and its siblings). The board background is the exception: the official page repeats a different tile at each of its five zoom levels, so `assets/tree/background-0..4.webp` mirror all of them and `PASSIVE_ART.bgLevels` records which tile and pattern size `#treeViewport` uses per zoom band. `build.py` embeds them into `dist/index.html` as data URLs so the game stays playable offline. If a newer export changes the sheets, re-download the sheets and re-encode them as WebP; `src/passive-art.js` records the coordinates the sheets must match.
 
 The generator resolves node positions with the same orbit layout Path of Building uses (`sin`/`cos` of the orbit angle times the orbit radius, with the exact 16 and 40 node angle tables), drops ascendancy, blight and proxy nodes, and keeps the official skill IDs as node IDs so Path of Building share codes and tree links match directly.
 

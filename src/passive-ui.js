@@ -258,10 +258,9 @@ function treeNodes(bounds){
  }).join('');
 }
 function treeArtDefs(){
- const art=PASSIVE_ART, [lw,lh]=art.sheetSize.line, [gw,gh]=art.sheetSize.groupBg, [bw,bh]=art.sheetSize.bg;
+ const art=PASSIVE_ART, [lw,lh]=art.sheetSize.line, [gw,gh]=art.sheetSize.groupBg;
  const symbol=(id,src,rect)=>'<symbol id="'+id+'" viewBox="'+rect[0]+' '+rect[1]+' '+rect[2]+' '+rect[3]+'"'+(src==='line'?' preserveAspectRatio="none"':'')+'><use href="#treeImg-'+src+'"/></symbol>';
  return '<defs>'+
-  '<pattern id="boardBg" width="'+bw+'" height="'+bh+'" patternUnits="userSpaceOnUse"><image href="'+TREE_IMAGES.bg+'" width="'+bw+'" height="'+bh+'"/></pattern>'+
   '<image id="treeImg-line" href="'+TREE_IMAGES.line+'" width="'+lw+'" height="'+lh+'"/>'+
   Object.entries(art.line).map(([key,rect])=>symbol('line-'+key,'line',rect)).join('')+
   '<image id="treeImg-groupBg" href="'+TREE_IMAGES.groupBg+'" width="'+gw+'" height="'+gh+'"/>'+
@@ -324,7 +323,7 @@ function passiveScreen(){
  <div class="treeLayout"><div class="treeViewport" id="treeViewport" tabindex="0" aria-label="Passive skill tree graph">
  <div id="treeScale" class="treeScale" style="width:${PASSIVE_BOARD.width*treeView.zoom}px;height:${PASSIVE_BOARD.height*treeView.zoom}px">
  <div id="treeBoard" class="treeBoard${treeView.zoom<.15?' is-overview':''}" style="width:${PASSIVE_BOARD.width}px;height:${PASSIVE_BOARD.height}px;transform:scale(${treeView.zoom})">
- <svg id="treeEdges" aria-hidden="true" width="${PASSIVE_BOARD.width}" height="${PASSIVE_BOARD.height}" viewBox="0 0 ${PASSIVE_BOARD.width} ${PASSIVE_BOARD.height}">${treeArtReady()?treeArtDefs()+`<rect width="${PASSIVE_BOARD.width}" height="${PASSIVE_BOARD.height}" fill="url(#boardBg)"/>`:''}<g id="treeGroupBgs"></g><g id="treeEdgeLayers"></g></svg><div id="treeNodes"></div></div></div></div>
+ <svg id="treeEdges" aria-hidden="true" width="${PASSIVE_BOARD.width}" height="${PASSIVE_BOARD.height}" viewBox="0 0 ${PASSIVE_BOARD.width} ${PASSIVE_BOARD.height}">${treeArtReady()?treeArtDefs():''}<g id="treeGroupBgs"></g><g id="treeEdgeLayers"></g></svg><div id="treeNodes"></div></div></div></div>
  <aside class="treeDetails" id="treeDetails" aria-label="Selected passive">${treeDetails()}</aside></div>
  <footer class="treeFooter"><div class="treeLegend"><span><i></i> Allocated</span><span><i></i> Available</span><span><i></i> Unallocated</span>${pobPreview.highlights.size?`<span class="pobLegend"><i></i> PoB matches</span>${btn('Clear Highlights','pob-clear','small subtle')}`:''}</div><small>${tree.allocated.length} allocated · ${questPoints} from quests · ${tree.jewels.length} jewels</small></footer></section>
  <p class="treeSources">Levels and act completions award points. Refunds use quest refund points first, then Orbs of Regret. Layout, names, and modifier text use the ${ref('GGG passive tree export','https://github.com/grindinggear/skilltree-export')}; node positions follow the ${ref('Path of Building','https://github.com/PathOfBuildingCommunity/PathOfBuilding/blob/dev/src/Classes/PassiveTree.lua')} orbit layout. Effects this build does not simulate are shown but do not change your character. ${ref('Path of Building share format','https://github.com/PathOfBuildingCommunity/PathOfBuilding/blob/dev/src/Classes/PassiveSpec.lua')}.</p>`;
@@ -341,6 +340,19 @@ function treeCenter(id){
  viewport.scrollTop=n.y*z-viewport.clientHeight/2;
  treeRememberScroll();
 }
+function treeBackground(){
+ const viewport=$('#treeViewport');
+ if(!viewport)return;
+ const levels=PASSIVE_ART.bgLevels;
+ if(!levels)return;
+ const entry=levels.find(level=>treeView.zoom<=level.zoom)||levels[levels.length-1];
+ const image=TREE_IMAGES['bg-'+levels.indexOf(entry)];
+ if(!image)return;
+ viewport.style.backgroundImage='url("'+image+'")';
+ // Pattern sizes are board units; multiplied by the board's current scale
+ // each tile covers the same screen area the official page gives it.
+ viewport.style.backgroundSize=entry.size*treeView.zoom+'px '+entry.size*treeView.zoom+'px';
+}
 function treeZoom(mode,anchor){
  hidePassiveTooltip();
  const viewport=$('#treeViewport');
@@ -356,6 +368,7 @@ function treeZoom(mode,anchor){
  const board=$('#treeBoard');
  board.style.transform='scale('+treeView.zoom+')';
  board.classList.toggle('is-overview',treeView.zoom<.15);
+ treeBackground();
  viewport.scrollLeft=mode==='fit'?0:left+scale.offsetLeft;viewport.scrollTop=mode==='fit'?0:top;
  treeRememberScroll();treePaint(treeVisibleBounds());
 }
@@ -371,6 +384,7 @@ function setupTreeView(){
  if(treeView.center){treeCenter(treeView.center);treeView.center=null;}
  else if(treeView.scroll){viewport.scrollLeft=treeView.scroll.left;viewport.scrollTop=treeView.scroll.top;}
  else treeCenter(passiveStartId(state.passiveTree));
+ treeBackground();
  treePaint(treeVisibleBounds());
  viewport.addEventListener('scroll',()=>{
   treeRememberScroll();

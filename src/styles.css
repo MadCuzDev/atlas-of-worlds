@@ -38,9 +38,9 @@ dialog{width:min(530px,calc(100% - 30px));max-height:85vh;overflow:auto;border:1
 .treeZoom{margin-left:auto;display:flex;gap:5px;white-space:nowrap}.treeZoom .btn{min-height:34px;min-width:32px}
 .treeLayout{display:grid;grid-template-columns:minmax(0,1fr) minmax(205px,255px);min-width:0}
 .treeViewport{height:clamp(380px,62vh,690px);overflow:auto;position:relative;overscroll-behavior:contain;cursor:grab;scrollbar-color:#4a4c42 #181b1b;
- background:radial-gradient(ellipse at center,#1e292c 0%,#141c1f 49%,#0f1416 100%) fixed}
+ background:#0c1116}
 .treeViewport.is-panning{cursor:grabbing;user-select:none}.treeViewport:focus-visible{outline:2px solid var(--gold);outline-offset:-3px}
-.treeScale{position:relative;overflow:hidden;margin-inline:auto}.treeBoard{position:absolute;left:0;top:0;transform-origin:top left;isolation:isolate;background:#141a1c}
+.treeScale{position:relative;overflow:hidden;margin-inline:auto}.treeBoard{position:absolute;left:0;top:0;transform-origin:top left;isolation:isolate}
 #treeEdges{position:absolute;left:0;top:0;pointer-events:none;overflow:visible}#treeNodes{position:absolute;inset:0;pointer-events:none}
 #treeEdges path{fill:none;stroke:#5d6865;stroke-width:3.5;opacity:.6}
 #treeEdges .edge-allocated path{stroke:#f0c489;stroke-width:5;opacity:1}

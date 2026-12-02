@@ -315,6 +315,11 @@ const share = {
 // Visual metadata for the official sprite sheets (assets/tree, the export's
 // 0.5 zoom level). Sprites are keyed by the same icon paths stored on nodes.
 const ZOOM = '0.5';
+// The official fullscreen page swaps the repeating background tile per zoom
+// level (background-0..4 sprites); each tile covers 2x its sprite size on
+// screen, so the texture shrinks as the tree zooms out. These are the zoom
+// levels the official controls use (they are not part of the export JSON).
+const ZOOM_LEVELS = [0.1246, 0.2109, 0.2972, 0.3835, 0.5];
 function spriteTable(key) {
   const sheet = source.sprites[key] && source.sprites[key][ZOOM];
   if (!sheet) throw new Error('Missing sprite sheet ' + key + ' at zoom ' + ZOOM);
@@ -371,6 +376,15 @@ for (const group of Object.values(source.groups)) {
   const [x, y] = px([group.x, group.y]);
   groupBackgrounds.push({ i: group.background.image, x: Math.round(x - rect.w / 2), y: Math.round(y - rect.h / 2), w: rect.w, h: rect.h });
 }
+const bgLevels = ZOOM_LEVELS.map(zoom => {
+  const sheet = source.sprites.background[String(zoom)];
+  if (!sheet) throw new Error('Missing background sprite sheet at zoom ' + zoom);
+  // The official page repeats each tile at 2x its sprite size in screen
+  // pixels. Board units equal official 0.5-zoom screen pixels (SCALE .5),
+  // and w*SCALE is the sprite's size in board units, so the pattern tile
+  // is w*SCALE/zoom board units wide and 2w screen pixels on every level.
+  return { zoom, size: Math.round(sheet.w * SCALE / zoom) };
+});
 const passiveArt = {
   sheetSize: {
     skills: [activeSkills.w, activeSkills.h], skillsOff: [disabledSkills.w, disabledSkills.h],
@@ -387,7 +401,8 @@ const passiveArt = {
   start: Object.fromEntries(Object.entries(startSheet.coords).filter(([key]) => key.startsWith('center')).map(([key, rect]) => [key, [rect.x, rect.y, rect.w, rect.h]])),
   line: { Active: rectOf(lineSheet, 'LineConnectorActive'), Normal: rectOf(lineSheet, 'LineConnectorNormal'), Intermediate: rectOf(lineSheet, 'LineConnectorIntermediate') },
   groupBgKeys: Object.fromEntries(Object.entries(groupSheet.coords).map(([key, rect]) => [key, [rect.x, rect.y, rect.w, rect.h]])),
-  groupBgs: groupBackgrounds
+  groupBgs: groupBackgrounds,
+  bgLevels
 };
 
 writeFileSync(path.join(root, 'src', 'passive-reference.js'),
