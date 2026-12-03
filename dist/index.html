@@ -1337,16 +1337,22 @@ function edgeInView(edge,bounds){
  const [ax,ay,bx,by]=edge.p;
  return (ax>=bounds.l||bx>=bounds.l)&&(ax<=bounds.r||bx<=bounds.r)&&(ay>=bounds.t||by>=bounds.t)&&(ay<=bounds.b||by<=bounds.b);
 }
-function treeLayer(element,items,inView,markup){
+const treeNodeInView=(n,b)=>n.x>=b.l&&n.x<=b.r&&n.y>=b.t&&n.y<=b.b;
+const treeGroupInView=(g,b)=>g.x<=b.r&&g.x+g.w>=b.l&&g.y<=b.b&&g.y+g.h>=b.t;
+function treeBoundsChanged(previous,bounds){
+ return !previous||Math.abs(bounds.l-previous.l)>=120||Math.abs(bounds.t-previous.t)>=120||
+  Math.abs(bounds.r-previous.r)>=120||Math.abs(bounds.b-previous.b)>=120;
+}
+function treeLayer(element,items,inView,markup,onRemove){
  element.replaceChildren();
- return {element,items,inView,markup,mounted:new Map()};
+ return {element,items,inView,markup,onRemove,mounted:new Map()};
 }
 // Keep overlapping elements in place, including their focus and paint order.
-function updateTreeLayer({element,items,inView,markup,mounted},bounds){
+function updateTreeLayer({element,items,inView,markup,onRemove,mounted},bounds){
  if(bounds){
   for(const [item,child] of mounted){
    if(inView(item,bounds))continue;
-   if(child===passiveTooltipAnchor)hidePassiveTooltip();
+   onRemove?.(child);
    child.remove();
    mounted.delete(item);
   }
@@ -1377,6 +1383,11 @@ function updateTreeLayer({element,items,inView,markup,mounted},bounds){
  }
  insert();
 }
+function updateTreeQuery(scene,query,matches){
+ if(scene.style.query===query)return;
+ scene.style.query=query;
+ for(const [node,button] of scene.nodeLayer.mounted)button.classList.toggle('is-match',matches(node,query));
+}
 function updateTreeViewport(bounds){
  treeCull=bounds;
  for(const layer of treeScene.layers)updateTreeLayer(layer,bounds);
@@ -1392,9 +1403,7 @@ function treePaint(bounds){
 }
 function refreshTreeViewport(){
  const b=treeVisibleBounds();
- if(!b)return;
- if(treeCull&&Math.abs(b.l-treeCull.l)<120&&Math.abs(b.t-treeCull.t)<120&&Math.abs(b.r-treeCull.r)<120&&Math.abs(b.b-treeCull.b)<120)return;
- updateTreeViewport(b);
+ if(b&&treeBoundsChanged(treeCull,b))updateTreeViewport(b);
 }
 function treeSchedulePaint(viewport){
  if(treeRaf)return;
@@ -1610,10 +1619,13 @@ function nodeArt(node,used,available){
  const [w,h]=box(...sizes);
  return {html:(icon||'')+(frame||''),width:w,height:h};
 }
+function passiveNodeMatches(node,query,tree){
+ return Boolean(query)&&(node.name.toLowerCase().includes(query)||passiveNodeLines(node,tree).some(line=>line.toLowerCase().includes(query)));
+}
 function treeNodeMarkup(node,{tree,selected,usedNodes,onRoute,query,art,overview}){
  const used=usedNodes.has(node.id);
  const available=node.kind!=='start'&&node.links.some(id=>usedNodes.has(id));
- const match=query&&(node.name.toLowerCase().includes(query)||passiveNodeLines(node,tree).some(s=>s.toLowerCase().includes(query)));
+ const match=passiveNodeMatches(node,query,tree);
  const sim=PASSIVE_SIM[node.id];
  const title=node.name+' · '+passiveKind[node.kind]+(sim==='none'?' · not simulated':sim==='partial'?' · partly simulated':'');
  const socketed=node.kind==='socket'&&tree.socketed[node.id];
@@ -1652,33 +1664,42 @@ function createTreeScene(nodes){
  const usedNodes=new Set([passiveStartId(tree),...tree.allocated]), onRoute=new Set(passiveRoute(selected));
  const art=treeArtReady(), overview=treeView.zoom<.15;
  const style={tree,selected,usedNodes,onRoute,query:treeView.query.trim().toLowerCase(),art,overview};
+ const nodeLayer=treeLayer(nodes,treeGraphNodes,treeNodeInView,n=>treeNodeMarkup(n,style),child=>{
+  if(child===passiveTooltipAnchor)hidePassiveTooltip();
+ });
  const layers=[
-  treeLayer(nodes,treeGraphNodes,(n,b)=>n.x>=b.l&&n.x<=b.r&&n.y>=b.t&&n.y<=b.b,n=>treeNodeMarkup(n,style)),
-  treeLayer($('#treeGroupBgs'),art?PASSIVE_ART.groupBgs:[],
-   (g,b)=>g.x<=b.r&&g.x+g.w>=b.l&&g.y<=b.b&&g.y+g.h>=b.t,
-   g=>'<use href="#bg-'+g.i+'" x="'+g.x+'" y="'+g.y+'" width="'+g.w+'" height="'+g.h+'"/>')
+  nodeLayer,
+  treeBackgroundLayer($('#treeGroupBgs'),art?PASSIVE_ART.groupBgs:[],'bg-'),
+  ...treeEdgeLayers($('#treeEdgeLayers'),PASSIVE_TREE.edges,style,'line-')
  ];
+ return {layers,nodeLayer,style};
+}
+function treeBackgroundLayer(element,backgrounds,prefix){
+ return treeLayer(element,backgrounds,treeGroupInView,
+  g=>'<use href="#'+prefix+g.i+'" x="'+g.x+'" y="'+g.y+'" width="'+g.w+'" height="'+g.h+'"/>');
+}
+function treeEdgeLayers(element,connections,{usedNodes,onRoute,art,overview},prefix){
  const groups={allocated:[],planned:[],idle:[]};
- for(const edge of PASSIVE_TREE.edges){
+ for(const edge of connections){
   const active=usedNodes.has(edge.a)&&usedNodes.has(edge.b);
   const preview=(onRoute.has(edge.a)&&(usedNodes.has(edge.b)||onRoute.has(edge.b)))||(onRoute.has(edge.b)&&usedNodes.has(edge.a));
   groups[active?'allocated':preview?'planned':'idle'].push(edge);
  }
- const edgeLayers=$('#treeEdgeLayers');
- edgeLayers.replaceChildren();
- const symbols={allocated:'line-Active',planned:'line-Intermediate',idle:'line-Normal'};
+ element.replaceChildren();
+ const layers=[];
+ const symbols={allocated:prefix+'Active',planned:prefix+'Intermediate',idle:prefix+'Normal'};
  for(const [kind,edges] of Object.entries(groups)){
   if(!edges.length)continue;
-  const group=document.createElementNS(edgeLayers.namespaceURI,'g');
+  const group=document.createElementNS(element.namespaceURI,'g');
   group.setAttribute('class','edge-'+kind);
-  edgeLayers.append(group);
+  element.append(group);
   if(overview){
    group.innerHTML='<path d="'+edges.map(({p:[ax,ay,bx,by]})=>'M'+ax+' '+ay+'L'+bx+' '+by).join('')+'"/>';
   }else{
    layers.push(treeLayer(group,edges,edgeInView,edge=>art&&!edge.d?straightEdgeUse(edge,symbols[kind]):edgePath(edge)));
   }
  }
- return {layers,overview};
+ return layers;
 }
 function passiveScreen(){
  applyTreeArt();
@@ -1746,7 +1767,7 @@ function treeZoom(mode,anchor){
  treeBackground();
  viewport.scrollLeft=mode==='fit'?0:left+scale.offsetLeft;viewport.scrollTop=mode==='fit'?0:top;
  treeRememberScroll();
- if(treeScene.overview!==(treeView.zoom<.15))treePaint(treeVisibleBounds());
+ if(treeScene.style.overview!==(treeView.zoom<.15))treePaint(treeVisibleBounds());
  else refreshTreeViewport();
 }
 function refreshTreeSelection(){
@@ -1821,7 +1842,8 @@ function setupTreeView(){
 // nodes inside the viewport in the DOM.
 const atlasView={selection:'',zoom:.5,query:'',scroll:null,center:null};
 const ATLAS_CULL_PAD=340;
-let atlasCull=null,atlasRaf=0;
+const atlasGraphNodes=Object.values(ATLAS_NODES);
+let atlasScene=null,atlasCull=null,atlasRaf=0;
 let atlasTooltipAnchor=null,atlasTooltipDismiss;
 const atlasNodeSelector='[data-action="atlas-node"]';
 function atlasVisibleBounds(){
@@ -1832,28 +1854,28 @@ function atlasVisibleBounds(){
   r:(viewport.scrollLeft+viewport.clientWidth-sx)/z+ATLAS_CULL_PAD,b:(viewport.scrollTop+viewport.clientHeight)/z+ATLAS_CULL_PAD};
 }
 function atlasPaint(bounds){
- atlasCull=bounds||{l:-1e9,t:-1e9,r:1e9,b:1e9};
  const nodes=$('#atlasNodes');
  if(!nodes)return;
- const focus=document.activeElement,focusId=focus&&focus.dataset?focus.dataset.value:null;
- nodes.innerHTML=atlasNodeButtons(atlasCull);
- const backgrounds=$('#atlasGroupBgs');
- if(backgrounds)backgrounds.innerHTML=atlasArtReady()?ATLAS_ART.groupBgs
-  .filter(g=>g.x<=atlasCull.r&&g.x+g.w>=atlasCull.l&&g.y<=atlasCull.b&&g.y+g.h>=atlasCull.t)
-  .map(g=>'<use href="#atlas-bg-'+g.i+'" x="'+g.x+'" y="'+g.y+'" width="'+g.w+'" height="'+g.h+'"/>').join(''):'';
- const layers=$('#atlasEdgeLayers');
- if(layers)layers.innerHTML=atlasEdges(atlasCull);
- if(focusId){const el=nodes.querySelector('[data-value="'+focusId+'"]');if(el)el.focus({preventScroll:true});}
+ const focused=nodes.contains(document.activeElement)?document.activeElement.dataset.value:null;
+ if(nodes.contains(atlasTooltipAnchor))hideAtlasTooltip();
+ atlasScene=createAtlasScene(nodes);
+ updateAtlasViewport(bounds);
+ if(focused)nodes.querySelector('[data-value="'+focused+'"]')?.focus({preventScroll:true});
 }
-function atlasSchedulePaint(){
+function updateAtlasViewport(bounds){
+ atlasCull=bounds;
+ for(const layer of atlasScene.layers)updateTreeLayer(layer,bounds);
+}
+function refreshAtlasViewport(){
+ const bounds=atlasVisibleBounds();
+ if(bounds&&treeBoundsChanged(atlasCull,bounds))updateAtlasViewport(bounds);
+}
+function atlasSchedulePaint(viewport){
  if(atlasRaf)return;
- atlasRaf=setTimeout(()=>{
+ atlasRaf=requestAnimationFrame(()=>{
   atlasRaf=0;
-  const b=atlasVisibleBounds();
-  if(!b)return;
-  if(atlasCull&&Math.abs(b.l-atlasCull.l)<64&&Math.abs(b.t-atlasCull.t)<64&&Math.abs(b.r-atlasCull.r)<64&&Math.abs(b.b-atlasCull.b)<64)return;
-  atlasPaint(b);
- },80);
+  if(viewport.isConnected)refreshAtlasViewport();
+ });
 }
 function atlasCountBoxes(){
  return `<div><strong>${atlasPoints()}</strong><span>Atlas points</span></div><div><strong>${state.atlas.allocated.length}</strong><span>Allocated</span></div><div><strong>${fmt(amount('unmake'))}</strong><span>Orbs of Unmaking</span></div>`;
@@ -2012,29 +2034,23 @@ function atlasNodeArt(node,used,available){
  const [w,h]=box(...sizes);
  return {html:(icon||'')+(frame||''),width:w,height:h};
 }
-function atlasNodeButtons(bounds){
- const tree=state.atlas,n=atlasSelected(),route=atlasRoute(n.id);
- const onRoute=new Set(route),allocated=new Set(tree.allocated),root=ATLAS_START;
- const query=atlasView.query.trim().toLowerCase();
- const art=atlasArtReady();
- const overview=atlasView.zoom<.15;
- return Object.values(ATLAS_NODES).map(node=>{
-  if(bounds&&(node.x<bounds.l||node.x>bounds.r||node.y<bounds.t||node.y>bounds.b))return '';
-  const used=allocated.has(node.id)||node.id===root;
-  const available=node.kind==='start'||node.kind==='mastery'||used?false:node.links.some(id=>id===root||allocated.has(id));
-  const match=query&&(node.name.toLowerCase().includes(query)||atlasNodeLines(node).some(text=>text.toLowerCase().includes(query)));
-  const sim=ATLAS_SIM[node.id];
-  const title=node.name+' · '+ATLAS_KIND[node.kind]+(sim==='none'?' · not simulated':sim==='partial'?' · partly simulated':'');
-  const classes='treeNode node-'+node.kind+' hue-atlas '+(used?'is-allocated':available?'is-reachable':'')+' '+
-   (onRoute.has(node.id)?'is-route':'')+' '+(node.id===n.id?'is-selected':'')+' '+(match?'is-match':'')+' '+(sim==='none'?'is-unimplemented':sim==='partial'?'is-partial':'');
-  if(overview)return '<button type="button" data-action="atlas-node" data-value="'+node.id+'" class="'+classes+'" aria-label="'+escapeHTML(title)+(used?', allocated':'')+'" aria-pressed="'+(node.id===n.id)+'" style="left:'+node.x+'px;top:'+node.y+'px"></button>';
-  const label=node.kind==='start'||node.kind==='keystone'||node.kind==='gateway'?node.name:'';
-  const painted=art?atlasNodeArt(node,used,available):null;
-  const body=painted?painted.html:'<span aria-hidden="true">'+node.icon+'</span>';
-  const box=painted?'width:'+painted.width+'px;height:'+painted.height+'px;':'';
-  return '<button type="button" data-action="atlas-node" data-value="'+node.id+'" class="'+classes+'" aria-label="'+escapeHTML(title)+(used?', allocated':'')+'" aria-pressed="'+(node.id===n.id)+'" style="left:'+node.x+'px;top:'+node.y+'px;'+box+'">'+
-   body+(label?'<small aria-hidden="true">'+escapeHTML(label)+'</small>':'')+'</button>';
- }).join('');
+function atlasNodeMatches(node,query){
+ return Boolean(query)&&(node.name.toLowerCase().includes(query)||atlasNodeLines(node).some(line=>line.toLowerCase().includes(query)));
+}
+function atlasNodeMarkup(node,{selected,usedNodes,onRoute,query,art,overview}){
+ const used=usedNodes.has(node.id);
+ const available=node.kind!=='start'&&node.kind!=='mastery'&&!used&&node.links.some(id=>usedNodes.has(id));
+ const match=atlasNodeMatches(node,query);
+ const sim=ATLAS_SIM[node.id];
+ const title=node.name+' · '+ATLAS_KIND[node.kind]+(sim==='none'?' · not simulated':sim==='partial'?' · partly simulated':'');
+ const classes='treeNode node-'+node.kind+' hue-atlas '+(used?'is-allocated':available?'is-reachable':'')+' '+
+  (onRoute.has(node.id)?'is-route':'')+' '+(node.id===selected?'is-selected':'')+' '+(match?'is-match':'')+' '+(sim==='none'?'is-unimplemented':sim==='partial'?'is-partial':'');
+ const label=node.kind==='start'||node.kind==='keystone'||node.kind==='gateway'?node.name:'';
+ const painted=!overview&&art?atlasNodeArt(node,used,available):null;
+ const body=overview?'':painted?painted.html:'<span aria-hidden="true">'+node.icon+'</span>';
+ const box=painted?'width:'+painted.width+'px;height:'+painted.height+'px;':'';
+ return '<button type="button" data-action="atlas-node" data-value="'+node.id+'" class="'+classes+'" aria-label="'+escapeHTML(title)+(used?', allocated':'')+'" aria-pressed="'+(node.id===selected)+'" style="left:'+node.x+'px;top:'+node.y+'px;'+box+'">'+
+  body+(!overview&&label?'<small aria-hidden="true">'+escapeHTML(label)+'</small>':'')+'</button>';
 }
 function atlasArtDefs(){
  const art=ATLAS_ART,[lw,lh]=art.sheetSize.atlasLine,[gw,gh]=art.sheetSize.atlasGroupBg;
@@ -2046,35 +2062,20 @@ function atlasArtDefs(){
   Object.entries(art.groupBgKeys).map(([key,rect])=>symbol('atlas-bg-'+key,'atlasGroupBg',rect)).join('')+
   '</defs>';
 }
-function atlasEdges(bounds){
- const tree=state.atlas,used=new Set([ATLAS_START,...tree.allocated]);
- const planned=new Set(atlasRoute(atlasSelected().id));
- const groups={allocated:[],planned:[],idle:[]};
- for(const edge of ATLAS_TREE.edges){
-  if(!edgeInView(edge,bounds))continue;
-  const active=used.has(edge.a)&&used.has(edge.b);
-  const preview=(planned.has(edge.a)&&(used.has(edge.b)||planned.has(edge.b)))||(planned.has(edge.b)&&used.has(edge.a));
-  groups[active?'allocated':preview?'planned':'idle'].push(edge);
- }
- if(atlasView.zoom<.15){
-  let flat='';
-  for(const [kind,edges] of Object.entries(groups)){
-   if(!edges.length)continue;
-   flat+='<g class="edge-'+kind+'"><path d="'+edges.map(edge=>{const [ax,ay,bx,by]=edge.p;return 'M'+ax+' '+ay+'L'+bx+' '+by}).join('')+'"/></g>';
-  }
-  return flat;
- }
- const art=atlasArtReady();
- const symbols={allocated:'atlas-line-Active',planned:'atlas-line-Intermediate',idle:'atlas-line-Normal'};
- let out='';
- for(const [kind,edges] of Object.entries(groups)){
-  if(!edges.length)continue;
-  out+='<g class="edge-'+kind+'">'+edges.map(edge=>{
-   if(art&&edge.p&&!edge.d)return straightEdgeUse(edge,symbols[kind]);
-   return edgePath(edge);
-  }).join('')+'</g>';
- }
- return out;
+function createAtlasScene(nodes){
+ const selected=atlasSelected().id;
+ const usedNodes=new Set([ATLAS_START,...state.atlas.allocated]),onRoute=new Set(atlasRoute(selected));
+ const art=atlasArtReady(),overview=atlasView.zoom<.15;
+ const style={selected,usedNodes,onRoute,query:atlasView.query.trim().toLowerCase(),art,overview};
+ const nodeLayer=treeLayer(nodes,atlasGraphNodes,treeNodeInView,n=>atlasNodeMarkup(n,style),child=>{
+  if(child===atlasTooltipAnchor)hideAtlasTooltip();
+ });
+ const layers=[
+  nodeLayer,
+  treeBackgroundLayer($('#atlasGroupBgs'),art?ATLAS_ART.groupBgs:[],'atlas-bg-'),
+  ...treeEdgeLayers($('#atlasEdgeLayers'),ATLAS_TREE.edges,style,'atlas-line-')
+ ];
+ return {layers,nodeLayer,style};
 }
 // The official Atlas backdrop is one disc of art rather than a repeating tile:
 // it covers about 5180 board units centred on the start node, so it is drawn
@@ -2120,7 +2121,9 @@ function atlasZoom(mode,anchor){
  board.classList.toggle('is-overview',atlasView.zoom<.15);
  atlasBackground();
  viewport.scrollLeft=mode==='fit'?0:left+scale.offsetLeft;viewport.scrollTop=mode==='fit'?0:top;
- atlasRememberScroll();atlasPaint(atlasVisibleBounds());
+ atlasRememberScroll();
+ if(atlasScene.style.overview!==(atlasView.zoom<.15))atlasPaint(atlasVisibleBounds());
+ else refreshAtlasViewport();
 }
 function atlasRememberScroll(){
  const viewport=$('#atlasViewport');
@@ -2143,6 +2146,8 @@ function refreshAtlasSelection(){
 function setupAtlasView(){
  const viewport=$('#atlasViewport');
  if(!viewport)return;
+ cancelAnimationFrame(atlasRaf);
+ atlasRaf=0;
  if(atlasView.center){atlasCenter(atlasView.center);atlasView.center=null;}
  else if(atlasView.scroll){viewport.scrollLeft=atlasView.scroll.left;viewport.scrollTop=atlasView.scroll.top;}
  else atlasCenter(ATLAS_START);
@@ -2150,7 +2155,7 @@ function setupAtlasView(){
  atlasPaint(atlasVisibleBounds());
  viewport.addEventListener('scroll',()=>{
   atlasRememberScroll();
-  atlasSchedulePaint();
+  atlasSchedulePaint(viewport);
   if(atlasTooltipAnchor&&!atlasTooltipAnchor.matches(':focus-visible'))hideAtlasTooltip();
  },{passive:true});
  viewport.addEventListener('pointerover',event=>{
@@ -2523,13 +2528,16 @@ function estimate(d){
 }
 function atlas(){
  if(!campaignDone())return lockedScreen('Atlas of Worlds');
+ return screenTitle('Atlas of Worlds','Choose map tier, rarity, quality, and Scarabs before activating the Map Device, then spend the Atlas points its clears grant on the official Atlas tree.')+
+  `<div id="atlasMapPanels">${atlasMapPanels()}</div>${atlasTreePanel()}${livePanel()}<div id="atlasLog">${logPanel()}</div>`;
+}
+function atlasMapPanels(){
  const m=state.map,d=encounterData('map',m.tier-1);
  const opt=(k,label,on,enabled=true)=>`<option value="${k}" ${on?'selected':''} ${enabled?'':'disabled'}>${label}</option>`;
  const mechanics=mapMechanics(m);
  const price=mapPrice(m).map(([k,n])=>n+' '+CURRENCY[k][0]+(amount(k)<n?' (need more)':'')).join(' · ');
  const active=Boolean(state.active);
- return screenTitle('Atlas of Worlds','Choose map tier, rarity, quality, and Scarabs before activating the Map Device, then spend the Atlas points its clears grant on the official Atlas tree.')+
- `<section class="panel">${panelTitle('Map Device','⌖','<span class="tag">'+state.mapWins.filter(Boolean).length+' / 17 tiers cleared</span>')}
+ return `<section class="panel">${panelTitle('Map Device','⌖','<span class="tag">'+state.mapWins.filter(Boolean).length+' / 17 tiers cleared</span>')}
  <div class="grid3"><div class="field"><label for="tier">Map tier</label><select id="tier" data-map="tier">${MAPS.map((name,i)=>opt(i+1,'T'+(i+1)+' · '+name,m.tier===i+1,tierUnlocked(i+1))).join('')}</select></div>
  <div class="field"><label for="rarity">Rarity</label><select id="rarity" data-map="rarity">${['normal','magic','rare'].map(r=>opt(r,r[0].toUpperCase()+r.slice(1),m.rarity===r)).join('')}</select></div>
  <div class="field"><label for="quality">Quality</label><select id="quality" data-map="quality">${[0,5,10,15,20].map(n=>opt(n,n+'%',m.quality===n)).join('')}</select></div></div>
@@ -2538,7 +2546,7 @@ function atlas(){
  <div class="notice">${ref(MAPS[m.tier-1],poeUrl(MAPS[m.tier-1]))}<br>${m.mods.length?m.mods.map(k=>MAP_MODS[k][0]).join(' · '):'No explicit modifiers'}<br>${mechanics.boxes} Strongboxes · ${mechanics.essences} Imprisoned Monsters · ${mechanics.shrines} Shrines<br>${price?'Each run costs '+price:'No currency cost'}</div>
  <div class="buttonrow artisanActions">${btn('Run Map','map-run','primary')}${btn('Apply Chaos Orb','map-roll','',m.rarity!=='rare')}${active?btn('Leave Area','stop','warn'):''}</div>
  </section><section class="panel">${panelTitle('Map Stats','◈',d.survival<.72?'<span class="tag failure">Likely defeat</span>':'')}${estimate(d)}</section>
- ${atlasEffectsPanel()}${atlasTreePanel()}${livePanel()}${logPanel()}`;
+  ${atlasEffectsPanel()}`;
 }
 function bossScreen(){
  if(!campaignDone())return lockedScreen('Pinnacle Bosses');
@@ -2611,9 +2619,10 @@ function stash(){
  <section class="panel">${panelTitle('Equipment','⚔','<span class="tag">'+state.bag.length+' / 42</span>')}${state.bag.length?`<div class="stageList">${state.bag.map(i=>`<button type="button" class="itemChoice" data-action="forge-item" data-value="${i.id}"><span class="itemIcon" aria-hidden="true">${SLOT[i.slot][1]}</span><span><strong class="rar-${i.rarity}">${revealName(i)}</strong><small>${rarityLabel(i)} · Item level ${i.ilvl}</small></span></button>`).join('')}</div>`:'<p class="summaryText">Equipment drops appear here after successful encounters.</p>'}</section>`;
 }
 const views={campaign,atlas,bosses:bossScreen,forge,build:buildScreen,passives:passiveScreen,stash};
-const activeFocus=()=>document.activeElement && Object.entries(document.activeElement.dataset||{}).filter(([k])=>['action','value','map','scarab','selectItem','donor','treeClass','treeSearch','treeJewel'].includes(k));
+const activeFocus=element=>Object.entries(element?.dataset||{}).filter(([k])=>['action','value','map','scarab','selectItem','donor','treeClass','treeSearch','treeJewel','atlasSearch'].includes(k));
 function update(preserveFocus=true,keepTree=false){
- const focus=preserveFocus?activeFocus():null;
+ const focused=document.activeElement;
+ const focus=preserveFocus?activeFocus(focused):null;
  if(!keepTree){
   hidePassiveTooltip();
   hideAtlasTooltip();
@@ -2622,17 +2631,24 @@ function update(preserveFocus=true,keepTree=false){
   $('.shell').classList.toggle('tree-open',view==='passives'||view==='atlas');
  }
  renderShell();
- if(keepTree){
+ if(keepTree&&view==='passives'){
   refreshTreeCounters();
   $('#treeDetails').innerHTML=treeDetails();
+ }else if(keepTree&&view==='atlas'){
+  $('#atlasMapPanels').innerHTML=atlasMapPanels();
+  $('#atlasLog').innerHTML=logPanel();
+  refreshAtlasCounters();
+  $('#atlasDetails').innerHTML=atlasDetails();
+  renderLive();
  }else{
+  treeScene=null;
+  atlasScene=null;
   $('#screen').innerHTML=views[view]();
   renderLive();
   if(view==='passives')setupTreeView();
   else if(view==='atlas')setupAtlasView();
-  else treeScene=null;
  }
- if(focus?.length){
+ if(focus?.length&&document.activeElement!==focused){
   const match=[...document.querySelectorAll('button,select,input')].find(e=>!e.disabled&&focus.every(([key,value])=>e.dataset[key]===value));
   match?.focus({preventScroll:true});
  }
@@ -2822,14 +2838,14 @@ document.addEventListener('input',event=>{
   hideAtlasTooltip();
   atlasView.query=event.target.value;
   $('#atlasResults').innerHTML=atlasSearchResults();
-  atlasPaint(atlasVisibleBounds());
+  updateTreeQuery(atlasScene,atlasView.query.trim().toLowerCase(),atlasNodeMatches);
   return;
  }
  if(!Object.hasOwn(event.target.dataset,'treeSearch'))return;
  hidePassiveTooltip();
  treeView.query=event.target.value;
  $('#treeResults').innerHTML=treeSearchResults();
- treePaint(treeVisibleBounds());
+ updateTreeQuery(treeScene,treeView.query.trim().toLowerCase(),(node,query)=>passiveNodeMatches(node,query,state.passiveTree));
 });
 document.addEventListener('keydown',event=>{
  if(event.key==='Escape'){hidePassiveTooltip();hideAtlasTooltip();}
@@ -2851,7 +2867,8 @@ window.addEventListener('resize',()=>{
  hideAtlasTooltip();
  const viewport=$('#treeViewport');
  if(viewport)treeSchedulePaint(viewport);
- if($('#atlasViewport'))atlasSchedulePaint();
+ const atlasViewport=$('#atlasViewport');
+ if(atlasViewport)atlasSchedulePaint(atlasViewport);
 });
 const away=Math.min(28800,Math.max(0,(Date.now()-state.time)/1000));
 if(away>20&&state.active){
@@ -2866,7 +2883,7 @@ setInterval(()=>{
  const now=Date.now(), elapsed=clamp((now-last)/1000,0,28800);
  last=now;
  if(state.active){
-  if(advance(elapsed)){save();lastSave=now;update(true,view==='passives');}
+  if(advance(elapsed)){save();lastSave=now;update(true,Boolean(treeScene||atlasScene));}
   else renderLive();
  }
  if(now-lastSave>5000){save();lastSave=now;}

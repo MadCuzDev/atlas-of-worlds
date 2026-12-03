@@ -104,13 +104,16 @@ function estimate(d){
 }
 function atlas(){
  if(!campaignDone())return lockedScreen('Atlas of Worlds');
+ return screenTitle('Atlas of Worlds','Choose map tier, rarity, quality, and Scarabs before activating the Map Device, then spend the Atlas points its clears grant on the official Atlas tree.')+
+  `<div id="atlasMapPanels">${atlasMapPanels()}</div>${atlasTreePanel()}${livePanel()}<div id="atlasLog">${logPanel()}</div>`;
+}
+function atlasMapPanels(){
  const m=state.map,d=encounterData('map',m.tier-1);
  const opt=(k,label,on,enabled=true)=>`<option value="${k}" ${on?'selected':''} ${enabled?'':'disabled'}>${label}</option>`;
  const mechanics=mapMechanics(m);
  const price=mapPrice(m).map(([k,n])=>n+' '+CURRENCY[k][0]+(amount(k)<n?' (need more)':'')).join(' · ');
  const active=Boolean(state.active);
- return screenTitle('Atlas of Worlds','Choose map tier, rarity, quality, and Scarabs before activating the Map Device, then spend the Atlas points its clears grant on the official Atlas tree.')+
- `<section class="panel">${panelTitle('Map Device','⌖','<span class="tag">'+state.mapWins.filter(Boolean).length+' / 17 tiers cleared</span>')}
+ return `<section class="panel">${panelTitle('Map Device','⌖','<span class="tag">'+state.mapWins.filter(Boolean).length+' / 17 tiers cleared</span>')}
  <div class="grid3"><div class="field"><label for="tier">Map tier</label><select id="tier" data-map="tier">${MAPS.map((name,i)=>opt(i+1,'T'+(i+1)+' · '+name,m.tier===i+1,tierUnlocked(i+1))).join('')}</select></div>
  <div class="field"><label for="rarity">Rarity</label><select id="rarity" data-map="rarity">${['normal','magic','rare'].map(r=>opt(r,r[0].toUpperCase()+r.slice(1),m.rarity===r)).join('')}</select></div>
  <div class="field"><label for="quality">Quality</label><select id="quality" data-map="quality">${[0,5,10,15,20].map(n=>opt(n,n+'%',m.quality===n)).join('')}</select></div></div>
@@ -119,7 +122,7 @@ function atlas(){
  <div class="notice">${ref(MAPS[m.tier-1],poeUrl(MAPS[m.tier-1]))}<br>${m.mods.length?m.mods.map(k=>MAP_MODS[k][0]).join(' · '):'No explicit modifiers'}<br>${mechanics.boxes} Strongboxes · ${mechanics.essences} Imprisoned Monsters · ${mechanics.shrines} Shrines<br>${price?'Each run costs '+price:'No currency cost'}</div>
  <div class="buttonrow artisanActions">${btn('Run Map','map-run','primary')}${btn('Apply Chaos Orb','map-roll','',m.rarity!=='rare')}${active?btn('Leave Area','stop','warn'):''}</div>
  </section><section class="panel">${panelTitle('Map Stats','◈',d.survival<.72?'<span class="tag failure">Likely defeat</span>':'')}${estimate(d)}</section>
- ${atlasEffectsPanel()}${atlasTreePanel()}${livePanel()}${logPanel()}`;
+  ${atlasEffectsPanel()}`;
 }
 function bossScreen(){
  if(!campaignDone())return lockedScreen('Pinnacle Bosses');
@@ -192,9 +195,10 @@ function stash(){
  <section class="panel">${panelTitle('Equipment','⚔','<span class="tag">'+state.bag.length+' / 42</span>')}${state.bag.length?`<div class="stageList">${state.bag.map(i=>`<button type="button" class="itemChoice" data-action="forge-item" data-value="${i.id}"><span class="itemIcon" aria-hidden="true">${SLOT[i.slot][1]}</span><span><strong class="rar-${i.rarity}">${revealName(i)}</strong><small>${rarityLabel(i)} · Item level ${i.ilvl}</small></span></button>`).join('')}</div>`:'<p class="summaryText">Equipment drops appear here after successful encounters.</p>'}</section>`;
 }
 const views={campaign,atlas,bosses:bossScreen,forge,build:buildScreen,passives:passiveScreen,stash};
-const activeFocus=()=>document.activeElement && Object.entries(document.activeElement.dataset||{}).filter(([k])=>['action','value','map','scarab','selectItem','donor','treeClass','treeSearch','treeJewel'].includes(k));
+const activeFocus=element=>Object.entries(element?.dataset||{}).filter(([k])=>['action','value','map','scarab','selectItem','donor','treeClass','treeSearch','treeJewel','atlasSearch'].includes(k));
 function update(preserveFocus=true,keepTree=false){
- const focus=preserveFocus?activeFocus():null;
+ const focused=document.activeElement;
+ const focus=preserveFocus?activeFocus(focused):null;
  if(!keepTree){
   hidePassiveTooltip();
   hideAtlasTooltip();
@@ -203,17 +207,24 @@ function update(preserveFocus=true,keepTree=false){
   $('.shell').classList.toggle('tree-open',view==='passives'||view==='atlas');
  }
  renderShell();
- if(keepTree){
+ if(keepTree&&view==='passives'){
   refreshTreeCounters();
   $('#treeDetails').innerHTML=treeDetails();
+ }else if(keepTree&&view==='atlas'){
+  $('#atlasMapPanels').innerHTML=atlasMapPanels();
+  $('#atlasLog').innerHTML=logPanel();
+  refreshAtlasCounters();
+  $('#atlasDetails').innerHTML=atlasDetails();
+  renderLive();
  }else{
+  treeScene=null;
+  atlasScene=null;
   $('#screen').innerHTML=views[view]();
   renderLive();
   if(view==='passives')setupTreeView();
   else if(view==='atlas')setupAtlasView();
-  else treeScene=null;
  }
- if(focus?.length){
+ if(focus?.length&&document.activeElement!==focused){
   const match=[...document.querySelectorAll('button,select,input')].find(e=>!e.disabled&&focus.every(([key,value])=>e.dataset[key]===value));
   match?.focus({preventScroll:true});
  }
@@ -403,14 +414,14 @@ document.addEventListener('input',event=>{
   hideAtlasTooltip();
   atlasView.query=event.target.value;
   $('#atlasResults').innerHTML=atlasSearchResults();
-  atlasPaint(atlasVisibleBounds());
+  updateTreeQuery(atlasScene,atlasView.query.trim().toLowerCase(),atlasNodeMatches);
   return;
  }
  if(!Object.hasOwn(event.target.dataset,'treeSearch'))return;
  hidePassiveTooltip();
  treeView.query=event.target.value;
  $('#treeResults').innerHTML=treeSearchResults();
- treePaint(treeVisibleBounds());
+ updateTreeQuery(treeScene,treeView.query.trim().toLowerCase(),(node,query)=>passiveNodeMatches(node,query,state.passiveTree));
 });
 document.addEventListener('keydown',event=>{
  if(event.key==='Escape'){hidePassiveTooltip();hideAtlasTooltip();}
@@ -432,7 +443,8 @@ window.addEventListener('resize',()=>{
  hideAtlasTooltip();
  const viewport=$('#treeViewport');
  if(viewport)treeSchedulePaint(viewport);
- if($('#atlasViewport'))atlasSchedulePaint();
+ const atlasViewport=$('#atlasViewport');
+ if(atlasViewport)atlasSchedulePaint(atlasViewport);
 });
 const away=Math.min(28800,Math.max(0,(Date.now()-state.time)/1000));
 if(away>20&&state.active){
@@ -447,7 +459,7 @@ setInterval(()=>{
  const now=Date.now(), elapsed=clamp((now-last)/1000,0,28800);
  last=now;
  if(state.active){
-  if(advance(elapsed)){save();lastSave=now;update(true,view==='passives');}
+  if(advance(elapsed)){save();lastSave=now;update(true,Boolean(treeScene||atlasScene));}
   else renderLive();
  }
  if(now-lastSave>5000){save();lastSave=now;}

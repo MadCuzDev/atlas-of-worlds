@@ -14,16 +14,22 @@ function edgeInView(edge,bounds){
  const [ax,ay,bx,by]=edge.p;
  return (ax>=bounds.l||bx>=bounds.l)&&(ax<=bounds.r||bx<=bounds.r)&&(ay>=bounds.t||by>=bounds.t)&&(ay<=bounds.b||by<=bounds.b);
 }
-function treeLayer(element,items,inView,markup){
+const treeNodeInView=(n,b)=>n.x>=b.l&&n.x<=b.r&&n.y>=b.t&&n.y<=b.b;
+const treeGroupInView=(g,b)=>g.x<=b.r&&g.x+g.w>=b.l&&g.y<=b.b&&g.y+g.h>=b.t;
+function treeBoundsChanged(previous,bounds){
+ return !previous||Math.abs(bounds.l-previous.l)>=120||Math.abs(bounds.t-previous.t)>=120||
+  Math.abs(bounds.r-previous.r)>=120||Math.abs(bounds.b-previous.b)>=120;
+}
+function treeLayer(element,items,inView,markup,onRemove){
  element.replaceChildren();
- return {element,items,inView,markup,mounted:new Map()};
+ return {element,items,inView,markup,onRemove,mounted:new Map()};
 }
 // Keep overlapping elements in place, including their focus and paint order.
-function updateTreeLayer({element,items,inView,markup,mounted},bounds){
+function updateTreeLayer({element,items,inView,markup,onRemove,mounted},bounds){
  if(bounds){
   for(const [item,child] of mounted){
    if(inView(item,bounds))continue;
-   if(child===passiveTooltipAnchor)hidePassiveTooltip();
+   onRemove?.(child);
    child.remove();
    mounted.delete(item);
   }
@@ -54,6 +60,11 @@ function updateTreeLayer({element,items,inView,markup,mounted},bounds){
  }
  insert();
 }
+function updateTreeQuery(scene,query,matches){
+ if(scene.style.query===query)return;
+ scene.style.query=query;
+ for(const [node,button] of scene.nodeLayer.mounted)button.classList.toggle('is-match',matches(node,query));
+}
 function updateTreeViewport(bounds){
  treeCull=bounds;
  for(const layer of treeScene.layers)updateTreeLayer(layer,bounds);
@@ -69,9 +80,7 @@ function treePaint(bounds){
 }
 function refreshTreeViewport(){
  const b=treeVisibleBounds();
- if(!b)return;
- if(treeCull&&Math.abs(b.l-treeCull.l)<120&&Math.abs(b.t-treeCull.t)<120&&Math.abs(b.r-treeCull.r)<120&&Math.abs(b.b-treeCull.b)<120)return;
- updateTreeViewport(b);
+ if(b&&treeBoundsChanged(treeCull,b))updateTreeViewport(b);
 }
 function treeSchedulePaint(viewport){
  if(treeRaf)return;
@@ -287,10 +296,13 @@ function nodeArt(node,used,available){
  const [w,h]=box(...sizes);
  return {html:(icon||'')+(frame||''),width:w,height:h};
 }
+function passiveNodeMatches(node,query,tree){
+ return Boolean(query)&&(node.name.toLowerCase().includes(query)||passiveNodeLines(node,tree).some(line=>line.toLowerCase().includes(query)));
+}
 function treeNodeMarkup(node,{tree,selected,usedNodes,onRoute,query,art,overview}){
  const used=usedNodes.has(node.id);
  const available=node.kind!=='start'&&node.links.some(id=>usedNodes.has(id));
- const match=query&&(node.name.toLowerCase().includes(query)||passiveNodeLines(node,tree).some(s=>s.toLowerCase().includes(query)));
+ const match=passiveNodeMatches(node,query,tree);
  const sim=PASSIVE_SIM[node.id];
  const title=node.name+' · '+passiveKind[node.kind]+(sim==='none'?' · not simulated':sim==='partial'?' · partly simulated':'');
  const socketed=node.kind==='socket'&&tree.socketed[node.id];
@@ -329,33 +341,42 @@ function createTreeScene(nodes){
  const usedNodes=new Set([passiveStartId(tree),...tree.allocated]), onRoute=new Set(passiveRoute(selected));
  const art=treeArtReady(), overview=treeView.zoom<.15;
  const style={tree,selected,usedNodes,onRoute,query:treeView.query.trim().toLowerCase(),art,overview};
+ const nodeLayer=treeLayer(nodes,treeGraphNodes,treeNodeInView,n=>treeNodeMarkup(n,style),child=>{
+  if(child===passiveTooltipAnchor)hidePassiveTooltip();
+ });
  const layers=[
-  treeLayer(nodes,treeGraphNodes,(n,b)=>n.x>=b.l&&n.x<=b.r&&n.y>=b.t&&n.y<=b.b,n=>treeNodeMarkup(n,style)),
-  treeLayer($('#treeGroupBgs'),art?PASSIVE_ART.groupBgs:[],
-   (g,b)=>g.x<=b.r&&g.x+g.w>=b.l&&g.y<=b.b&&g.y+g.h>=b.t,
-   g=>'<use href="#bg-'+g.i+'" x="'+g.x+'" y="'+g.y+'" width="'+g.w+'" height="'+g.h+'"/>')
+  nodeLayer,
+  treeBackgroundLayer($('#treeGroupBgs'),art?PASSIVE_ART.groupBgs:[],'bg-'),
+  ...treeEdgeLayers($('#treeEdgeLayers'),PASSIVE_TREE.edges,style,'line-')
  ];
+ return {layers,nodeLayer,style};
+}
+function treeBackgroundLayer(element,backgrounds,prefix){
+ return treeLayer(element,backgrounds,treeGroupInView,
+  g=>'<use href="#'+prefix+g.i+'" x="'+g.x+'" y="'+g.y+'" width="'+g.w+'" height="'+g.h+'"/>');
+}
+function treeEdgeLayers(element,connections,{usedNodes,onRoute,art,overview},prefix){
  const groups={allocated:[],planned:[],idle:[]};
- for(const edge of PASSIVE_TREE.edges){
+ for(const edge of connections){
   const active=usedNodes.has(edge.a)&&usedNodes.has(edge.b);
   const preview=(onRoute.has(edge.a)&&(usedNodes.has(edge.b)||onRoute.has(edge.b)))||(onRoute.has(edge.b)&&usedNodes.has(edge.a));
   groups[active?'allocated':preview?'planned':'idle'].push(edge);
  }
- const edgeLayers=$('#treeEdgeLayers');
- edgeLayers.replaceChildren();
- const symbols={allocated:'line-Active',planned:'line-Intermediate',idle:'line-Normal'};
+ element.replaceChildren();
+ const layers=[];
+ const symbols={allocated:prefix+'Active',planned:prefix+'Intermediate',idle:prefix+'Normal'};
  for(const [kind,edges] of Object.entries(groups)){
   if(!edges.length)continue;
-  const group=document.createElementNS(edgeLayers.namespaceURI,'g');
+  const group=document.createElementNS(element.namespaceURI,'g');
   group.setAttribute('class','edge-'+kind);
-  edgeLayers.append(group);
+  element.append(group);
   if(overview){
    group.innerHTML='<path d="'+edges.map(({p:[ax,ay,bx,by]})=>'M'+ax+' '+ay+'L'+bx+' '+by).join('')+'"/>';
   }else{
    layers.push(treeLayer(group,edges,edgeInView,edge=>art&&!edge.d?straightEdgeUse(edge,symbols[kind]):edgePath(edge)));
   }
  }
- return {layers,overview};
+ return layers;
 }
 function passiveScreen(){
  applyTreeArt();
@@ -423,7 +444,7 @@ function treeZoom(mode,anchor){
  treeBackground();
  viewport.scrollLeft=mode==='fit'?0:left+scale.offsetLeft;viewport.scrollTop=mode==='fit'?0:top;
  treeRememberScroll();
- if(treeScene.overview!==(treeView.zoom<.15))treePaint(treeVisibleBounds());
+ if(treeScene.style.overview!==(treeView.zoom<.15))treePaint(treeVisibleBounds());
  else refreshTreeViewport();
 }
 function refreshTreeSelection(){
