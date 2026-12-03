@@ -151,9 +151,9 @@ function migrateGems(x) {
   if (oldSkill && SKILLS[oldSkill]) {
     const mapping = {
       cleave: 'cleave',
-      volley: 'heavy_strike',
-      ward: 'glacial_hammer',
-      curse: 'glacial_hammer'
+      volley: 'heavy-strike',
+      ward: 'glacial-hammer',
+      curse: 'glacial-hammer'
     };
     const slug = mapping[oldSkill] || 'cleave';
     const starterGem = makeGem(slug, 1, 0);
@@ -269,7 +269,11 @@ function gemTooltip(gem) {
   const data = GEM_DATA[gem.slug];
   if (!data) return '';
   const g = gemAt(gem.slug, gem.level);
-  let lines = [`${data.n} (Level ${gem.level})`, `Color: ${data.c}`, `XP: ${gem.xp}/${gemXpForLevel(gem.slug, gem.level + 1) || 'Max'}`];
+  let lines = [];
+  // Icon from GEM_ART (loaded via GEMS_ART)
+  const iconData = typeof gemIcon === 'function' ? gemIcon(gem.slug) : null;
+  if (iconData) lines.push(`<img src="${iconData}" alt="" style="width:32px;height:32px;image-rendering:pixelated">`);
+  lines.push(`${data.n} (Level ${gem.level})`, `Color: ${data.c}`, `XP: ${gem.xp}/${gemXpForLevel(gem.slug, gem.level + 1) || 'Max'}`);
   for (const col of data.cols) {
     if (col === 'lvl' || col === 'req' || col === 'xp') continue;
     const val = g[col];

@@ -1058,9 +1058,9 @@ function migrateGems(x) {
   if (oldSkill && SKILLS[oldSkill]) {
     const mapping = {
       cleave: 'cleave',
-      volley: 'heavy_strike',
-      ward: 'glacial_hammer',
-      curse: 'glacial_hammer'
+      volley: 'heavy-strike',
+      ward: 'glacial-hammer',
+      curse: 'glacial-hammer'
     };
     const slug = mapping[oldSkill] || 'cleave';
     const starterGem = makeGem(slug, 1, 0);

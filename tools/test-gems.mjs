@@ -18,10 +18,10 @@ function run(code, stored = null) {
 const gemData = JSON.parse(run(`JSON.stringify(GEM_DATA)`));
 assert.ok(gemData.cleave, 'cleave gem exists');
 assert.ok(gemData.fireball, 'fireball gem exists');
-assert.ok(gemData.glacial_hammer, 'glacial_hammer gem exists');
-assert.ok(gemData.caustic_arrow, 'caustic_arrow gem exists');
-assert.ok(gemData.vaal_cleave, 'vaal_cleave gem exists');
-assert.ok(gemData.heavy_strike, 'heavy_strike gem exists');
+assert.ok(gemData['glacial-hammer'], 'glacial-hammer gem exists');
+assert.ok(gemData['caustic-arrow'], 'caustic-arrow gem exists');
+assert.ok(gemData['vaal-cleave'], 'vaal-cleave gem exists');
+assert.ok(gemData['heavy-strike'], 'heavy-strike gem exists');
 assert.ok(gemData.perseverance, 'perseverance gem exists');
 assert.ok(gemData.portal, 'portal gem exists');
 
@@ -73,7 +73,7 @@ assert.equal(fireball10.dmgHi, 236);
 assert.equal(fireball10.radius, 1.4);
 assert.equal(fireball10.xp, 453996);
 
-const glacial5 = run(`gemAt('glacial_hammer', 5)`);
+const glacial5 = run(`gemAt('glacial-hammer', 5)`);
 assert.equal(glacial5.lvl, 5);
 assert.equal(glacial5.req, 11);
 assert.equal(glacial5.str, 31);
@@ -83,7 +83,7 @@ assert.equal(glacial5.coldAilmentEff, 14);
 assert.equal(glacial5.freezeBonus, 240);
 assert.equal(glacial5.xp, 26047);
 
-const caustic15 = run(`gemAt('caustic_arrow', 15)`);
+const caustic15 = run(`gemAt('caustic-arrow', 15)`);
 assert.equal(caustic15.lvl, 15);
 assert.equal(caustic15.req, 52);
 assert.equal(caustic15.dex, 117);
@@ -93,7 +93,7 @@ assert.equal(caustic15.chaosDps, 616.9);
 assert.equal(caustic15.radius, 0.4);
 assert.equal(caustic15.xp, 5798936);
 
-const vaalCleave20 = run(`gemAt('vaal_cleave', 20)`);
+const vaalCleave20 = run(`gemAt('vaal-cleave', 20)`);
 assert.equal(vaalCleave20.lvl, 20);
 assert.equal(vaalCleave20.req, 70);
 assert.equal(vaalCleave20.str, 98);
@@ -102,7 +102,7 @@ assert.equal(vaalCleave20.dmgEff, 726.5);
 assert.equal(vaalCleave20.radius, 2.4);
 assert.equal(vaalCleave20.xp, null);
 
-const heavyStrike20 = run(`gemAt('heavy_strike', 20)`);
+const heavyStrike20 = run(`gemAt('heavy-strike', 20)`);
 assert.equal(heavyStrike20.lvl, 20);
 assert.equal(heavyStrike20.req, 70);
 assert.equal(heavyStrike20.str, 155);
@@ -132,10 +132,10 @@ console.log('gemAt function tests passed.');
 run(`
   assert.equal(gemColor('cleave'), 'R');
   assert.equal(gemColor('fireball'), 'B');
-  assert.equal(gemColor('glacial_hammer'), 'R');
-  assert.equal(gemColor('caustic_arrow'), 'G');
-  assert.equal(gemColor('vaal_cleave'), 'R');
-  assert.equal(gemColor('heavy_strike'), 'R');
+  assert.equal(gemColor('glacial-hammer'), 'R');
+  assert.equal(gemColor('caustic-arrow'), 'G');
+  assert.equal(gemColor('vaal-cleave'), 'R');
+  assert.equal(gemColor('heavy-strike'), 'R');
   assert.equal(gemColor('perseverance'), 'G');
   assert.equal(gemColor('portal'), 'W');
 `);
@@ -215,7 +215,7 @@ const socketTest = run(`
   assert.notEqual(err2, '');
   
   // Socket occupied
-  const err3 = socketGem(weapon, 0, makeGem('heavy_strike', 1, 0));
+  const err3 = socketGem(weapon, 0, makeGem('heavy-strike', 1, 0));
   assert.notEqual(err3, '');
   
   // Unsocket
@@ -276,8 +276,8 @@ const migratedLegacy = run(`
   const migrated = migrate(legacy);
   assert.equal(migrated.gemVersion, 1);
   assert.ok(migrated.gear.weapon.gems);
-  const weaponGem = migrated.gear.weapon.gems.find(g => g && g.slug === 'heavy_strike');
-  assert.ok(weaponGem, 'heavy_strike gem should be socketed');
+  const weaponGem = migrated.gear.weapon.gems.find(g => g && g.slug === 'heavy-strike');
+  assert.ok(weaponGem, 'heavy-strike gem should be socketed');
   assert.equal(weaponGem.level, 1);
   // ValidSave should pass
   assert.ok(validSave(migrated));
