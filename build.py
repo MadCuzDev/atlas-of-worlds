@@ -32,8 +32,6 @@ tree_sheets = {
     "atlasLine": "atlas-line.webp",
     "atlasGroupBg": "atlas-group-background.webp",
     "atlasMap-0": "atlas-map-0.webp",
-    "atlasMap-1": "atlas-map-1.webp",
-    "atlasMap-2": "atlas-map-2.webp",
 }
 tree_images = {
     key: "data:image/webp;base64," + b64encode((root / "assets" / "tree" / name).read_bytes()).decode("ascii")

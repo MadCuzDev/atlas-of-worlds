@@ -209,10 +209,11 @@ edges.sort((x, y) => x.a === y.a ? (x.b < y.b ? -1 : 1) : (x.a < y.a ? -1 : 1));
 const ZOOM = '0.5';
 const ZOOM_LEVELS = [0.1246, 0.2109, 0.2972, 0.3835, 0.5];
 // The official screen paints one large map image behind the tree and swaps the
-// sheet per zoom band. The two largest sheets are dropped: at 0.5 zoom that
-// image alone is 5184 pixels square, which costs more to decode than it is
-// worth in a browser, and the 0.2972 sheet stays sharp enough when zoomed in.
-const BG_BANDS = [0.1246, 0.2109, 0.2972];
+// sheet per zoom band. This build keeps only the 0.2972 sheet: at full zoom the
+// 0.5 sheet alone is 5184 pixels square, which costs more to decode than it is
+// worth, and 3081 pixels stays sharp enough; swapping bands mid zoom re-decodes
+// a megabyte image and stutters, so there is exactly one band to pick.
+const BG_BANDS = [0.2972];
 function spriteTable(key) {
   const sheet = source.sprites[key] && source.sprites[key][ZOOM];
   if (!sheet) throw new Error('Missing sprite sheet ' + key + ' at zoom ' + ZOOM);

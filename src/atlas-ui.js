@@ -146,6 +146,11 @@ function applyAtlasArt(){
   .filter(([key])=>key.startsWith('atlas'))
   .map(([key,image])=>'.atlasSheet-'+key+',.atlasDisc-'+key+'{background-image:url("'+image+'")}').join('');
  document.head.appendChild(style);
+ // A backdrop sheet only decodes when it is first shown, which once made the
+ // zoom step that crossed into it stutter. Warm the decoder for all three now.
+ for(const [key,image] of Object.entries(TREE_IMAGES)){
+  if(key.startsWith('atlasMap-'))new Image().src=image;
+ }
  atlasArtApplied=true;
 }
 function atlasNodeArt(node,used,available){
@@ -255,9 +260,11 @@ function atlasEdges(bounds){
  return out;
 }
 // The official Atlas backdrop is one disc of art rather than a repeating tile:
-// it covers about 5180 board units centred on the start node, so it is drawn once
-// on the scaled board and only swaps sheets as the zoom wants more detail. The
-// sheet has no alpha channel, so a radial mask fades its square corners away.
+// it covers about 5180 board units centred on the start node, so it is drawn
+// once on the scaled board. tools/atlas-sheets.py bakes the corner fade and the
+// 90% opacity into the sheet's alpha channel: an opacity or mask property would
+// make the browser re-raster a 7700 pixel element at every zoom step.
+let atlasBand=-1;
 function atlasBackground(){
  const disc=$('#atlasDisc');
  if(!disc)return;
@@ -270,6 +277,8 @@ function atlasBackground(){
  const band=bands[index];
  // The sheet itself comes from one stylesheet rule written by applyAtlasArt, so
  // the zoom only swaps a class instead of re-parsing a megabyte data URL.
+ if(atlasBand===index&&disc.classList.contains('atlasDisc-'+key))return;
+ atlasBand=index;
  disc.className='atlasDisc atlasDisc-'+key;
  disc.style.width=band.size+'px';
  disc.style.height=band.size+'px';

@@ -42,11 +42,11 @@ dialog{width:min(530px,calc(100% - 30px));max-height:85vh;overflow:auto;border:1
 .treeViewport.is-panning{cursor:grabbing;user-select:none}.treeViewport:focus-visible{outline:2px solid var(--gold);outline-offset:-3px}
 .treeScale{position:relative;overflow:hidden;margin-inline:auto}.treeBoard{position:absolute;left:0;top:0;transform-origin:top left;isolation:isolate}
 /* The Atlas backdrop is one square sheet of map art, centred on the start node
-   and sized in board units so the board transform scales it with the nodes. The
-   sheet has no alpha channel, so a radial mask fades its empty corners away. */
-.atlasDisc{position:absolute;background-repeat:no-repeat;background-size:100% 100%;opacity:.9;
- -webkit-mask-image:radial-gradient(circle at center,#000 42%,rgba(0,0,0,.55) 50%,transparent 58%);
- mask-image:radial-gradient(circle at center,#000 42%,rgba(0,0,0,.55) 50%,transparent 58%)}
+   and sized in board units so the board transform scales it with the nodes.
+   tools/atlas-sheets.py bakes the corner fade and 90% opacity into the sheet's
+   alpha channel: an opacity or mask property here would force the browser to
+   re-raster a 7700 pixel element at every zoom step. */
+.atlasDisc{position:absolute;background-repeat:no-repeat;background-size:100% 100%}
 #treeEdges,#atlasEdges{position:absolute;left:0;top:0;pointer-events:none;overflow:visible}#treeNodes,#atlasNodes{position:absolute;inset:0;pointer-events:none}
 #treeEdges path,#atlasEdges path{fill:none;stroke:#5d6865;stroke-width:3.5;opacity:.6}
 #treeEdges .edge-allocated path,#atlasEdges .edge-allocated path{stroke:#f0c489;stroke-width:5;opacity:1}
