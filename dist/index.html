@@ -1271,8 +1271,9 @@ function migrate(x){
   x.scionUnlocked=x.passiveTree?.classId==='scion'||(x.clears?.[SCION_UNLOCK_ACT]??0)>=rescueThreshold;
  }
  migrateCampaign(x);
+ if(x.cash&&x.cash.essence){x.cash.essGreed7=(x.cash.essGreed7||0)+x.cash.essence;delete x.cash.essence;}
  if(x.terminology===2)return x;
- for(const [k,to] of [['craft','spark'],['key','polaric'],['crest','flux'],['essence','essGreed7']]){
+ for(const [k,to] of [['craft','spark'],['key','polaric'],['crest','flux']]){
   if(x.cash?.[k])x.cash[to]=(x.cash[to]||0)+x.cash[k];
   if(x.cash)delete x.cash[k];
  }

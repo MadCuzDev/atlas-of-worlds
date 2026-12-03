@@ -141,9 +141,52 @@ for (const key of Object.keys(POEDB)) {
 
 console.log('Essence labels match PoEDB table; no duplicates; UI stash complete.');
 
-// --- Test 3: migration of a pre-fix save --- 
-run(`\n  const legacy = starter('Veteran','marauder',true);\n  legacy.cash.essence = 5;\n  legacy.cash.essGreed7 = undefined;\n  legacy.terminology = 1;\n  const migrated = migrate(legacy);\n  assert.equal(migrated.cash.essGreed7, 5);\n  assert.equal(Object.hasOwn(migrated.cash, 'essence'), false);\n  assert(validSave(migrated));\n  assert.equal(JSON.stringify(migrate(clone(migrated))), JSON.stringify(migrated));\n`);
+// --- Test 3: migration of pre-fix saves (essGreed7 fold) ---
 
-function clone(obj) {
-  return JSON.parse(JSON.stringify(obj));
-}
+// Fixture A: current save (terminology 2) that had cash.essence = 5 and
+// already had essGreed7 = 2. Fold must give essGreed7 = 7, remove the
+// legacy 'essence' key, pass validSave, and be idempotent.
+const migratedA = run(`
+  const legacy = starter('Veteran','marauder',true);
+  legacy.cash.essGreed7 = 2;
+  legacy.cash.essence = 5;
+  const migrated = migrate(legacy);
+  const idem = (() => {
+    const c = JSON.parse(JSON.stringify(migrated));
+    migrate(c);
+    return JSON.stringify(c) === JSON.stringify(migrated);
+  })();
+  ({essGreed7: migrated.cash.essGreed7,
+   essenceGone: !Object.hasOwn(migrated.cash, 'essence'),
+   valid: validSave(migrated),
+   idempotent: idem});
+`);
+console.log('migration (terminology 2, essGreed7=2, essence=5):', migratedA);
+assert.equal(migratedA.essGreed7, 7, 'essGreed7 should be 2+5=7');
+assert.equal(migratedA.essenceGone, true, 'legacy essence key must be gone');
+assert.equal(migratedA.valid, true, 'migrated save must pass validSave');
+assert.equal(migratedA.idempotent, true, 'migration must be idempotent');
+
+// Fixture B: pre-terminology-2 save (terminology 1) with cash.essence = 5.
+const migratedB = run(`
+  const legacy = starter('Veteran','marauder',true);
+  legacy.terminology = 1;
+  legacy.cash.essence = 5;
+  const migrated = migrate(legacy);
+  const idem = (() => {
+    const c = JSON.parse(JSON.stringify(migrated));
+    migrate(c);
+    return JSON.stringify(c) === JSON.stringify(migrated);
+  })();
+  ({essGreed7: migrated.cash.essGreed7,
+   essenceGone: !Object.hasOwn(migrated.cash, 'essence'),
+   valid: validSave(migrated),
+   idempotent: idem});
+`);
+console.log('migration (terminology 1, essence=5):', migratedB);
+assert.equal(migratedB.essGreed7, 5, 'essGreed7 should be 5');
+assert.equal(migratedB.essenceGone, true, 'legacy essence key must be gone');
+assert.equal(migratedB.valid, true, 'migrated save must pass validSave');
+assert.equal(migratedB.idempotent, true, 'migration must be idempotent');
+
+console.log('Migration tests passed: essence folded into essGreed7, legacy key removed, validSave true, idempotent.');
