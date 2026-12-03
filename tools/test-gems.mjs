@@ -8,10 +8,11 @@ const engine = files.map(name => readFileSync(new URL(`../src/${name}.js`, impor
 const gemsRef = readFileSync(new URL('../src/gems-reference.js', import.meta.url), 'utf8');
 const gemsJs = readFileSync(new URL('../src/gems.js', import.meta.url), 'utf8');
 
+// Build-order contract (mirrors game.html markers; see Test 15):
 function run(code, stored = null) {
   const storage = { value: stored, getItem() { return this.value; }, setItem(_key, value) { this.value = value; } };
   const context = vm.createContext({ assert, crypto: { randomUUID }, localStorage: storage });
-  vm.runInContext(`Math.random=()=>0.5;\n${engine}\n${gemsRef}\n${gemsJs}`, context);
+  vm.runInContext(`Math.random=()=>0.5;\n${gemsRef}\n${engine}\n${gemsJs}`, context);
   return vm.runInContext(code, context);
 }
 
@@ -335,5 +336,48 @@ run(`
   assert.ok(validSave(state));
 `, trueLegacy);
 console.log('True-legacy restore test passed.');
+
+// --- Test 14: gemIcon art wiring + PoEDB descriptions via full build chain (gems-art + gem-descs) ---
+{
+  const withArt = ['passive-reference', 'passive-tree', 'atlas-tree', 'atlas-art', 'gems-art', 'gem-descs', 'atlas-graph', 'passives', 'campaign', 'engine'];
+  const artEngine = withArt.map(name => readFileSync(new URL(`../src/${name}.js`, import.meta.url), 'utf8')).join('\n');
+  const storage = { value: null, getItem() { return this.value; }, setItem(_key, value) { this.value = value; } };
+  const context = vm.createContext({ assert, crypto: { randomUUID }, localStorage: storage });
+  vm.runInContext(`Math.random=()=>0.5;\n${gemsRef}\n${artEngine}\n${gemsJs}`, context);
+  vm.runInContext(`
+    const icon = gemIcon('cleave');
+    assert.ok(typeof icon === 'string' && icon.startsWith('data:image'), 'gemIcon(cleave) returns art');
+    assert.equal(gemIcon('no-such-gem'), null, 'unknown gem has no icon');
+    const desc = gemDescription('cleave');
+    assert.ok(desc && desc.includes('arc'), 'cleave description present');
+    assert.equal(gemDescription('no-such-gem'), null);
+    assert.equal(Object.keys(GEM_DESC).length, Object.keys(GEM_DATA).length, 'every gem has a description');
+    for (const slug of Object.keys(GEM_DATA)) assert.ok(GEM_DESC[slug] && GEM_DESC[slug].length >= 20, slug + ': description present');
+    assert.ok(gemDescription('fireball').includes('explodes'), 'fireball description');
+    const tip = gemTooltip({ kind: 'gem', slug: 'cleave', level: 1, xp: 0, id: 'x' });
+    assert.ok(tip.includes('arc') && tip.includes('data:image'), 'tooltip carries icon and description');
+  `, context);
+}
+console.log('Gem icon and description tests passed.');
+
+// --- Test 15: build-order contract (game.html markers) ---
+// Regression (found 2026-12-03 in a real browser): a save WITH socketed gems is
+// restored at engine eval time, and ui.js's start-up update() calls the hoisted
+// engine gemDamage() BEFORE ui.js finishes evaluating. If gems-reference.js sat
+// after ui.js, GEM_DATA was still in the TDZ and the entire script died -> blank
+// page for every returning player. Pure gem data must precede the engine.
+{
+  const gameHtml = readFileSync(new URL('../src/game.html', import.meta.url), 'utf8');
+  const ord = marker => gameHtml.indexOf(`/* ${marker} */`);
+  for (const marker of ['GEMS_ART', 'GEM_DESC', 'GEMS_REFERENCE', 'ENGINE', 'UI', 'GEMS']) assert.ok(ord(marker) >= 0, `game.html missing marker ${marker}`);
+  assert.ok(ord('GEMS_ART') < ord('GEM_DESC'), 'gem art and descriptions load together before the engine');
+  assert.ok(ord('GEM_DESC') < ord('GEMS_REFERENCE'), 'gem data loads after its art/descriptions');
+  assert.ok(ord('GEMS_REFERENCE') < ord('ENGINE'), 'gem data MUST load before the engine: hoisted gemDamage runs at ui eval time when a gem save is restored');
+  assert.ok(ord('ENGINE') < ord('GEMS'), 'gems.js wraps starter/migrate/validSave and must load after the engine');
+  // With the correct order, calling gemDamage at eval time (the ui.js start-up path) works.
+  const early = run(`gemDamage({ item: null, slot: 'weapon', socket: 0, gem: { kind: 'gem', slug: 'cleave', level: 1, xp: 0, id: 'x1' } })`);
+  assert.equal(early.dmgEff, 1.794, 'gemDamage usable immediately after load (179.4% -> 1.794 multiplier)');
+}
+console.log('Build-order contract test passed.');
 
 console.log('All gem tests passed!');

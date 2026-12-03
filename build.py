@@ -52,6 +52,9 @@ parts = {
     # Gem icons load before the engine: screens that list gems render their art from
     # the data URIs in src/gems-art.js, kept out of the page like the other art.
     "GEMS_ART": (source / "gems-art.js").read_text(encoding="utf-8"),
+    # Gem descriptions (tools/extract-gem-descs.mjs) sit next to the art: plain data
+    # referenced only at call time by gems.js tooltips and the Build-screen picker.
+    "GEM_DESC": (source / "gem-descs.js").read_text(encoding="utf-8"),
     "ATLAS_GRAPH": (source / "atlas-graph.js").read_text(encoding="utf-8"),
     "PASSIVES": (source / "passives.js").read_text(encoding="utf-8"),
     "CAMPAIGN": (source / "campaign.js").read_text(encoding="utf-8"),
@@ -60,7 +63,12 @@ parts = {
     "ATLAS_UI": (source / "atlas-ui.js").read_text(encoding="utf-8"),
     "POB_IMPORT": (source / "pob-import.js").read_text(encoding="utf-8"),
     "UI": (source / "ui.js").read_text(encoding="utf-8"),
+    # Gem data must inject BEFORE the engine (game.html marker order): engine.js's
+    # gemDamage/computeGemStats are hoisted and the start-up update() runs them at
+    # ui.js eval time when a save with socketed gems is restored - GEM_DATA would
+    # still be in the TDZ then and the whole script would die. Pure data + gemAt.
     "GEMS_REFERENCE": (source / "gems-reference.js").read_text(encoding="utf-8"),
+    # gems.js wraps starter/migrate/validSave, so it must stay AFTER the engine.
     "GEMS": (source / "gems.js").read_text(encoding="utf-8"),
 }
 

@@ -226,7 +226,7 @@ function forge(){
 function buildScreen(){
  const b=build(), points=passivePoints();
  return screenTitle(escapeHTML(state.characterName),`Level ${state.level} · ${PASSIVE_CLASSES[state.passiveTree.classId].name}`)+
- `<section class="panel">${panelTitle('Active Skill Gems','⚔')}<div class="grid2">${Object.entries(SKILLS).map(([k,[name,desc]])=>`<button type="button" class="stageBtn ${k===state.skills?'active':''}" data-action="skill" data-value="${k}" aria-pressed="${k===state.skills}"><span><strong>${name}</strong><small>${desc}</small></span></button>`).join('')}</div></section>
+ `<section class="panel">${panelTitle('Active Skill Gems','⚔')}${gemPanelBody()}</section>
  <section class="panel">${panelTitle('Passive Skill Tree','✧','<span class="tag">'+points+' available</span>')}<p class="summaryText">${PASSIVE_CLASSES[state.passiveTree.classId].name} · ${state.passiveTree.allocated.length} allocated</p>${btn('Open Passive Skill Tree','nav','primary',false,'passives')}</section>
  <section class="panel">${panelTitle('Attributes','◈')}${meter([['Strength',fmt(b.strength)],['Dexterity',fmt(b.dexterity)],['Intelligence',fmt(b.intelligence)]])}</section>
  <div class="grid2"><section class="panel">${panelTitle('Offense','⚔')}${meter([['Effective DPS',fmt(b.dps)],['Physical Damage',fmt(b.power)],['Accuracy Rating',fmt(b.accuracy)],['Chance to Hit',pct(b.hit)],['Attacks per second',decimal(b.speed,2)],['Critical chance',pct(b.crit)],['Critical multiplier',pct(b.critMulti)],['Socket link multiplier',pct(1+b.support)]])}</section><section class="panel">${panelTitle('Defense','◈')}${meter([['Effective HP',fmt(b.ehp)],['Maximum Life',fmt(b.life)],['Energy Shield',fmt(b.energyShield)],['Armour',fmt(b.armour)],['Evasion Rating',fmt(b.evasion)],['Chance to Evade',pct(b.evade)],['Spell Suppression',pct(b.suppression)],['Spell Dodge',pct(b.spellDodge)],['Physical damage reduction',pct(b.reduction)],['Elemental resistance',pct(b.resistance)],['Increased Item Rarity',pct(b.loot)]])}</section></div>
@@ -292,6 +292,61 @@ function settings(){
  <label for="saveData">Save data</label><textarea id="saveData" aria-label="Save data" spellcheck="false" placeholder="Paste saved JSON here to import."></textarea><div class="buttonrow">
  ${state?btn('Show Save Data','export')+btn('Download Save','download'):''}${btn('Import Save','import')}${location.protocol!=='file:'?btn('Download HTML Game','download-game'):''}${state?btn('Reset Game','reset-confirm','warn'):''}</div>`;
 }
+// Skill gem roster panel: socketed gems with activate/remove, per-empty-socket
+// pickers over all 564 PoEDB gems (search-capped, socket-colour filtered). The
+// gems.js helpers run at render/click time, after every module has evaluated.
+const GEM_SOCKET_NAMES={R:'Red',G:'Green',B:'Blue',W:'White'};
+const GEM_PICKER_CAP=60;
+let gemPicker=null;
+function findGemHostItem(id){
+ for(const item of Object.values(state.gear))if(item&&item.id===id)return item;
+ return state.bag.find(i=>i.id===id)||null;
+}
+function gemSocketRef(value){
+ const hash=String(value).indexOf('#');if(hash<0)return null;
+ const item=findGemHostItem(String(value).slice(0,hash)),socket=Number(String(value).slice(hash+1));
+ return item&&Number.isInteger(socket)&&socket>=0&&socket<(item.sockets||0)?{item,socket}:null;
+}
+function gemPanelBody(){
+ const socketed=getSocketedGems();
+ const rows=socketed.map(({item,slot,socket,gem})=>{
+  const d=GEM_DATA[gem.slug];if(!d)return '';
+  const icon=gemIcon(gem.slug),active=state.activeGemId===gem.id,next=gemXpForLevel(gem.slug,gem.level+1);
+  const desc=gemDescription(gem.slug);
+  return `<div class="gemRow${active?' active':''}">${icon?`<img class="gemicon" src="${icon}" alt="">`:''}<span><strong>${d.n}</strong><small>Lvl ${gem.level} · ${slot} socket ${socket+1} (${GEM_SOCKET_NAMES[item.colors[socket]]||item.colors[socket]}) · ${next?gem.xp+' / '+next+' XP':gem.xp+' XP'}${d.c==='X'?' · colourless':''}</small>${desc?`<small class="gemDesc">${desc}</small>`:''}</span><span class="buttonrow gemActions">${active?'<span class="tag">Active</span>':btn('Set Active','gem-activate','primary',false,gem.id)}${btn('Remove','gem-remove','warn',false,item.id+'#'+socket)}</span></div>`;
+ }).join('');
+ const empty=[];
+ for(const item of [...Object.values(state.gear),...state.bag]){
+  if(!item||!item.sockets||!item.colors)continue;
+  for(let i=0;i<item.sockets;i++){
+   if(item.gems&&item.gems[i])continue;
+   empty.push(`<button type="button" class="stageBtn" data-action="gem-pick" data-value="${item.id}#${i}"><span><strong>Socket a Gem</strong><small>${revealName(item)} · socket ${i+1} (${GEM_SOCKET_NAMES[item.colors[i]]||item.colors[i]})</small></span></button>`);
+  }
+ }
+ return `<div class="gemList">${rows||'<p class="notice">No gems socketed yet. Use a socket below to choose any of the '+Object.keys(GEM_DATA).length+' PoEDB skill gems.</p>'}</div>`+
+  (empty.length?`<div class="grid2 gemSocketGrid">${empty.join('')}</div>`:'')+
+  '<p class="notice">The active gem powers your damage. Gems gain XP from runs; a gem must match its socket colour, white sockets and colourless gems fit anything. Removing a gem destroys it.</p>'+
+  `<p class="notice">Legacy stance skills (kept for save compatibility):</p><div class="grid2">${Object.entries(SKILLS).map(([k,[name,desc]])=>`<button type="button" class="stageBtn ${k===state.skills?'active':''}" data-action="skill" data-value="${k}" aria-pressed="${k===state.skills}"><span><strong>${name}</strong><small>${desc}</small></span></button>`).join('')}</div>`;
+}
+function gemPickerDialog(){
+ if(!gemPicker)return '';
+ const color=gemPicker.item.colors[gemPicker.socket];
+ return panelTitle('Socket a Gem','⚔',btn('Cancel','close-dialog','small'))+
+  `<p class="summaryText">${revealName(gemPicker.item)} · socket ${gemPicker.socket+1} (${GEM_SOCKET_NAMES[color]||color}). ${color==='W'?'White fits any gem.':'Only matching-colour and colourless gems fit.'}</p>`+
+  `<div class="field"><label for="gemSearchInput">Search gems</label><input id="gemSearchInput" type="search" data-gem-search autocomplete="off" placeholder="Name, slug or tag"></div>`+
+  '<div class="gemList" id="gemResults">'+gemPickerResults()+'</div>';
+}
+function gemPickerResults(){
+ if(!gemPicker)return '';
+ const color=gemPicker.item.colors[gemPicker.socket],query=gemPicker.query.trim().toLowerCase();
+ const matches=Object.entries(GEM_DATA).filter(([slug,d])=>gemMatchesSocket(slug,color)&&(!query||(d.n+' '+slug+' '+d.t.join(' ')).toLowerCase().includes(query)));
+ const rows=matches.slice(0,GEM_PICKER_CAP).map(([slug,d])=>{
+  const icon=gemIcon(slug),desc=gemDescription(slug);
+  return `<button type="button" class="gemRow gemPick" data-action="gem-socket" data-value="${slug}">${icon?`<img class="gemicon" src="${icon}" alt="">`:''}<span><strong>${d.n}</strong><small>Lvl ${d.l} · ${d.c==='X'?'Colourless':GEM_SOCKET_NAMES[d.c]||d.c} · ${d.t.join(', ')}</small>${desc?`<small class="gemDesc">${desc.length>140?desc.slice(0,140)+'…':desc}</small>`:''}</span></button>`;
+ }).join('');
+ return `<p class="notice">${matches.length} matching gem${matches.length===1?'':'s'}${matches.length>GEM_PICKER_CAP?' · showing the first '+GEM_PICKER_CAP:''}</p>`+(rows||'<p class="notice">No gems match this search and socket colour.</p>');
+}
+
 function afterAction(){save();update();}
 function setView(next){view=next;window.scrollTo({top:0,behavior:'instant'});}
 function focusScreenHeading(){
@@ -423,6 +478,35 @@ document.addEventListener('click',event=>{
    return;
   }
   case 'skill':if(Object.hasOwn(SKILLS,value))state.skills=value;break;
+  case 'gem-activate':error=setActiveGem(value);break;
+  case 'gem-remove':{
+   const ref=gemSocketRef(value);
+   if(!ref)break;
+   const gem=unsocketGem(ref.item,ref.socket);
+   if(gem&&GEM_DATA[gem.slug])log('Removed '+GEM_DATA[gem.slug].n+' gem (destroyed).','\u2694','red');
+   break;
+  }
+  case 'gem-pick':{
+   const ref=gemSocketRef(value);
+   if(!ref||ref.item.gems?.[ref.socket])return;
+   gemPicker={...ref,query:''};
+   openDialog(gemPickerDialog());
+   $('#gemSearchInput')?.focus();
+   return;
+  }
+  case 'gem-socket':{
+   if(!gemPicker)return;
+   const gem=makeGem(value,1,0);
+   if(!gem){notify('Unknown gem.');return;}
+   error=socketGem(gemPicker.item,gemPicker.socket,gem);
+   if(!error){
+    if(!state.activeGemId)setActiveGem(gem.id);
+    log('Socketed '+GEM_DATA[value].n+' into '+revealName(gemPicker.item)+'.','\u2694','blue');
+    gemPicker=null;
+    $('#dialog').close();
+   }
+   break;
+  }
   case 'tree-node':
   case 'tree-find':{
    treeSelect(value,action==='tree-find');
@@ -531,6 +615,12 @@ document.addEventListener('input',event=>{
   atlasView.query=event.target.value;
   $('#atlasResults').innerHTML=atlasSearchResults();
   updateTreeQuery(atlasScene,atlasView.query.trim().toLowerCase(),atlasNodeMatches);
+  return;
+ }
+ if(Object.hasOwn(event.target.dataset,'gemSearch')){
+  if(gemPicker)gemPicker.query=event.target.value;
+  const box=$('#gemResults');
+  if(box)box.innerHTML=gemPickerResults();
   return;
  }
  if(!Object.hasOwn(event.target.dataset,'treeSearch'))return;

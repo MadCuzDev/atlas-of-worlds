@@ -15,6 +15,19 @@ function gemMatchesSocket(gemSlug, socketColor) {
   return gc === socketColor || gc === 'W';
 }
 
+// gems-art.js (GEM_ART sha->dataURI, GEM_ICON slug->sha) evaluates before this
+// module in the built page; the typeof guards keep tools/test-gems.mjs harnesses
+// that skip the 1.3 MB art file working unchanged.
+function gemIcon(slug) {
+  if (typeof GEM_ICON !== 'object' || typeof GEM_ART !== 'object') return null;
+  const sha = GEM_ICON[slug];
+  return sha && GEM_ART[sha] ? GEM_ART[sha] : null;
+}
+
+function gemDescription(slug) {
+  return typeof GEM_DESC === 'object' ? (GEM_DESC[slug] || null) : null;
+}
+
 function makeGem(slug, level = 1, xp = 0) {
   const data = GEM_DATA[slug];
   if (!data) return null;
@@ -241,6 +254,8 @@ function gemTooltip(gem) {
   const iconData = typeof gemIcon === 'function' ? gemIcon(gem.slug) : null;
   if (iconData) lines.push(`<img src="${iconData}" alt="" style="width:32px;height:32px;image-rendering:pixelated">`);
   lines.push(`${data.n} (Level ${gem.level})`, `Color: ${data.c}`, `XP: ${gem.xp}/${gemXpForLevel(gem.slug, gem.level + 1) || 'Max'}`);
+  const desc = gemDescription(gem.slug);
+  if (desc) lines.push(desc);
   for (const col of data.cols) {
     if (col === 'lvl' || col === 'req' || col === 'xp') continue;
     const val = g[col];
