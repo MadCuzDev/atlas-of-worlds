@@ -49,6 +49,9 @@ parts = {
     # already validates the Atlas tree against the official export.
     "ATLAS_TREE": (source / "atlas-tree.js").read_text(encoding="utf-8"),
     "ATLAS_ART": (source / "atlas-art.js").read_text(encoding="utf-8"),
+    # Gem icons load before the engine: screens that list gems render their art from
+    # the data URIs in src/gems-art.js, kept out of the page like the other art.
+    "GEMS_ART": (source / "gems-art.js").read_text(encoding="utf-8"),
     "ATLAS_GRAPH": (source / "atlas-graph.js").read_text(encoding="utf-8"),
     "PASSIVES": (source / "passives.js").read_text(encoding="utf-8"),
     "CAMPAIGN": (source / "campaign.js").read_text(encoding="utf-8"),
