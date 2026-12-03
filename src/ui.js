@@ -50,10 +50,10 @@ function equipRow(slot){
  return `<button type="button" class="equipRow" data-action="forge-item" data-value="${slot}"><span class="itemIcon" aria-hidden="true">${symbol}</span><span><span class="slotLabel">${label}</span><strong class="rar-${item.rarity}">${revealName(item)}</strong></span><span class="chev" aria-hidden="true">›</span></button>`;
 }
 function renderShell(){
- const completed=state.clears.filter(x=>x>=3).length;
+ const completed=CAMPAIGN.filter((a,i)=>actComplete(i)).length;
  $('#profileName').textContent=state.characterName;
  $('#profileLevel').textContent='Level '+state.level+' · '+PASSIVE_CLASSES[state.passiveTree.classId].name;
- $('#journeyName').textContent=campaignDone()?'Atlas unlocked':actStatus()[0];
+ $('#journeyName').textContent=campaignDone()?'Atlas unlocked':actStatus().name;
  $('#journeyCount').textContent=completed+' / 10 acts';
  $('#journeyBar').style.width=completed*10+'%';
  $('#nav').innerHTML=navs.map(([key,symbol,label])=>{
@@ -76,7 +76,8 @@ function renderLive(){
  const tag=$('#liveTag');
  if(!tag)return;
  const active=state.active;
- if(!active){
+ const d=active&&encounterData(active.mode,active.index,active.map,undefined,active.stage);
+ if(!d){
   $('#encName').textContent='No active area';
   $('#encArea').textContent='Enter an area to find currency and equipment.';
   $('#encNumber').textContent='—';
@@ -87,7 +88,7 @@ function renderLive(){
   tag.className='tag';tag.textContent='Idle';
   return;
  }
- const d=encounterData(active.mode,active.index,active.map), rate=clamp(active.elapsed/d.time*100,0,100);
+ const rate=clamp(active.elapsed/d.time*100,0,100);
  $('#encName').textContent=d.name;
  $('#encArea').textContent=d.area+' · '+(d.survival<.72?'High risk':d.survival<1?'Low effective HP':'Sufficient effective HP');
  $('#encNumber').textContent=Math.floor(rate)+'%';
@@ -101,17 +102,44 @@ function logPanel(limit=5){
  const entries=state.log.slice(0,limit).map(l=>`<li><span class="logIcon ${l.tone}" aria-hidden="true">${escapeHTML(l.icon)}</span><span>${escapeHTML(l.text)}</span><time>${new Date(l.time).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}</time></li>`).join('');
  return `<section class="panel">${panelTitle('Activity Log','✧','<button class="textbtn" data-action="log">View history</button>')}<ul class="log">${entries}</ul></section>`;
 }
+function banditPanel(){
+ if(state.act!==1||state.clears[1]<BANDIT_STAGE)return '';
+ const {bandit,defeated,legacyApex}=state.campaign, outcome=banditOutcome(state);
+ const prompt=legacyApex?'You retained access to the Ancient Pyramid from your old save. You can still resolve the bandit quest.':'Choose whom to help. Defeat their rivals to obtain the Apex and enter the Ancient Pyramid.';
+ const choices=Object.entries(BANDIT_REWARDS).map(([id,[label,desc]])=>
+  `<button type="button" class="stageBtn" data-action="bandit-choice" data-value="${id}" ${state.active?'disabled':''}><span class="encMark" aria-hidden="true">◇</span><span><strong>${label}</strong><small>${desc}</small></span></button>`).join('');
+ const description=outcome?`The Apex obtained · ${BANDIT_REWARDS[outcome][1]}.`:bandit?`${BANDIT_REWARDS[bandit][0]} · ${defeated.length} / ${bandit==='eramir'?3:2} rivals defeated.`:prompt;
+ return `<section class="panel">${panelTitle('Deal with the Bandits','◇')}<p class="summaryText">${description}</p>${bandit?'':`<div class="stageList">${choices}</div>`}</section>`;
+}
 function campaign(){
- const [name,,,desc]=actStatus();
- const next=state.act<9&&actUnlocked(state.act+1);
- const label=actComplete(state.act)?'Repeat Area':'Enter Area';
- const stages=CAMPAIGN.map(([n],i)=>{
+ const index=state.act, act=actStatus(), {name}=act, cleared=state.clears[index];
+ const next=index<9&&actUnlocked(index+1);
+ const current=act.chain[cleared], entry=current??act.stages.findIndex(s=>s.kind==='boss');
+ const label=current===undefined?'Replay '+act.stages[entry].target:'Enter '+act.stages[entry].area;
+ const gate=campaignStageProblem(state,index,entry);
+ const acts=CAMPAIGN.map((a,i)=>{
   const done=actComplete(i), unlocked=actUnlocked(i);
-  return `<button class="stageBtn ${state.act===i?'active':''}" data-action="act" data-value="${i}" ${unlocked?'':'disabled'} ${state.act===i?'aria-pressed="true"':'aria-pressed="false"'}><span class="roman">${roman[i]}</span><span><strong>${n}</strong><small>${done?'Complete':unlocked?state.clears[i]+' / 3 clears':'Locked'}</small></span></button>`;
+  return `<button class="stageBtn ${state.act===i?'active':''}" data-action="act" data-value="${i}" ${unlocked?'':'disabled'} ${state.act===i?'aria-pressed="true"':'aria-pressed="false"'}><span class="roman">${roman[i]}</span><span><strong>${a.name}</strong><small>${done?'Complete':unlocked?state.clears[i]+' / '+chainLength(i)+' areas':'Locked'}</small></span></button>`;
  }).join('');
- return `<section class="hero"><span class="eyebrow"><span aria-hidden="true">✧</span> Act ${roman[state.act]} · Campaign</span><h1>${name}</h1><p>${desc}</p><div class="buttonrow">${btn(state.active?'■ &nbsp; Leave Area':'▶ &nbsp; '+label,state.active?'stop':'campaign-run','primary')}${next?btn('Continue to Act '+roman[state.act+1],'act','subtle',false,state.act+1):campaignDone()?btn('Open Atlas of Worlds','nav','subtle',false,'atlas'):btn('View Acts','view-stages','subtle')}</div></section>
-  ${canRescueScion()?`<section class="panel">${panelTitle('The Imprisoned Scion','♙')}<p class="summaryText">Free the Scion in the Sceptre of God to unlock her for future characters.</p>${btn('Free the Scion','rescue-scion','primary')}</section>`:''}
-  ${livePanel()}${logPanel()}<section id="stages" class="panel">${panelTitle('Acts','⚑','<span class="tag">'+state.clears.filter(x=>x>=3).length+' / 10 complete</span>')}<div class="stageList">${stages}</div></section>`;
+ const optional=act.stages.map((s,n)=>{
+  if(s.required)return '';
+  const bandit=s.kind==='bandit', claim=s.kind==='claim', problem=campaignStageProblem(state,index,n);
+  const title=bandit?'Fight '+s.target:(claim&&!problem?'Turn in: ':'')+CAMPAIGN_QUESTS[s.quest][0];
+  const reward=bandit?'Deal with the Bandits':campaignQuestReward(s.quest);
+  const detail=[s.area,!bandit&&s.target,!claim&&`Level ${s.level}`,reward].filter(Boolean).join(' · ');
+  return `<button type="button" class="stageBtn optEnc" data-action="${claim?'claim-quest':'run-area'}" data-value="${n}" ${problem||!claim&&state.active?'disabled':''}><span class="encMark" aria-hidden="true">${bandit?'◇':'✦'}</span><span><strong>${title}</strong><small>${detail}</small>${s.objective?`<small>${s.objective}</small>`:''}${problem?`<small>${problem}</small>`:''}</span></button>`;
+ }).join('');
+ const areas=act.chain.map(n=>{
+  const s=act.stages[n], done=cleared>s.step, nextUp=cleared===s.step;
+  const details=[s.target,s.objective,s.quest&&CAMPAIGN_QUESTS[s.quest][0]].filter(Boolean).join(' · ');
+  return `<div class="areaRow ${done?'done':''}" ${nextUp?'aria-current="step"':''}><span class="areaNum">${s.step+1}</span><span><strong>${s.area}</strong>${details?`<small>${details}</small>`:''}</span><span class="areaMeta">Level ${s.level}</span><span class="areaState" aria-label="${done?'Cleared':nextUp?'Next':'Locked'}">${done?'✓':nextUp?'▸':'○'}</span>${done?btn('Replay','run-area','small subtle',Boolean(state.active),n):''}</div>`;
+ }).join('');
+ const objective=current===undefined?'Act complete. Revisit any area or return for unfinished quests.':gate||act.stages[entry].objective||'Follow the route from '+act.town+'.';
+ return `<section class="hero"><span class="eyebrow"><span aria-hidden="true">✧</span> ${name} · ${act.region} · ${act.town}</span><h1>${name}</h1><p>${objective}</p><div class="buttonrow">${btn(state.active?'■ &nbsp; Leave Area':'▶ &nbsp; '+label,state.active?'stop':'run-area','primary',!state.active&&Boolean(gate),entry)}${next?btn('Continue to Act '+roman[index+1],'act','subtle',false,index+1):campaignDone()?btn('Open Atlas of Worlds','nav','subtle',false,'atlas'):btn('View Acts','view-stages','subtle')}</div></section>
+ ${canRescueScion()?`<section class="panel">${panelTitle('The Imprisoned Scion','♙')}<p class="summaryText">Free the Scion in the Upper Sceptre of God to unlock her for future characters.</p>${btn('Free the Scion','rescue-scion','primary')}</section>`:''}
+ ${livePanel()}${logPanel()}<section id="stages" class="panel">${panelTitle('Acts','⚑','<span class="tag">'+CAMPAIGN.filter((a,i)=>actComplete(i)).length+' / 10 complete</span>')}<div class="stageList">${acts}</div></section>
+ <section class="panel">${panelTitle(name+' · Area Chain','⚔','<span class="tag">'+cleared+' / '+chainLength(index)+' cleared</span>')}<div class="areaList">${areas}</div></section>
+ ${banditPanel()}${optional?`<section class="panel">${panelTitle('Quests & Optional Encounters','✦')}<div class="stageList">${optional}</div></section>`:''}`;
 }
 function lockedScreen(name){
  return screenTitle(name,'Complete the ten-act campaign to unlock the Atlas.')+`<section class="panel">${panelTitle('Map Device','⌖')}<p class="summaryText">Finish Act X to open the map device, allocate Atlas points, and challenge pinnacle bosses.</p>${btn('Return to Campaign','nav','primary',false,'campaign')}</section>`;
@@ -326,7 +354,9 @@ document.addEventListener('click',event=>{
   case 'nav':if(Object.hasOwn(views,value))setView(value);break;
   case 'act':if(actUnlocked(Number(value)))state.act=Number(value);break;
   case 'view-stages':$('#stages').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});return;
-   case 'campaign-run':error=start('campaign',state.act);break;
+   case 'run-area':error=start('campaign',state.act,state.map,Number(value));break;
+   case 'claim-quest':error=claimCampaignQuest(state.act,Number(value));break;
+   case 'bandit-choice':error=chooseBandit(value);break;
    case 'rescue-scion':
     if(!canRescueScion())return;
     state.scionUnlocked=true;

@@ -60,10 +60,9 @@ const PASSIVE_NODES=PASSIVE_GRAPH.nodes;
 const PASSIVE_STARTS=Object.fromEntries(Object.values(PASSIVE_NODES)
  .filter(node=>node.kind==='start').map(node=>[node.classId,node.id]));
 const passiveStartId=tree=>PASSIVE_STARTS[tree.classId];
-// Quest rewards are awarded with act completion in the incremental campaign.
-const PASSIVE_QUEST_REWARDS=[[3,2],[2,2],[2,2],[1,2],[2,2],[3,2],[3,2],[3,2],[2,2],[3,2]];
 function passiveQuestTotals(save=state){
- return PASSIVE_QUEST_REWARDS.reduce(([points,refunds],[p,r],i)=>save.clears[i]>=3?[points+p,refunds+r]:[points,refunds],[0,0]);
+ const points=banditOutcome(save)==='eramir'?1:0;
+ return save.campaign.quests.reduce(([p,r],key)=>[p+CAMPAIGN_QUESTS[key][1],r+CAMPAIGN_QUESTS[key][2]],[points,0]);
 }
 function initialPassiveTree(classId='duelist'){
  return {classId,allocated:[],masteries:{},socketed:{},jewels:[],refundsSpent:0};

@@ -1,6 +1,4 @@
 'use strict';
-const ROMAN=['I','II','III','IV','V','VI','VII','VIII','IX','X'];
-const CAMPAIGN = ROMAN.map(n=>['Act '+n,'Act '+n+' · Area','Act '+n+' · Boss','Clear two areas and defeat the act boss to progress.']);
 const BOSSES = [
  ['The Black Star',5,'polaric',5200,2100,'Polaric Void'],
  ['The Infinite Hunger',8,'writhing',11200,4200,'Seething Chyme'],
@@ -203,7 +201,6 @@ const SAVE_KEY='ashen-atlas-v1';
 const CHARACTER_NAME_PATTERN='[A-Za-z_]{3,23}';
 const characterNamePattern=new RegExp('^'+CHARACTER_NAME_PATTERN+'$');
 const validCharacterName=name=>typeof name==='string'&&name===name.trim()&&characterNamePattern.test(name);
-const SCION_UNLOCK_ACT=2;
 const MAX_LEVEL=100;
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const random=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
@@ -257,8 +254,11 @@ function migrate(x){
  }
  if(!Object.hasOwn(x,'characterName'))x.characterName='Exile';
  if(!Object.hasOwn(x,'scionUnlocked')){
-  x.scionUnlocked=x.passiveTree?.classId==='scion'||(x.clears?.[SCION_UNLOCK_ACT]??0)>=3;
+  const oldThreshold=Array.isArray(x.sideRuns)?17:3;
+  const rescueThreshold=Object.hasOwn(x,'campaign')?SCION_STAGE+1:oldThreshold;
+  x.scionUnlocked=x.passiveTree?.classId==='scion'||(x.clears?.[SCION_UNLOCK_ACT]??0)>=rescueThreshold;
  }
+ migrateCampaign(x);
  if(x.terminology===2)return x;
  for(const [k,to] of [['craft','spark'],['key','polaric'],['crest','flux']]){
   if(x.cash?.[k])x.cash[to]=(x.cash[to]||0)+x.cash[k];
@@ -285,7 +285,7 @@ function migrate(x){
 }
 function starter(characterName,classId,scionUnlocked){
  const time=Date.now();
- return {v:1,terminology:2,characterName,scionUnlocked,time,act:0,clears:Array(10).fill(0),mapWins:Array(17).fill(0),bossWins:Array(5).fill(0),level:1,xp:0,skills:'cleave',passiveTree:initialPassiveTree(classId),
+ return {v:1,terminology:2,characterName,scionUnlocked,time,act:0,clears:Array(10).fill(0),campaign:newCampaign(),mapWins:Array(17).fill(0),bossWins:Array(5).fill(0),level:1,xp:0,skills:'cleave',passiveTree:initialPassiveTree(classId),
   cash:{spark:4,shift:2,bind:2,gild:1,flux:2,chisel:5,scrap:5},gear:Object.fromEntries(Object.keys(SLOT).map(slot=>[slot,makeItem(slot,1,'normal',true)])),
   bag:[makeItem('weapon',2),makeItem('body',2)],atlas:initialAtlasTree(),map:{tier:1,rarity:'normal',scarabs:[],quality:0,mods:[],repeat:true},active:null,
   log:[{text:'Act I available.',icon:'⚑',tone:'blue',time},{text:'Currency available in the Stash.',icon:'◈',tone:'gold',time}],total:0};
@@ -299,8 +299,19 @@ function validSave(x){
  const mods=a=>Array.isArray(a)&&a.length<=8&&a.every(m=>record(m)&&Object.hasOwn(AFFIX,m.key)&&natural(m.tier,6)&&m.tier>0&&natural(m.value,1000)&&(!m.tag||['bench','fractured','implicit','veiled'].includes(m.tag))&&(!m.source||['Crusader','Hunter','Eater of Worlds','Searing Exarch'].includes(m.source)));
  const item=(i,slot=i?.slot)=>record(i)&&i.slot===slot&&Object.hasOwn(SLOT,slot)&&typeof i.id==='string'&&/^[a-z0-9-]{1,80}$/i.test(i.id)&&natural(i.ilvl,100)&&natural(i.base,3)&&['normal','magic','rare','relic'].includes(i.rarity)&&natural(i.quality,40)&&natural(i.sockets,6)&&natural(i.links,6)&&mods(i.mods)&&mods(i.implicit)&&Array.isArray(i.colors)&&i.colors.every(c=>['R','G','B','W'].includes(c))&&Array.isArray(i.locks)&&i.locks.every(l=>['pre','suf','attack','caster','multi'].includes(l))&&(!i.influence||['Crusader','Hunter','Crusader and Hunter'].includes(i.influence))&&(!i.enchant||['Tempering Orb','Tailoring Orb'].includes(i.enchant))&&(!i.imprint||(record(i.imprint)&&!i.imprint.imprint&&item(i.imprint,slot)))&&(!i.corrupt||i.corrupt===true);
  const map=m=>record(m)&&natural(m.tier,17)&&m.tier>=1&&['normal','magic','rare'].includes(m.rarity)&&Array.isArray(m.scarabs)&&m.scarabs.every(k=>SCARABS.some(s=>s[0]===k))&&new Set(m.scarabs).size===m.scarabs.length&&natural(m.quality,20)&&Array.isArray(m.mods)&&m.mods.every(k=>Object.hasOwn(MAP_MODS,k))&&typeof m.repeat==='boolean';
- const encounter=e=>record(e)&&['campaign','map','boss'].includes(e.mode)&&natural(e.index,e.mode==='map'?16:e.mode==='boss'?4:9)&&Number.isFinite(e.elapsed)&&e.elapsed>=0&&(e.mode!=='map'||map(e.map));
- return record(x)&&x.v===1&&Number.isFinite(x.time)&&natural(x.act,9)&&numericArray(x.clears,10)&&numericArray(x.mapWins,17)&&numericArray(x.bossWins,5)&&natural(x.level,MAX_LEVEL)&&x.level>=1&&natural(x.xp)&&Object.hasOwn(SKILLS,x.skills)&&validPassiveTree(x.passiveTree,x)&&record(x.cash)&&Object.keys(x.cash).every(k=>Object.hasOwn(CURRENCY,k)&&natural(x.cash[k]))&&record(x.gear)&&Object.keys(SLOT).every(k=>item(x.gear[k],k))&&Array.isArray(x.bag)&&x.bag.length<=42&&x.bag.every(i=>item(i))&&validAtlasTree(x.atlas,x)&&map(x.map)&&(x.active===null||encounter(x.active))&&Array.isArray(x.log)&&x.log.length<=30&&x.log.every(l=>record(l)&&typeof l.text==='string'&&typeof l.icon==='string'&&['blue','red','green','gold'].includes(l.tone)&&Number.isFinite(l.time)&&Math.abs(l.time)<8.64e15)&&natural(x.total);
+ const encounter=e=>{
+  if(!record(e)||!Number.isFinite(e.elapsed)||e.elapsed<0)return false;
+  if(e.mode==='campaign')return natural(e.index,9)&&!campaignStageProblem(x,e.index,e.stage)&&CAMPAIGN[e.index].stages[e.stage].kind!=='claim';
+  if(x.clears[9]!==chainLength(9))return false;
+  if(e.mode==='map')return natural(e.index,16)&&map(e.map)&&e.map.tier===e.index+1&&(!e.index||x.mapWins[e.index-1]>0);
+  return e.mode==='boss'&&natural(e.index,4)&&x.mapWins[BOSSES[e.index][1]-1]>0;
+ };
+ return x.v===1&&Number.isFinite(x.time)&&natural(x.act,9)&&numericArray(x.clears,10)&&validCampaign(x)&&
+  numericArray(x.mapWins,17)&&numericArray(x.bossWins,5)&&natural(x.level,MAX_LEVEL)&&x.level>=1&&natural(x.xp)&&
+  Object.hasOwn(SKILLS,x.skills)&&validPassiveTree(x.passiveTree,x)&&record(x.cash)&&Object.keys(x.cash).every(k=>Object.hasOwn(CURRENCY,k)&&natural(x.cash[k]))&&
+  record(x.gear)&&Object.keys(SLOT).every(k=>item(x.gear[k],k))&&Array.isArray(x.bag)&&x.bag.length<=42&&x.bag.every(i=>item(i))&&
+  validAtlasTree(x.atlas,x)&&map(x.map)&&(x.active===null||encounter(x.active))&&Array.isArray(x.log)&&x.log.length<=30&&
+  x.log.every(l=>record(l)&&typeof l.text==='string'&&typeof l.icon==='string'&&['blue','red','green','gold'].includes(l.tone)&&Number.isFinite(l.time)&&Math.abs(l.time)<8.64e15)&&natural(x.total);
 }
 function restore(){
  try{const raw=migrate(JSON.parse(localStorage.getItem(SAVE_KEY)));if(validSave(raw))return raw;}catch(e){}
@@ -316,12 +327,11 @@ function log(text,icon='✦',tone='gold'){
  state.log.unshift({text,icon,tone,time:Date.now()});
  if(state.log.length>30)state.log.pop();
 }
-function actComplete(i){return state.clears[i]>=3;}
+function actComplete(i){return state.clears[i]>=chainLength(i);}
 function campaignDone(){return actComplete(9);}
 function actUnlocked(i){return i===0 || actComplete(i-1);}
 function canRescueScion(){
- // The second clear opens the Act III boss area, where Scion is held.
- return !state.scionUnlocked&&state.act===SCION_UNLOCK_ACT&&state.clears[SCION_UNLOCK_ACT]>=2;
+ return !state.scionUnlocked&&state.act===SCION_UNLOCK_ACT&&state.clears[SCION_UNLOCK_ACT]>=SCION_STAGE;
 }
 function tierUnlocked(tier){return tier===1 || state.mapWins[tier-2]>0;}
 function affixCap(item,side){return item.rarity==='magic'?1:item.rarity==='normal'?0:3-(side==='suf'?item.locks.length:0);}
@@ -422,10 +432,11 @@ function build(gear=state.gear,tree=state.passiveTree){
   }
  }
  const level=state.level, skill=SKILLS[state.skills];
+ const bandit=banditOutcome(state);
  const ci=keystones.has('ci'), blood=keystones.has('blood'), iron=keystones.has('iron'), acrobatics=keystones.has('acrobatics');
  const resolute=keystones.has('resolute'), precise=keystones.has('precise');
  const magebane=keystones.has('magebane'), unwavering=keystones.has('unwavering'), zealot=keystones.has('zealot');
- const life=ci?1:(130+level*22+baseLife+a.life+mod('life')+Math.floor(strength/2))*
+ const life=ci?1:(130+level*22+baseLife+a.life+mod('life')+Math.floor(strength/2)+(bandit==='oak'?40:0))*
   (1+(lifeIncrease+mod('lifePct')+(bodyHasLife?0:mod('lifeWithoutBody')))/100)*(blood?1+keystoneValues.bloodLife/100:1);
  const accuracy=Math.max(0,(baseAccuracy+level*4+dexterity*(mod('dexAccuracy')?3:2)+mod('accuracy')+level*mod('accuracyLevel')+intelligence*mod('intAccuracy'))*(1+mod('accuracyPct')/100));
  const enemyEvasion=14+level*2.4;
@@ -452,10 +463,12 @@ function build(gear=state.gear,tree=state.passiveTree){
  const evade=evasion&&!unwavering?clamp(1-1.25*(25+level*2.5)/(25+level*2.5+(evasion/5)**.9),0,.70):0;
  const armour=(baseArmour+a.armour+mod('armourFlat')+Math.floor(strength*mod('armourPerStr'))+bootGloveArmour*mod('bootsGlovesArmour')+(iron?evasionRating:0))*(1+mod('armour')/100);
  const reduction=clamp(armour/(armour+level*21+70),0,.90);
- const resistPenalty=(state.clears[4]>=3?15:0)+(state.clears[9]>=3?15:0);
+ // Kitava lowers uncapped resistances after each part, leaving caps intact.
+ const resistPenalty=(actComplete(4)?30:0)+(actComplete(9)?30:0);
+ const banditResist=bandit==='alira'?15:0;
  const elementalResistances=['fire','cold','lightning'].map(element=>{
   const cap=Math.min(.90,.75+(mod('maxRes')+mod(element+'Cap'))/100);
-  return clamp((a.resist+mod('resist')+mod(element+'Res')-resistPenalty)/100,-.60,cap);
+  return clamp((a.resist+mod('resist')+mod(element+'Res')+banditResist-resistPenalty)/100,-.60,cap);
  });
  const resistance=elementalResistances.reduce((sum,value)=>sum+value,0)/elementalResistances.length;
  // Combat is averaged over an encounter. Conditional full-life suppression assumes partial uptime.
@@ -470,10 +483,10 @@ function build(gear=state.gear,tree=state.passiveTree){
  const recovery=Math.max(.65,1+(lifeRecovery+shieldRecovery-speed*lifeCost)/(life+energyShield));
  const physical=.55*(1-reduction)*(1-evade)*(1-(energyShield>0?mod('fullEsPhys')*.0065:0));
  const elemental=.39*(1-resistance)*(.4*(1-evade)+.6*(1-suppression*.5)*(1-spellDodge));
- const chaos=ci?0:.06/life;
+ const chaos=ci?0:.06*(1+resistPenalty/100)/life;
  const damageRate=((physical+elemental)/(life+energyShield)+chaos)*(1-Math.min(.30,mod('extraCritReduction')/100)*.10);
  const armourMovement=mod('ignoreArmourMovement')||!BASES.body[gear.body.base].armour||gear.body.rarity==='relic'?1:1.035;
- const clearTimeFactor=armourMovement*(mod('extraStrike')&&state.skills==='volley'?.94:1)*(1-mod('undamagedMovement')*.004);
+ const clearTimeFactor=armourMovement*(mod('extraStrike')&&state.skills==='volley'?.94:1)*(1-mod('undamagedMovement')*.004)/(bandit==='kraityn'?1.08:1);
  const ehp=recovery*(1+socketGuard)*skill[3]/damageRate;
  return {dps,dpsUnique,ehp,power,speed,crit,critMulti,life,energyShield,armour,reduction,resistance,recovery,support,loot:a.loot/100,
   strength,dexterity,intelligence,hit,accuracy,evasion,evade,suppression,spellDodge,clearTimeFactor};
@@ -489,15 +502,22 @@ function mapRoll(rarity){
 }
 const MAP_COST={normal:null,magic:'spark',rare:'gild'};
 function mapPrice(m){return [[MAP_COST[m.rarity],1],['compass',m.quality/5],...m.scarabs.map(k=>[k,1])].filter(([k,n])=>k&&n);}
-function encounterData(mode,index,m=state.map,stats=build()){
+function encounterData(mode,index,m=state.map,stats=build(),stageNum){
  const activeMap=mode==='map';
- let name, area, hp, pressure, reward, stage, typical, floor;
+ let name, area, hp, pressure, reward, stage, typical, floor, campaignArea, uniqueBoss=mode==='boss';
  if(mode==='campaign'){
-  const act=CAMPAIGN[index];
-  const boss=state.clears[index]===2;
-  name=boss?act[2]:act[1];area=boss?'Act boss':'Campaign zone';
-  hp=620*1.42**index*(boss?1.29:1);pressure=118*1.31**index*(boss?1.28:1);
-  reward=2.1+index*.48+(boss?1:0);stage=index;typical=12;floor=5;
+  if(campaignStageProblem(state,index,stageNum))return null;
+  campaignArea=CAMPAIGN[index].stages[stageNum];
+  const {area:areaName,level,kind,target,step,required}=campaignArea;
+  if(kind==='claim')return null;
+  const boss=kind==='boss', pace=step/chainLength(index);
+  uniqueBoss=boss||kind==='bandit'||kind==='unique'||(!required&&Boolean(target));
+  name=boss?target:target?areaName+' — '+target:areaName;
+  area=(boss?CAMPAIGN[index].name+' boss':required?'Campaign area':'Optional encounter')+' · Level '+level;
+  hp=560*1.42**index*(.84+.30*pace)*(boss?1.34:uniqueBoss?1.14:1);
+  pressure=118*1.31**index*(.90+.16*pace)*(boss?1.32:uniqueBoss?1.12:1);
+  reward=boss?2.1+index*.40:.58+index*.12;
+  stage=index;typical=12;floor=5;
  }else if(activeMap){
   name=MAPS[index];area='Tier '+m.tier+' · '+m.rarity;
   hp=15000*1.165**index;pressure=2150*1.16**index;reward=6.9+index*.64;stage=10+Math.floor(index*.58);typical=15;floor=6;
@@ -513,17 +533,22 @@ function encounterData(mode,index,m=state.map,stats=build()){
  }
  const shrines=activeMap?mapMechanics(m).shrines:0;
  const shrineEffect=activeMap?atlasEffects().shrineEffect:1;
- const uniqueBoss=mode==='boss'||(mode==='campaign'&&state.clears[index]===2);
  const dps=(uniqueBoss?stats.dpsUnique:stats.dps)*(1+shrines*.07*shrineEffect);
  const ehp=stats.ehp*(1+shrines*.045*shrineEffect);
  const time=clamp(hp/dps,floor,typical*12)*(1-SKILLS[state.skills][4])*(uniqueBoss?1:stats.clearTimeFactor);
  const survival=dps>0?ehp/(pressure*Math.max(1,(time/typical)**.57)):0;
- return {name,area,hp,pressure,reward,stage,time,survival,dps,ehp};
+ return {name,area,hp,pressure,reward,stage,time,survival,dps,ehp,campaignArea};
 }
-function start(mode,index,map=state.map){
+function start(mode,index,map=state.map,stage){
  if(state.active)return 'Leave the current area first.';
- if(mode==='campaign'&&!actUnlocked(index))return 'Complete the previous act to unlock this one.';
- if(mode!=='campaign'&&!campaignDone())return 'Complete Act X to unlock the endgame.';
+ if(mode==='campaign'){
+  const act=CAMPAIGN[index];
+  stage??=act?.chain[Math.min(state.clears[index],act.chain.length-1)];
+  const error=campaignStageProblem(state,index,stage);
+  if(error)return error;
+  if(act.stages[stage].kind==='claim')return 'Talk to the quest giver in town.';
+ }
+ if(mode!=='campaign'&&!campaignDone())return 'Defeat Kitava, the Insatiable, to unlock the endgame.';
  if(mode==='map'){
   if(!tierUnlocked(index+1))return 'Clear the previous map tier first.';
   const cost=mapPrice(map);
@@ -536,9 +561,53 @@ function start(mode,index,map=state.map){
   if(!state.mapWins[tier-1])return 'Clear tier '+tier+' first.';
   if(!spend(invitation))return 'Requires '+CURRENCY[invitation][0]+'.';
  }
- state.active={mode,index,elapsed:0,...(mode==='map'?{map:clone(map)}:{})};
- log('Entered '+encounterData(mode,index,map).name+'.','⚑','blue');
+ const data=encounterData(mode,index,map,undefined,stage);
+ state.active={mode,index,elapsed:0,...(mode==='campaign'?{stage}:mode==='map'?{map:clone(map)}:{})};
+ log('Entered '+data.name+'.','⚑','blue');
  return '';
+}
+function chooseBandit(choice){
+ if(state.active)return 'Leave the current area first.';
+ if(state.campaign.bandit)return 'You have already agreed to a bandit quest outcome.';
+ if(!Object.hasOwn(BANDIT_REWARDS,choice)||!actUnlocked(1)||state.clears[1]<BANDIT_STAGE)return 'Reach the Crossroads first.';
+ state.campaign.bandit=choice;
+ log('Deal with the Bandits · '+BANDIT_REWARDS[choice][0]+'.','⚑','blue');
+ return '';
+}
+function campaignQuestReward(key){
+ const [,points,refunds,items]=CAMPAIGN_QUESTS[key];
+ const rewards=[];
+ if(points)rewards.push(points+' passive skill '+(points===1?'point':'points'));
+ if(refunds)rewards.push(refunds+' passive refund points');
+ if(typeof items==='string')rewards.push(PASSIVE_JEWELS[items][0]);
+ else if(items?.slot)rewards.push(SLOT[items.slot][2][items.base]);
+ else if(items)for(const [currency,count] of Object.entries(items))rewards.push(count+' × '+CURRENCY[currency][0]);
+ return rewards.join(' · ');
+}
+function claimCampaignQuest(index,n){
+ const stage=CAMPAIGN[index]?.stages[n];
+ if(stage?.kind!=='claim')return 'Select a quest to turn in.';
+ const error=campaignStageProblem(state,index,n);
+ if(error)return error;
+ completeQuest(stage.quest,stage.level);
+ return '';
+}
+function completeQuest(key,level){
+ if(!key||state.campaign.quests.includes(key))return;
+ state.campaign.quests.push(key);
+ const [name,,,items]=CAMPAIGN_QUESTS[key];
+ let reward=campaignQuestReward(key);
+ if(typeof items==='string'){
+  if(state.passiveTree.jewels.length<20)state.passiveTree.jewels.push({id:id(),base:items});
+  else{give('spark',2);reward='2 × '+CURRENCY.spark[0]+' (jewel inventory full)';}
+ }else if(items?.slot){
+  if(state.bag.length<42){
+   const item=makeItem(items.slot,level);
+   item.base=items.base;
+   state.bag.unshift(item);
+  }else{give('spark',2);reward='2 × '+CURRENCY.spark[0]+' (stash equipment full)';}
+ }else if(items)for(const [currency,count] of Object.entries(items))give(currency,count);
+ log(name+' complete'+(reward?' · '+reward:'')+'.','✦','green');
 }
 function getXP(xp){
  state.xp+=xp;
@@ -550,13 +619,17 @@ function getXP(xp){
  if(gained)log('Reached level '+state.level+' · '+gained+' skill '+(gained===1?'point':'points')+' earned.','✚','green');
 }
 function xpNeed(){return Math.round(32+state.level**1.15*8);}
-function rewardItems(data,active){
+function rewardItems(data,active,firstClear){
  const d=data.stage, map=active.mode==='map', boss=active.mode==='boss';
+ const campaign=data.campaignArea, actBoss=campaign?.kind==='boss';
  const weights=Object.entries(CURRENCY).filter(([k,row])=>d>=row[3]&&!['life','essence'].includes(k));
  const preferred=['spark','shift','bind','gild','flux','chisel','scrap'];
  const collected={};
  function award(key,n=1){give(key,n);collected[key]=(collected[key]||0)+n;}
- const rolls=clamp(Math.round(data.reward/2.15),1,65);
+ // Keep the old act-scale loot economy across a much longer route; the real
+ // area level still controls which bases and tiers can drop.
+ const expected=data.reward/2.15;
+ const rolls=campaign?Math.floor(expected)+(Math.random()<expected%1?1:0):clamp(Math.round(expected),1,65);
  for(let i=0;i<rolls;i++){
   const [key,row]=pick(weights);
   if(Math.random()<.52||Math.random()<row[4]*.075)award(pick(preferred),random(1,Math.max(1,Math.ceil(d/8))));
@@ -572,20 +645,20 @@ function rewardItems(data,active){
   for(const [,tier,key] of BOSSES)if(active.index+1===tier&&(!state.mapWins[active.index]||Math.random()<.35))award(key);
  }
  if(boss)award(pick(['exalt','divine','fracture','influence','hunter','awakener']));
- if(state.clears[9]===2&&active.mode==='campaign'&&active.index===9){award('scarabH',2);award('scarabF',2);award('scarabA',2);award('compass',4);}
+ if(firstClear&&actBoss&&active.index===9){award('scarabH',2);award('scarabF',2);award('scarabA',2);award('compass',4);}
  const short=Object.entries(collected).filter(([,n])=>n).slice(0,6).map(([key,n])=>n+' '+CURRENCY[key][0]).join(', ');
- log('Loot · '+short+(Object.keys(collected).length>6?' and more.':'.'),'◆','gold');
- if(d>=3&&state.passiveTree.jewels.length<20&&Math.random()<(map?.14:boss?.5:.09)){
+ if(short)log('Loot · '+short+(Object.keys(collected).length>6?' and more.':'.'),'◆','gold');
+ if(d>=3&&state.passiveTree.jewels.length<20&&Math.random()<(map?.14:boss?.5:actBoss?.09:.035)){
   const base=pick(Object.keys(PASSIVE_JEWELS));
   state.passiveTree.jewels.push({id:id(),base});
   log('Found '+PASSIVE_JEWELS[base][0]+'.','⬗','blue');
  }
- const dropChance=.53+(map?Math.min(.18,atlasEffects().loot*.05):0)+(boss?.55:0)+Math.min(.35,build().loot*.10);
- if(!map&&!boss&&d>=3&&Math.random()<.14){give('essence');log('Found '+CURRENCY.essence[0]+'.','◆','gold');}
+ const dropChance=(campaign?(actBoss?.80:.26):.53)+(map?Math.min(.18,atlasEffects().loot*.05):0)+(boss?.55:0)+Math.min(.35,build().loot*.10);
+ if(campaign&&d>=3&&Math.random()<(actBoss?.17:.055)){give('essence');log('Found '+CURRENCY.essence[0]+'.','◆','gold');}
  const number=(Math.random()<dropChance?1:0)+(boss?1:0);
  for(let i=0;i<number;i++){
   if(state.bag.length>=42)continue;
-  const slot=pick(Object.keys(SLOT)), ilvl=clamp(active.mode==='campaign'?2+active.index*7:67+active.index*(boss?4:1),1,96);
+  const slot=pick(Object.keys(SLOT)), ilvl=clamp(campaign?.level??67+active.index*(boss?4:1),1,96);
   const rarity=boss||Math.random()<.45+Math.min(.42,d*.02+build().loot*.035+(map?atlasEffects().loot*.03:0))?'rare':d>1?'magic':'normal';
   const item=makeItem(slot,ilvl,rarity);
   item.sockets=item.sockets?random(1,socketsCap(item)):0;
@@ -597,23 +670,21 @@ function rewardItems(data,active){
 function completeRun(active,data){
  const {mode,index}=active;
  state.active=null;
+ if(!data){log('The area is no longer available.','■','blue');return;}
  if(data.survival<.72){
   log('Defeated in '+data.name+' · Improve effective health or clear speed.','✕','red');
   return;
  }
  state.total++;
- rewardItems(data,active);
- getXP(23+data.stage*16+(mode==='boss'?130:0));
+ const stage=data.campaignArea;
+ const firstClear=stage?.required&&stage.step===state.clears[index];
+ rewardItems(data,active,firstClear);
  if(mode==='campaign'){
-  state.clears[index]++;
-  if(state.clears[index]===3){
-   const [points,refunds]=PASSIVE_QUEST_REWARDS[index];
-   log('Quest rewards · '+points+' passive skill points and '+refunds+' refund points.','✦','green');
-   log('Act '+(index+1)+' complete · '+(index===9?'Atlas unlocked.':CAMPAIGN[index+1][0]+' unlocked.'),'✧','green');
-   return;
-  }
-  state.active={mode,index,elapsed:0};
- }else if(mode==='map'){
+  completeCampaignRun(index,stage,firstClear);
+  return;
+ }
+ getXP(23+data.stage*16+(mode==='boss'?130:0));
+ if(mode==='map'){
   state.mapWins[index]++;
   log(data.name+' cleared'+(atlasPointBudget()>=ATLAS_TREE.points?' · Atlas points complete.':' · Atlas point earned.'),'✧','green');
   if(active.map.repeat){
@@ -625,11 +696,43 @@ function completeRun(active,data){
   log(data.name+' defeated.','♜','green');
  }
 }
+function completeCampaignRun(index,stage,firstClear){
+ // Spread roughly the old three encounters' XP across each act. Bosses
+ // are worth more, revisits are worth less, and maps keep their old rates.
+ const xp=23+16*index;
+ const stageXp=xp*(stage.kind==='boss'?.54:2.7/(chainLength(index)-1));
+ getXP(Math.max(1,Math.round(stageXp*(firstClear||!stage.required?1:.5))));
+ if(stage.kind==='bandit'){
+  state.campaign.defeated.push(stage.quest);
+  log(stage.target+' defeated.','✧','green');
+  const outcome=banditOutcome(state);
+  if(outcome){
+   state.campaign.legacyApex=false;
+   log('Deal with the Bandits complete · The Apex · '+BANDIT_REWARDS[outcome][1].split(' · ')[1]+'.','✦','green');
+  }
+  return;
+ }
+ if(firstClear)state.clears[index]++;
+ completeQuest(stage.quest,stage.level);
+ if(!firstClear){
+  if(stage.required)log(stage.area+' cleared again.','✧','green');
+  return;
+ }
+ if(index===4&&stage.kind==='boss')log('Sin rescues you from Kitava. Elemental and chaos resistances reduced by 30%.','⚑','gold');
+ if(index===9&&stage.kind==='boss')log('Kitava is slain. Elemental and chaos resistances reduced by another 30%.','⚑','gold');
+ if(actComplete(index)){
+  const unlock=index===9?'The Karui Shores · Atlas unlocked.':CAMPAIGN[index+1].name+' unlocked.';
+  log(CAMPAIGN[index].name+' complete · '+unlock,'✧','green');
+  return;
+ }
+ const error=start('campaign',index);
+ if(error)log(error,'⚑','gold');
+}
 function advance(seconds){
  let changed=false, iterations=0;
  while(seconds>0&&state.active&&iterations<4000){
-  const active=state.active, data=encounterData(active.mode,active.index,active.map);
-  const remaining=Math.max(0,data.time-active.elapsed);
+  const active=state.active, data=encounterData(active.mode,active.index,active.map,undefined,active.stage);
+  const remaining=data?Math.max(0,data.time-active.elapsed):0;
   if(seconds<remaining){active.elapsed+=seconds;break;}
   seconds-=remaining;
   completeRun(active,data);changed=true;iterations++;
