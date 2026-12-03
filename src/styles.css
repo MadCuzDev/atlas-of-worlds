@@ -14,6 +14,27 @@ dialog{width:min(530px,calc(100% - 30px));max-height:85vh;overflow:auto;border:1
 @media(max-width:625px){.shell{display:block}.top{height:55px;padding-inline:13px}.brand strong{font-size:15px}.brandmark{width:26px;height:26px;font-size:19px}.brand small{font-size:8px}.topright{gap:8px}.save{font-size:10px}.sidebar{padding:5px 8px;border-right:0;border-bottom:1px solid var(--line)}.profile,.sidebar>.navlabel,.journey,.sidefoot{display:none}.sidebar nav{display:flex;overflow:auto}.navbtn{width:auto;padding-inline:8px;gap:5px;height:35px;font-size:12px}.navbtn .navicon{font-size:13px;width:14px}.navbtn .lock{display:none}main{padding:12px 10px}.hero{min-height:223px;padding:16px;background-position:60% center}.hero h1{font-size:36px}.hero p{font-size:13px}.panel{padding:11px}.rail{padding:10px}.stats{margin-bottom:11px}.stageList{grid-template-columns:1fr}.grid3{grid-template-columns:repeat(2,minmax(0,1fr))}.stat strong{font-size:15px}.statLabel{font-size:8px}.rail .sectionTitle{font-size:15px}.currencyRow{font-size:11px}.currencyRow strong{font-size:12px}.rail .currencyIcon{width:20px;height:20px}.rail .rowHead{gap:4px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 
+.shell[hidden]{display:none}
+.profile>div:last-child{min-width:0;overflow-wrap:anywhere}
+.profile .avatar{flex:none}
+.creation{max-width:880px;margin:0 auto;padding:clamp(16px,5vw,48px) 14px 32px}
+.creationHero{min-height:178px}
+.creation form{padding:clamp(14px,3vw,24px)}
+.creation .buttonrow{flex-wrap:wrap}
+.classField{min-width:0;border:0;padding:0;margin:0 0 22px}
+.classField legend{padding:0;margin-bottom:10px}
+.classGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.classChoice{display:flex;align-items:flex-start;gap:8px;min-width:0;padding:10px;border:1px solid #343a39;border-radius:6px;background:#202425;cursor:pointer}
+.classChoice strong,.classChoice small{display:block}
+.classChoice small{font-size:12px;margin-top:2px}
+.classChoice input{flex:none;margin:4px 0 0;accent-color:var(--gold)}
+.classChoice:has(input:checked){border-color:#aa7a4d;background:#31271e;color:#f1d5a8}
+.classChoice:has(input:disabled){opacity:.65;cursor:default}
+.classChoice:has(input:focus-visible),.creationName input:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.creationName{max-width:330px;margin-bottom:18px}
+.creationName input{width:100%;min-height:38px;border:1px solid #454b48;border-radius:5px;background:#121617;color:var(--white);padding:8px 10px}
+@media(max-width:560px){.classGrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
 .poeref{color:inherit;text-decoration:underline;text-decoration-color:#a18b666e;text-underline-offset:3px}.poeref:hover{color:var(--gold)}.currencyLabel .poeref{overflow-wrap:normal}
 
 .shell.tree-open{grid-template-columns:220px minmax(0,1fr)}
@@ -27,6 +48,7 @@ dialog{width:min(530px,calc(100% - 30px));max-height:85vh;overflow:auto;border:1
 .passiveCounts span{display:block;font-size:11px;color:#bcb8ad;white-space:nowrap}
 .treePanel{border:1px solid #3d403d;border-radius:8px;background:#151819;overflow:clip}
 .treeToolbar{padding:11px 13px;display:flex;align-items:end;gap:11px;border-bottom:1px solid #323736;background:#1a1d1e}
+.treeToolbar>.tag{align-self:center}
 .treeField{position:relative;min-width:136px}.treeField label{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);margin-bottom:4px}
 .treeField select,.treeField input{min-height:35px;width:100%;color:var(--white);background:#121617;border:1px solid #414849;border-radius:5px;padding:5px 9px;font-size:13px}
 .treeField input:focus-visible{outline:2px solid var(--gold);outline-offset:2px}

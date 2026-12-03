@@ -94,6 +94,10 @@ const SKILLS = {
  curse:['Lacerate','Blood Stance grants a chance to cause Bleeding.',1.12,1,.02]
 };
 const SAVE_KEY='ashen-atlas-v1';
+const CHARACTER_NAME_PATTERN='[A-Za-z_]{3,23}';
+const characterNamePattern=new RegExp('^'+CHARACTER_NAME_PATTERN+'$');
+const validCharacterName=name=>typeof name==='string'&&name===name.trim()&&characterNamePattern.test(name);
+const SCION_UNLOCK_ACT=2;
 const MAX_LEVEL=100;
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const random=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
@@ -145,6 +149,10 @@ function migrate(x){
    x.log=x.log.slice(0,30);
   }
  }
+ if(!Object.hasOwn(x,'characterName'))x.characterName='Exile';
+ if(!Object.hasOwn(x,'scionUnlocked')){
+  x.scionUnlocked=x.passiveTree?.classId==='scion'||(x.clears?.[SCION_UNLOCK_ACT]??0)>=3;
+ }
  if(x.terminology===2)return x;
  for(const [k,to] of [['craft','spark'],['key','polaric'],['crest','flux']]){
   if(x.cash?.[k])x.cash[to]=(x.cash[to]||0)+x.cash[k];
@@ -169,15 +177,17 @@ function migrate(x){
  if(Array.isArray(x.log))x.log=[];
  return x;
 }
-function starter(){
+function starter(characterName,classId,scionUnlocked){
  const time=Date.now();
- return {v:1,terminology:2,time,act:0,clears:Array(10).fill(0),mapWins:Array(17).fill(0),bossWins:Array(5).fill(0),level:1,xp:0,skills:'cleave',passiveTree:initialPassiveTree(),
+ return {v:1,terminology:2,characterName,scionUnlocked,time,act:0,clears:Array(10).fill(0),mapWins:Array(17).fill(0),bossWins:Array(5).fill(0),level:1,xp:0,skills:'cleave',passiveTree:initialPassiveTree(classId),
   cash:{spark:4,shift:2,bind:2,gild:1,flux:2,chisel:5,scrap:5},gear:Object.fromEntries(Object.keys(SLOT).map(slot=>[slot,makeItem(slot,1,'normal',true)])),
   bag:[makeItem('weapon',2),makeItem('body',2)],atlas:initialAtlasTree(),map:{tier:1,rarity:'normal',scarabs:[],quality:0,mods:[],repeat:true},active:null,
   log:[{text:'Act I available.',icon:'⚑',tone:'blue',time},{text:'Currency available in the Stash.',icon:'◈',tone:'gold',time}],total:0};
 }
 function validSave(x){
  const record=value=>value && typeof value==='object' && !Array.isArray(value);
+ if(!record(x)||!validCharacterName(x.characterName)||typeof x.scionUnlocked!=='boolean')return false;
+ if(x.passiveTree?.classId==='scion'&&!x.scionUnlocked)return false;
  const natural=(value,max=1e9)=>Number.isInteger(value)&&value>=0&&value<=max;
  const numericArray=(a,len)=>Array.isArray(a)&&a.length===len&&a.every(n=>natural(n));
  const mods=a=>Array.isArray(a)&&a.length<=8&&a.every(m=>record(m)&&Object.hasOwn(AFFIX,m.key)&&natural(m.tier,6)&&m.tier>0&&natural(m.value,1000)&&(!m.tag||['bench','fractured','implicit','veiled'].includes(m.tag))&&(!m.source||['Crusader','Hunter','Eater of Worlds','Searing Exarch'].includes(m.source)));
@@ -188,10 +198,11 @@ function validSave(x){
 }
 function restore(){
  try{const raw=migrate(JSON.parse(localStorage.getItem(SAVE_KEY)));if(validSave(raw))return raw;}catch(e){}
- return starter();
+ return null;
 }
 let storageOK=true;
 function save(){
+ if(!state)return;
  state.time=Date.now();
  try{localStorage.setItem(SAVE_KEY,JSON.stringify(state));storageOK=true;}catch(e){storageOK=false;}
 }
@@ -202,6 +213,10 @@ function log(text,icon='✦',tone='gold'){
 function actComplete(i){return state.clears[i]>=3;}
 function campaignDone(){return actComplete(9);}
 function actUnlocked(i){return i===0 || actComplete(i-1);}
+function canRescueScion(){
+ // The second clear opens the Act III boss area, where Scion is held.
+ return !state.scionUnlocked&&state.act===SCION_UNLOCK_ACT&&state.clears[SCION_UNLOCK_ACT]>=2;
+}
 function tierUnlocked(tier){return tier===1 || state.mapWins[tier-2]>0;}
 function affixCap(item,side){return item.rarity==='magic'?1:item.rarity==='normal'?0:3-(side==='suf'?item.locks.length:0);}
 function locked(item,mod){return mod.tag==='fractured'||item.locks.includes(AFFIX[mod.key][1]);}
@@ -649,5 +664,4 @@ function craft(item,index,donor){
  log(r.name+' · '+revealName(item)+'.','⚒','gold');
  return '';
 }
-const initial=restore();
-let state=initial;
+let state=restore();

@@ -95,8 +95,6 @@ function refreshTreeCounters(){
  if(counts)counts.innerHTML=`<div><strong>${points}</strong><span>Skill points</span></div><div><strong>${refundBalance()}</strong><span>Refund points</span></div><div><strong>${fmt(amount('regret'))}</strong><span>Orbs of Regret</span></div>`;
  const footer=$('.treeFooter small');
  if(footer)footer.innerHTML=`${tree.allocated.length} allocated · ${questPoints} from quests · ${tree.jewels.length} jewels`;
- const select=$('#passiveClass');
- if(select){select.disabled=Boolean(tree.allocated.length);select.title=tree.allocated.length?'Refund allocated passives to change class':'Choose your character class';}
 }
 const passiveKind={start:'Class Start',small:'Small Passive',notable:'Notable',mastery:'Mastery',keystone:'Keystone',socket:'Jewel Socket'};
 let passiveTooltipAnchor=null, passiveTooltipDismiss;
@@ -384,7 +382,7 @@ function passiveScreen(){
  return `<header class="passiveHeader"><div><h1>Passive Skill Tree</h1><p>The official passive tree: ${Object.keys(PASSIVE_NODES).length.toLocaleString('en-US')} passives from the ${POE_PASSIVE_REFERENCE.share.version.replaceAll('_','.')} export. Allocate connected passives from your class start.</p></div>
  <div class="passiveCounts"><div><strong>${points}</strong><span>Skill points</span></div><div><strong>${refundBalance()}</strong><span>Refund points</span></div><div><strong>${fmt(amount('regret'))}</strong><span>Orbs of Regret</span></div></div></header>
  <section class="treePanel" aria-label="Character passive skills"><div class="treeToolbar">
- <div class="treeField"><label for="passiveClass">Class</label><select id="passiveClass" data-tree-class ${tree.allocated.length?'disabled':''} title="${tree.allocated.length?'Refund allocated passives to change class':'Choose your character class'}">${Object.entries(PASSIVE_CLASSES).map(([key,c])=>`<option value="${key}" ${key===tree.classId?'selected':''}>${c.name}</option>`).join('')}</select></div>
+ <span class="tag">${PASSIVE_CLASSES[tree.classId].name}</span>
  <div class="treeField treeSearch"><label for="passiveSearch">Search passives</label><input type="search" id="passiveSearch" data-tree-search placeholder="Search by name or stat" value="${escapeHTML(treeView.query)}" autocomplete="off"><div id="treeResults">${treeSearchResults()}</div></div>
  <div class="treeZoom" aria-label="Tree view controls">
  ${btn('−','tree-zoom','small',false,'out','aria-label="Zoom out"')}${btn('+','tree-zoom','small',false,'in','aria-label="Zoom in"')}${btn('Fit','tree-zoom','small',false,'fit','aria-label="Fit whole tree"')}${btn('Class Start','tree-find','small',false,passiveStartId(tree))}${btn('Inspect PoB','pob-open','small')}

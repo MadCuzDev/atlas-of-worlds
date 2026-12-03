@@ -65,8 +65,8 @@ const PASSIVE_QUEST_REWARDS=[[3,2],[2,2],[2,2],[1,2],[2,2],[3,2],[3,2],[3,2],[2,
 function passiveQuestTotals(save=state){
  return PASSIVE_QUEST_REWARDS.reduce(([points,refunds],[p,r],i)=>save.clears[i]>=3?[points+p,refunds+r]:[points,refunds],[0,0]);
 }
-function initialPassiveTree(){
- return {classId:'duelist',allocated:[],masteries:{},socketed:{},jewels:[],refundsSpent:0};
+function initialPassiveTree(classId='duelist'){
+ return {classId,allocated:[],masteries:{},socketed:{},jewels:[],refundsSpent:0};
 }
 const passiveMasteryEffect=(node,id)=>node.effects.find(effect=>effect.id===id);
 function normalConnectivity(tree,allocated=new Set(tree.allocated)){

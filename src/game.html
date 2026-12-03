@@ -10,10 +10,11 @@
 </style>
 </head>
 <body>
-<div class="shell">
+<main id="characterCreation" class="creation" hidden></main>
+<div class="shell" hidden>
 <header class="top"><div class="brand"><div class="brandmark">✧</div><div><strong>ATLAS OF WORLDS</strong><small>INCREMENTAL ARPG</small></div></div><div class="topright"><span class="save" id="save"><i></i> Autosave on</span><button class="iconButton" data-action="settings" aria-label="Save and settings">⚙</button></div></header>
 <aside class="sidebar">
-<div class="profile"><div class="avatar">♜</div><div><strong>Exile</strong><small id="profileLevel">Level 1 · Exile</small></div></div>
+<div class="profile"><div class="avatar" aria-hidden="true">♜</div><div><strong id="profileName"></strong><small id="profileLevel"></small></div></div>
 <div class="navlabel">PLAY</div>
 <nav id="nav" aria-label="Game screens"></nav>
 <div class="journey"><div class="navlabel">ACT PROGRESS</div><div class="journeyContent"><strong id="journeyName">Act I</strong><span id="journeyCount">0 / 10 acts</span></div><div class="track"><i id="journeyBar"></i></div></div>

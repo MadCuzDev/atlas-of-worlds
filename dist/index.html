@@ -22,6 +22,27 @@ dialog{width:min(530px,calc(100% - 30px));max-height:85vh;overflow:auto;border:1
 @media(max-width:625px){.shell{display:block}.top{height:55px;padding-inline:13px}.brand strong{font-size:15px}.brandmark{width:26px;height:26px;font-size:19px}.brand small{font-size:8px}.topright{gap:8px}.save{font-size:10px}.sidebar{padding:5px 8px;border-right:0;border-bottom:1px solid var(--line)}.profile,.sidebar>.navlabel,.journey,.sidefoot{display:none}.sidebar nav{display:flex;overflow:auto}.navbtn{width:auto;padding-inline:8px;gap:5px;height:35px;font-size:12px}.navbtn .navicon{font-size:13px;width:14px}.navbtn .lock{display:none}main{padding:12px 10px}.hero{min-height:223px;padding:16px;background-position:60% center}.hero h1{font-size:36px}.hero p{font-size:13px}.panel{padding:11px}.rail{padding:10px}.stats{margin-bottom:11px}.stageList{grid-template-columns:1fr}.grid3{grid-template-columns:repeat(2,minmax(0,1fr))}.stat strong{font-size:15px}.statLabel{font-size:8px}.rail .sectionTitle{font-size:15px}.currencyRow{font-size:11px}.currencyRow strong{font-size:12px}.rail .currencyIcon{width:20px;height:20px}.rail .rowHead{gap:4px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 
+.shell[hidden]{display:none}
+.profile>div:last-child{min-width:0;overflow-wrap:anywhere}
+.profile .avatar{flex:none}
+.creation{max-width:880px;margin:0 auto;padding:clamp(16px,5vw,48px) 14px 32px}
+.creationHero{min-height:178px}
+.creation form{padding:clamp(14px,3vw,24px)}
+.creation .buttonrow{flex-wrap:wrap}
+.classField{min-width:0;border:0;padding:0;margin:0 0 22px}
+.classField legend{padding:0;margin-bottom:10px}
+.classGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.classChoice{display:flex;align-items:flex-start;gap:8px;min-width:0;padding:10px;border:1px solid #343a39;border-radius:6px;background:#202425;cursor:pointer}
+.classChoice strong,.classChoice small{display:block}
+.classChoice small{font-size:12px;margin-top:2px}
+.classChoice input{flex:none;margin:4px 0 0;accent-color:var(--gold)}
+.classChoice:has(input:checked){border-color:#aa7a4d;background:#31271e;color:#f1d5a8}
+.classChoice:has(input:disabled){opacity:.65;cursor:default}
+.classChoice:has(input:focus-visible),.creationName input:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.creationName{max-width:330px;margin-bottom:18px}
+.creationName input{width:100%;min-height:38px;border:1px solid #454b48;border-radius:5px;background:#121617;color:var(--white);padding:8px 10px}
+@media(max-width:560px){.classGrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
 .poeref{color:inherit;text-decoration:underline;text-decoration-color:#a18b666e;text-underline-offset:3px}.poeref:hover{color:var(--gold)}.currencyLabel .poeref{overflow-wrap:normal}
 
 .shell.tree-open{grid-template-columns:220px minmax(0,1fr)}
@@ -35,6 +56,7 @@ dialog{width:min(530px,calc(100% - 30px));max-height:85vh;overflow:auto;border:1
 .passiveCounts span{display:block;font-size:11px;color:#bcb8ad;white-space:nowrap}
 .treePanel{border:1px solid #3d403d;border-radius:8px;background:#151819;overflow:clip}
 .treeToolbar{padding:11px 13px;display:flex;align-items:end;gap:11px;border-bottom:1px solid #323736;background:#1a1d1e}
+.treeToolbar>.tag{align-self:center}
 .treeField{position:relative;min-width:136px}.treeField label{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);margin-bottom:4px}
 .treeField select,.treeField input{min-height:35px;width:100%;color:var(--white);background:#121617;border:1px solid #414849;border-radius:5px;padding:5px 9px;font-size:13px}
 .treeField input:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
@@ -138,10 +160,11 @@ dialog{width:min(530px,calc(100% - 30px));max-height:85vh;overflow:auto;border:1
 </style>
 </head>
 <body>
-<div class="shell">
+<main id="characterCreation" class="creation" hidden></main>
+<div class="shell" hidden>
 <header class="top"><div class="brand"><div class="brandmark">✧</div><div><strong>ATLAS OF WORLDS</strong><small>INCREMENTAL ARPG</small></div></div><div class="topright"><span class="save" id="save"><i></i> Autosave on</span><button class="iconButton" data-action="settings" aria-label="Save and settings">⚙</button></div></header>
 <aside class="sidebar">
-<div class="profile"><div class="avatar">♜</div><div><strong>Exile</strong><small id="profileLevel">Level 1 · Exile</small></div></div>
+<div class="profile"><div class="avatar" aria-hidden="true">♜</div><div><strong id="profileName"></strong><small id="profileLevel"></small></div></div>
 <div class="navlabel">PLAY</div>
 <nav id="nav" aria-label="Game screens"></nav>
 <div class="journey"><div class="navlabel">ACT PROGRESS</div><div class="journeyContent"><strong id="journeyName">Act I</strong><span id="journeyCount">0 / 10 acts</span></div><div class="track"><i id="journeyBar"></i></div></div>
@@ -486,8 +509,8 @@ const PASSIVE_QUEST_REWARDS=[[3,2],[2,2],[2,2],[1,2],[2,2],[3,2],[3,2],[3,2],[2,
 function passiveQuestTotals(save=state){
  return PASSIVE_QUEST_REWARDS.reduce(([points,refunds],[p,r],i)=>save.clears[i]>=3?[points+p,refunds+r]:[points,refunds],[0,0]);
 }
-function initialPassiveTree(){
- return {classId:'duelist',allocated:[],masteries:{},socketed:{},jewels:[],refundsSpent:0};
+function initialPassiveTree(classId='duelist'){
+ return {classId,allocated:[],masteries:{},socketed:{},jewels:[],refundsSpent:0};
 }
 const passiveMasteryEffect=(node,id)=>node.effects.find(effect=>effect.id===id);
 function normalConnectivity(tree,allocated=new Set(tree.allocated)){
@@ -763,6 +786,10 @@ const SKILLS = {
  curse:['Lacerate','Blood Stance grants a chance to cause Bleeding.',1.12,1,.02]
 };
 const SAVE_KEY='ashen-atlas-v1';
+const CHARACTER_NAME_PATTERN='[A-Za-z_]{3,23}';
+const characterNamePattern=new RegExp('^'+CHARACTER_NAME_PATTERN+'$');
+const validCharacterName=name=>typeof name==='string'&&name===name.trim()&&characterNamePattern.test(name);
+const SCION_UNLOCK_ACT=2;
 const MAX_LEVEL=100;
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const random=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
@@ -814,6 +841,10 @@ function migrate(x){
    x.log=x.log.slice(0,30);
   }
  }
+ if(!Object.hasOwn(x,'characterName'))x.characterName='Exile';
+ if(!Object.hasOwn(x,'scionUnlocked')){
+  x.scionUnlocked=x.passiveTree?.classId==='scion'||(x.clears?.[SCION_UNLOCK_ACT]??0)>=3;
+ }
  if(x.terminology===2)return x;
  for(const [k,to] of [['craft','spark'],['key','polaric'],['crest','flux']]){
   if(x.cash?.[k])x.cash[to]=(x.cash[to]||0)+x.cash[k];
@@ -838,15 +869,17 @@ function migrate(x){
  if(Array.isArray(x.log))x.log=[];
  return x;
 }
-function starter(){
+function starter(characterName,classId,scionUnlocked){
  const time=Date.now();
- return {v:1,terminology:2,time,act:0,clears:Array(10).fill(0),mapWins:Array(17).fill(0),bossWins:Array(5).fill(0),level:1,xp:0,skills:'cleave',passiveTree:initialPassiveTree(),
+ return {v:1,terminology:2,characterName,scionUnlocked,time,act:0,clears:Array(10).fill(0),mapWins:Array(17).fill(0),bossWins:Array(5).fill(0),level:1,xp:0,skills:'cleave',passiveTree:initialPassiveTree(classId),
   cash:{spark:4,shift:2,bind:2,gild:1,flux:2,chisel:5,scrap:5},gear:Object.fromEntries(Object.keys(SLOT).map(slot=>[slot,makeItem(slot,1,'normal',true)])),
   bag:[makeItem('weapon',2),makeItem('body',2)],atlas:initialAtlasTree(),map:{tier:1,rarity:'normal',scarabs:[],quality:0,mods:[],repeat:true},active:null,
   log:[{text:'Act I available.',icon:'⚑',tone:'blue',time},{text:'Currency available in the Stash.',icon:'◈',tone:'gold',time}],total:0};
 }
 function validSave(x){
  const record=value=>value && typeof value==='object' && !Array.isArray(value);
+ if(!record(x)||!validCharacterName(x.characterName)||typeof x.scionUnlocked!=='boolean')return false;
+ if(x.passiveTree?.classId==='scion'&&!x.scionUnlocked)return false;
  const natural=(value,max=1e9)=>Number.isInteger(value)&&value>=0&&value<=max;
  const numericArray=(a,len)=>Array.isArray(a)&&a.length===len&&a.every(n=>natural(n));
  const mods=a=>Array.isArray(a)&&a.length<=8&&a.every(m=>record(m)&&Object.hasOwn(AFFIX,m.key)&&natural(m.tier,6)&&m.tier>0&&natural(m.value,1000)&&(!m.tag||['bench','fractured','implicit','veiled'].includes(m.tag))&&(!m.source||['Crusader','Hunter','Eater of Worlds','Searing Exarch'].includes(m.source)));
@@ -857,10 +890,11 @@ function validSave(x){
 }
 function restore(){
  try{const raw=migrate(JSON.parse(localStorage.getItem(SAVE_KEY)));if(validSave(raw))return raw;}catch(e){}
- return starter();
+ return null;
 }
 let storageOK=true;
 function save(){
+ if(!state)return;
  state.time=Date.now();
  try{localStorage.setItem(SAVE_KEY,JSON.stringify(state));storageOK=true;}catch(e){storageOK=false;}
 }
@@ -871,6 +905,10 @@ function log(text,icon='✦',tone='gold'){
 function actComplete(i){return state.clears[i]>=3;}
 function campaignDone(){return actComplete(9);}
 function actUnlocked(i){return i===0 || actComplete(i-1);}
+function canRescueScion(){
+ // The second clear opens the Act III boss area, where Scion is held.
+ return !state.scionUnlocked&&state.act===SCION_UNLOCK_ACT&&state.clears[SCION_UNLOCK_ACT]>=2;
+}
 function tierUnlocked(tier){return tier===1 || state.mapWins[tier-2]>0;}
 function affixCap(item,side){return item.rarity==='magic'?1:item.rarity==='normal'?0:3-(side==='suf'?item.locks.length:0);}
 function locked(item,mod){return mod.tag==='fractured'||item.locks.includes(AFFIX[mod.key][1]);}
@@ -1318,8 +1356,7 @@ function craft(item,index,donor){
  log(r.name+' · '+revealName(item)+'.','⚒','gold');
  return '';
 }
-const initial=restore();
-let state=initial;
+let state=restore();
 
 const treeView={selection:'',option:'',zoom:.5,query:'',scroll:null,center:null};
 const TREE_CULL_PAD=400;
@@ -1418,8 +1455,6 @@ function refreshTreeCounters(){
  if(counts)counts.innerHTML=`<div><strong>${points}</strong><span>Skill points</span></div><div><strong>${refundBalance()}</strong><span>Refund points</span></div><div><strong>${fmt(amount('regret'))}</strong><span>Orbs of Regret</span></div>`;
  const footer=$('.treeFooter small');
  if(footer)footer.innerHTML=`${tree.allocated.length} allocated · ${questPoints} from quests · ${tree.jewels.length} jewels`;
- const select=$('#passiveClass');
- if(select){select.disabled=Boolean(tree.allocated.length);select.title=tree.allocated.length?'Refund allocated passives to change class':'Choose your character class';}
 }
 const passiveKind={start:'Class Start',small:'Small Passive',notable:'Notable',mastery:'Mastery',keystone:'Keystone',socket:'Jewel Socket'};
 let passiveTooltipAnchor=null, passiveTooltipDismiss;
@@ -1707,7 +1742,7 @@ function passiveScreen(){
  return `<header class="passiveHeader"><div><h1>Passive Skill Tree</h1><p>The official passive tree: ${Object.keys(PASSIVE_NODES).length.toLocaleString('en-US')} passives from the ${POE_PASSIVE_REFERENCE.share.version.replaceAll('_','.')} export. Allocate connected passives from your class start.</p></div>
  <div class="passiveCounts"><div><strong>${points}</strong><span>Skill points</span></div><div><strong>${refundBalance()}</strong><span>Refund points</span></div><div><strong>${fmt(amount('regret'))}</strong><span>Orbs of Regret</span></div></div></header>
  <section class="treePanel" aria-label="Character passive skills"><div class="treeToolbar">
- <div class="treeField"><label for="passiveClass">Class</label><select id="passiveClass" data-tree-class ${tree.allocated.length?'disabled':''} title="${tree.allocated.length?'Refund allocated passives to change class':'Choose your character class'}">${Object.entries(PASSIVE_CLASSES).map(([key,c])=>`<option value="${key}" ${key===tree.classId?'selected':''}>${c.name}</option>`).join('')}</select></div>
+ <span class="tag">${PASSIVE_CLASSES[tree.classId].name}</span>
  <div class="treeField treeSearch"><label for="passiveSearch">Search passives</label><input type="search" id="passiveSearch" data-tree-search placeholder="Search by name or stat" value="${escapeHTML(treeView.query)}" autocomplete="off"><div id="treeResults">${treeSearchResults()}</div></div>
  <div class="treeZoom" aria-label="Tree view controls">
  ${btn('−','tree-zoom','small',false,'out','aria-label="Zoom out"')}${btn('+','tree-zoom','small',false,'in','aria-label="Zoom in"')}${btn('Fit','tree-zoom','small',false,'fit','aria-label="Fit whole tree"')}${btn('Class Start','tree-find','small',false,passiveStartId(tree))}${btn('Inspect PoB','pob-open','small')}
@@ -2460,6 +2495,7 @@ function equipRow(slot){
 }
 function renderShell(){
  const completed=state.clears.filter(x=>x>=3).length;
+ $('#profileName').textContent=state.characterName;
  $('#profileLevel').textContent='Level '+state.level+' · '+PASSIVE_CLASSES[state.passiveTree.classId].name;
  $('#journeyName').textContent=campaignDone()?'Atlas unlocked':actStatus()[0];
  $('#journeyCount').textContent=completed+' / 10 acts';
@@ -2518,7 +2554,8 @@ function campaign(){
   return `<button class="stageBtn ${state.act===i?'active':''}" data-action="act" data-value="${i}" ${unlocked?'':'disabled'} ${state.act===i?'aria-pressed="true"':'aria-pressed="false"'}><span class="roman">${roman[i]}</span><span><strong>${n}</strong><small>${done?'Complete':unlocked?state.clears[i]+' / 3 clears':'Locked'}</small></span></button>`;
  }).join('');
  return `<section class="hero"><span class="eyebrow"><span aria-hidden="true">✧</span> Act ${roman[state.act]} · Campaign</span><h1>${name}</h1><p>${desc}</p><div class="buttonrow">${btn(state.active?'■ &nbsp; Leave Area':'▶ &nbsp; '+label,state.active?'stop':'campaign-run','primary')}${next?btn('Continue to Act '+roman[state.act+1],'act','subtle',false,state.act+1):campaignDone()?btn('Open Atlas of Worlds','nav','subtle',false,'atlas'):btn('View Acts','view-stages','subtle')}</div></section>
- ${livePanel()}${logPanel()}<section id="stages" class="panel">${panelTitle('Acts','⚑','<span class="tag">'+state.clears.filter(x=>x>=3).length+' / 10 complete</span>')}<div class="stageList">${stages}</div></section>`;
+  ${canRescueScion()?`<section class="panel">${panelTitle('The Imprisoned Scion','♙')}<p class="summaryText">Free the Scion in the Sceptre of God to unlock her for future characters.</p>${btn('Free the Scion','rescue-scion','primary')}</section>`:''}
+  ${livePanel()}${logPanel()}<section id="stages" class="panel">${panelTitle('Acts','⚑','<span class="tag">'+state.clears.filter(x=>x>=3).length+' / 10 complete</span>')}<div class="stageList">${stages}</div></section>`;
 }
 function lockedScreen(name){
  return screenTitle(name,'Complete the ten-act campaign to unlock the Atlas.')+`<section class="panel">${panelTitle('Map Device','⌖')}<p class="summaryText">Finish Act X to open the map device, allocate Atlas points, and challenge pinnacle bosses.</p>${btn('Return to Campaign','nav','primary',false,'campaign')}</section>`;
@@ -2604,7 +2641,7 @@ function forge(){
 }
 function buildScreen(){
  const b=build(), points=passivePoints();
- return screenTitle('Character','Allocate passive skills, choose an active skill, and inspect damage and defenses.')+
+ return screenTitle(escapeHTML(state.characterName),`Level ${state.level} · ${PASSIVE_CLASSES[state.passiveTree.classId].name}`)+
  `<section class="panel">${panelTitle('Active Skill Gems','⚔')}<div class="grid2">${Object.entries(SKILLS).map(([k,[name,desc]])=>`<button type="button" class="stageBtn ${k===state.skills?'active':''}" data-action="skill" data-value="${k}" aria-pressed="${k===state.skills}"><span><strong>${name}</strong><small>${desc}</small></span></button>`).join('')}</div></section>
  <section class="panel">${panelTitle('Passive Skill Tree','✧','<span class="tag">'+points+' available</span>')}<p class="summaryText">${PASSIVE_CLASSES[state.passiveTree.classId].name} · ${state.passiveTree.allocated.length} allocated</p>${btn('Open Passive Skill Tree','nav','primary',false,'passives')}</section>
  <section class="panel">${panelTitle('Attributes','◈')}${meter([['Strength',fmt(b.strength)],['Dexterity',fmt(b.dexterity)],['Intelligence',fmt(b.intelligence)]])}</section>
@@ -2619,7 +2656,7 @@ function stash(){
  <section class="panel">${panelTitle('Equipment','⚔','<span class="tag">'+state.bag.length+' / 42</span>')}${state.bag.length?`<div class="stageList">${state.bag.map(i=>`<button type="button" class="itemChoice" data-action="forge-item" data-value="${i.id}"><span class="itemIcon" aria-hidden="true">${SLOT[i.slot][1]}</span><span><strong class="rar-${i.rarity}">${revealName(i)}</strong><small>${rarityLabel(i)} · Item level ${i.ilvl}</small></span></button>`).join('')}</div>`:'<p class="summaryText">Equipment drops appear here after successful encounters.</p>'}</section>`;
 }
 const views={campaign,atlas,bosses:bossScreen,forge,build:buildScreen,passives:passiveScreen,stash};
-const activeFocus=element=>Object.entries(element?.dataset||{}).filter(([k])=>['action','value','map','scarab','selectItem','donor','treeClass','treeSearch','treeJewel','atlasSearch'].includes(k));
+const activeFocus=element=>Object.entries(element?.dataset||{}).filter(([k])=>['action','value','map','scarab','selectItem','donor','treeSearch','treeJewel','atlasSearch'].includes(k));
 function update(preserveFocus=true,keepTree=false){
  const focused=document.activeElement;
  const focus=preserveFocus?activeFocus(focused):null;
@@ -2659,11 +2696,64 @@ function openDialog(html){
  if(!d.open)d.showModal();
 }
 function settings(){
- return `${panelTitle('Save & Settings','⚙',btn('Close','close-dialog','small'))}<p class="summaryText">Progress is saved in this browser. Active areas can generate up to eight hours of offline progress.</p>
- <label for="saveData">Save data</label><textarea id="saveData" aria-label="Save data" spellcheck="false" placeholder="Paste saved JSON here to import."></textarea><div class="buttonrow">${btn('Show Save Data','export')}${btn('Download Save','download')}${btn('Import Save','import')}${location.protocol!=='file:'?btn('Download HTML Game','download-game'):''}${btn('Reset Game','reset-confirm','warn')}</div>`;
+ return `${panelTitle(state?'Save & Settings':'Import Save','⚙',btn('Close','close-dialog','small'))}
+ ${state?'<p class="summaryText">Progress is saved in this browser. Active areas can generate up to eight hours of offline progress.</p>':''}
+ <label for="saveData">Save data</label><textarea id="saveData" aria-label="Save data" spellcheck="false" placeholder="Paste saved JSON here to import."></textarea><div class="buttonrow">
+ ${state?btn('Show Save Data','export')+btn('Download Save','download'):''}${btn('Import Save','import')}${location.protocol!=='file:'?btn('Download HTML Game','download-game'):''}${state?btn('Reset Game','reset-confirm','warn'):''}</div>`;
 }
 function afterAction(){save();update();}
 function setView(next){view=next;window.scrollTo({top:0,behavior:'instant'});}
+function focusScreenHeading(){
+ const heading=$('#main h1');
+ heading.setAttribute('tabindex','-1');
+ heading.focus({preventScroll:true});
+}
+function showCharacterCreation(){
+ const creation=$('#characterCreation');
+ const classes=Object.entries(PASSIVE_CLASSES).map(([key,{name,str,dex,int}])=>{
+  const locked=key==='scion'&&!state?.scionUnlocked;
+  return `<label class="classChoice"><input type="radio" name="classId" value="${key}" ${locked?'disabled':'required'}>
+  <span><strong>${name}</strong><small>${str} STR · ${dex} DEX · ${int} INT</small>
+  ${key==='scion'?`<small>${locked?'Locked · Free the Scion in Act III':'Starts at the centre of the tree'}</small>`:''}</span></label>`;
+ }).join('');
+ hidePassiveTooltip();
+ hideAtlasTooltip();
+ $('.shell').hidden=true;
+ creation.innerHTML=`<header class="hero creationHero"><span class="eyebrow">✧ Atlas of Worlds</span><h1 tabindex="-1">Create your exile</h1><p>Your class sets your starting attributes and where you begin on the shared Passive Skill Tree.</p></header>
+ <form id="characterForm" class="panel">
+ <fieldset class="classField"><legend class="sectionTitle">Choose a class</legend><div class="classGrid">${classes}</div></fieldset>
+ <div class="field creationName"><label for="characterName">Character name</label>
+ <input id="characterName" name="characterName" type="text" maxlength="23" required pattern="${CHARACTER_NAME_PATTERN}" aria-describedby="characterNameHint" autocomplete="off" spellcheck="false">
+ <small id="characterNameHint">3–23 letters or underscores.</small></div>
+ ${state?'<p class="summaryText">Starting a new character replaces your current save.</p>':''}
+ <div class="buttonrow"><button type="submit" class="btn primary">Create Character</button>
+ ${state?btn('Cancel','cancel-creation','subtle'):btn('Import an existing save','settings','subtle')}</div></form>`;
+ creation.hidden=false;
+ window.scrollTo({top:0,behavior:'instant'});
+ creation.querySelector('h1').focus({preventScroll:true});
+ $('#characterForm').addEventListener('submit',event=>{
+  event.preventDefault();
+  const fields=new FormData(event.currentTarget);
+  const name=fields.get('characterName'), classId=fields.get('classId');
+  const scionUnlocked=state?.scionUnlocked??false;
+  if(!validCharacterName(name)||!Object.hasOwn(PASSIVE_CLASSES,classId)||(classId==='scion'&&!scionUnlocked))return;
+  enterCharacter(starter(name,classId,scionUnlocked));
+ });
+}
+function enterCharacter(next){
+ state=next;
+ selectedItem='weapon';
+ selectedDonor='';
+ Object.assign(treeView,{selection:'',option:'',zoom:.5,query:'',scroll:null,center:null});
+ Object.assign(atlasView,{selection:'',zoom:.5,query:'',scroll:null,center:null});
+ pobPreview.highlights.clear();
+ $('#screen').replaceChildren();
+ $('#characterCreation').hidden=true;
+ $('.shell').hidden=false;
+ setView('campaign');
+ afterAction();
+ focusScreenHeading();
+}
 document.addEventListener('click',event=>{
  const button=event.target.closest('[data-action]');
  if(!button||button.disabled)return;
@@ -2673,7 +2763,12 @@ document.addEventListener('click',event=>{
   case 'nav':if(Object.hasOwn(views,value))setView(value);break;
   case 'act':if(actUnlocked(Number(value)))state.act=Number(value);break;
   case 'view-stages':$('#stages').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});return;
-  case 'campaign-run':error=start('campaign',state.act);break;
+   case 'campaign-run':error=start('campaign',state.act);break;
+   case 'rescue-scion':
+    if(!canRescueScion())return;
+    state.scionUnlocked=true;
+    log('Scion unlocked for future characters.','♙','gold');
+    break;
   case 'map-run':error=start('map',state.map.tier-1);break;
   case 'boss-run':error=start('boss',Number(value));break;
   case 'stop':state.active=null;log('Left area.','■','blue');break;
@@ -2784,19 +2879,26 @@ document.addEventListener('click',event=>{
    a.href=URL.createObjectURL(new Blob([JSON.stringify(state,null,2)],{type:'application/json'}));a.download='atlas-of-worlds-save.json';
    a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000);return;
   }
-  case 'import':{
-   try{
-    const x=migrate(JSON.parse($('#saveData').value));
-    if(!validSave(x))throw Error('Invalid save');
-    state=x;selectedItem='weapon';setView('campaign');$('#dialog').close();notify('Game save imported.');
-   }catch(e){notify('The save data is invalid.');return;}
-   break;
-  }
-  case 'reset-confirm':openDialog(`${panelTitle('Reset Game','⚙',btn('Cancel','settings','small'))}<p class="summaryText">Replace your current save and start a new character.</p>${btn('Erase Save & Restart','reset','warn')}`);return;
-  case 'reset':{
-   state=starter();treeView.selection='';treeView.scroll=null;treeView.query='';selectedItem='weapon';setView('campaign');$('#dialog').close();notify('Act I available.');
-   break;
-  }
+   case 'import':{
+    let imported;
+    try{
+     imported=migrate(JSON.parse($('#saveData').value));
+     if(!validSave(imported))throw Error('Invalid save');
+    }catch(e){notify('The save data is invalid.');return;}
+    imported.scionUnlocked ||= state?.scionUnlocked??false;
+    $('#dialog').close();
+    enterCharacter(imported);
+    notify('Game save imported.');
+    return;
+   }
+   case 'reset-confirm':openDialog(`${panelTitle('Reset Game','⚙',btn('Cancel','settings','small'))}<p class="summaryText">Your current save will be replaced when you create a new character.</p>${btn('Open Character Creation','reset','warn')}`);return;
+   case 'reset':$('#dialog').close();showCharacterCreation();return;
+   case 'cancel-creation':
+    $('#characterCreation').hidden=true;
+    $('.shell').hidden=false;
+    update(false,Boolean(treeScene||atlasScene));
+    focusScreenHeading();
+    return;
   default:return;
  }
  if(error){notify(error);return;}
@@ -2813,10 +2915,7 @@ document.addEventListener('change',event=>{
   }
   return;
  }
- if(Object.hasOwn(element.dataset,'treeClass')){
-  if(state.passiveTree.allocated.length||!Object.hasOwn(PASSIVE_CLASSES,element.value))return;
-  state.passiveTree.classId=element.value;treeSelect(PASSIVE_STARTS[element.value],true);
- }else if(Object.hasOwn(element.dataset,'treeJewel')){
+ if(Object.hasOwn(element.dataset,'treeJewel')){
   const error=socketPassiveJewel(treeSelected().id,element.value);
   if(error){notify(error);return;}
  }else if(Object.hasOwn(element.dataset,'selectItem')){selectedItem=element.value;selectedDonor='';}
@@ -2870,21 +2969,30 @@ window.addEventListener('resize',()=>{
  const atlasViewport=$('#atlasViewport');
  if(atlasViewport)atlasSchedulePaint(atlasViewport);
 });
-const away=Math.min(28800,Math.max(0,(Date.now()-state.time)/1000));
-if(away>20&&state.active){
- const before=state.total;
- advance(away);
- if(state.total>before)log('Areas cleared offline · '+(state.total-before)+' clears.','◷','green');
+if(state){
+ const away=Math.min(28800,Math.max(0,(Date.now()-state.time)/1000));
+ if(away>20&&state.active){
+  const before=state.total;
+  advance(away);
+  if(state.total>before)log('Areas cleared offline · '+(state.total-before)+' clears.','◷','green');
+ }
+ $('.shell').hidden=false;
+ save();
+ update(false);
+}else{
+ showCharacterCreation();
 }
-save();
-update(false);
 let last=Date.now(), lastSave=last;
 setInterval(()=>{
  const now=Date.now(), elapsed=clamp((now-last)/1000,0,28800);
  last=now;
+ if(!state)return;
  if(state.active){
-  if(advance(elapsed)){save();lastSave=now;update(true,Boolean(treeScene||atlasScene));}
-  else renderLive();
+  const changed=advance(elapsed), playing=$('#characterCreation').hidden;
+  if(changed){
+   save();lastSave=now;
+   if(playing)update(true,Boolean(treeScene||atlasScene));
+  }else if(playing)renderLive();
  }
  if(now-lastSave>5000){save();lastSave=now;}
 },250);
