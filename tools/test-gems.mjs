@@ -6,11 +6,12 @@ import vm from 'node:vm';
 const files = ['passive-reference', 'passive-tree', 'atlas-tree', 'atlas-art', 'atlas-graph', 'passives', 'campaign', 'engine'];
 const engine = files.map(name => readFileSync(new URL(`../src/${name}.js`, import.meta.url), 'utf8')).join('\n');
 const gemsRef = readFileSync(new URL('../src/gems-reference.js', import.meta.url), 'utf8');
+const gemsJs = readFileSync(new URL('../src/gems.js', import.meta.url), 'utf8');
 
 function run(code, stored = null) {
   const storage = { value: stored, getItem() { return this.value; }, setItem(_key, value) { this.value = value; } };
   const context = vm.createContext({ assert, crypto: { randomUUID }, localStorage: storage });
-  vm.runInContext(`Math.random=()=>0.5;\n${engine}\n${gemsRef}`, context);
+  vm.runInContext(`Math.random=()=>0.5;\n${engine}\n${gemsRef}\n${gemsJs}`, context);
   return vm.runInContext(code, context);
 }
 
@@ -228,6 +229,19 @@ run(`
   assert.ok(contrib.dmgEff > 1); // cleave at level 20 has 511% effectiveness
   assert.ok(contrib.speedMod > 0);
   assert.equal(contrib.isSpell, false);
+  
+  // Spell gems (dmglo/dmghi pairs) must contribute flat damage through build().
+  weapon.colors[0] = 'B';
+  const fb = { ...makeGem('fireball', 10, 0), id: weapon.gems[0].id };
+  weapon.gems[0] = fb;
+  state.activeGemId = fb.id;
+  const spell = gemDamage({gem: fb, item: weapon, socket: 0});
+  assert.ok(spell.flatDmg > 0, 'fireball must carry flat spell damage');
+  assert.equal(spell.isSpell, true);
+  const dpsLo = build().dps;
+  fb.level = 20;
+  const dpsHi = build().dps;
+  assert.ok(dpsHi > dpsLo, 'higher-level spell gem must raise DPS (flatDmg wired into build)');
 `);
 console.log('Gem Damage contribution tests passed.');
 
@@ -296,5 +310,30 @@ run(`
   assert.equal(state.activeGemId, cleaveGem.id);
 `);
 console.log('Starter gem test passed.');
+
+// --- Test 13: True-legacy save (master-era, no gem fields at all) restores and gem-migrates ---
+// Regression: engine.js evaluates `let state=restore()` BEFORE gems.js loads, so gem
+// logic must never run at engine-eval time and the load-time fix must gem the state after.
+const trueLegacy = run(`
+  const s = starter('OldTimer','marauder',true);
+  delete s.gemVersion;
+  delete s.activeGemId;
+  for (const item of Object.values(s.gear)) delete item.gems;
+  for (const item of s.bag) delete item.gems;
+  s.level = 40;
+  JSON.stringify(s);
+`);
+run(`
+  assert.ok(state, 'restored save must not be lost');
+  assert.equal(state.characterName, 'OldTimer');
+  assert.equal(state.gemVersion, 1);
+  const weapon = state.gear.weapon;
+  assert.ok(Array.isArray(weapon.gems), 'weapon.gems must be migrated');
+  const cleaveGem = weapon.gems.find(g => g && g.slug === 'cleave');
+  assert.ok(cleaveGem, 'legacy skills:cleave must map to a socketed cleave gem');
+  assert.equal(state.activeGemId, cleaveGem.id);
+  assert.ok(validSave(state));
+`, trueLegacy);
+console.log('True-legacy restore test passed.');
 
 console.log('All gem tests passed!');

@@ -132,6 +132,7 @@ function migrateGems(x) {
         for (let i = 0; i < weapon.sockets; i++) {
           if (!weapon.gems[i] && gemMatchesSocket(slug, weapon.colors[i] || 'R')) {
             weapon.gems[i] = starterGem;
+            x.activeGemId = starterGem.id;
             break;
           }
         }
@@ -255,5 +256,11 @@ function gemItemDescription(gem) {
   return `${data.n} · Level ${gem.level} · ${gem.xp} XP`;
 }
 
-// Initialize gems after GEM_DATA is loaded
-if (typeof initGems === "function") initGems();
+// Build-order fix: engine.js ran `state=restore()` before this module loaded, so a
+// restored save never saw the wrapped migrate above. Gem-migrate the live state now.
+// migrateGems is idempotent (gemVersion guard); fresh visitors have state=null and
+// get gems via the wrapped starter() at character creation instead.
+if (state && state.gemVersion !== 1) {
+  state = migrateGems(state);
+  save();
+}
