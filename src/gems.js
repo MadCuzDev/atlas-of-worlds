@@ -99,39 +99,6 @@ function getActiveSkillGem() {
   return socketed[0] || null;
 }
 
-function gemDpsContribution(gemEntry, stats) {
-  const { gem } = gemEntry;
-  const data = GEM_DATA[gem.slug];
-  if (!data) return 1;
-  const g = gemAt(gem.slug, gem.level);
-  if (!g) return 1;
-  let dmgEff = 1;
-  const dmgEffCol = data.cols.indexOf('dmgEff');
-  if (dmgEffCol >= 0 && g.dmgEff != null) dmgEff = g.dmgEff / 100;
-  const dmgLoCol = data.cols.indexOf('dmgLo');
-  const dmgHiCol = data.cols.indexOf('dmgHi');
-  let flatDmg = 0;
-  if (dmgLoCol >= 0 && dmgHiCol >= 0 && g.dmgLo != null && g.dmgHi != null) {
-    flatDmg = (g.dmgLo + g.dmgHi) / 2;
-  }
-  let speedMod = 1;
-  const aspdCol = data.cols.indexOf('aspd_or_cd');
-  if (aspdCol >= 0 && g.aspd_or_cd != null) {
-    if (data.t.includes('Spell')) {
-      speedMod = 1 / (g.aspd_or_cd / 1000);
-    } else {
-      speedMod = g.aspd_or_cd / 100;
-    }
-  }
-  return { dmgEff, flatDmg, speedMod };
-}
-
-function computeGemStats() {
-  const active = getActiveSkillGem();
-  if (!active) return { dmgEff: 1, flatDmg: 0, speedMod: 1, gem: null };
-  return { ...gemDpsContribution(active, build()), gem: active.gem, slug: active.gem.slug };
-}
-
 const GEMS_GLOBAL_SCALING = 1.0;
 
 function migrateGems(x) {
@@ -235,8 +202,8 @@ function socketGem(item, socketIndex, gem) {
   if (!item || socketIndex < 0 || socketIndex >= (item.sockets || 0)) return 'Invalid socket.';
   if (!gem || gem.kind !== 'gem') return 'Not a gem.';
   if (!gemMatchesSocket(gem.slug, item.colors[socketIndex])) return 'Gem color does not match socket.';
-  if (item.gems[socketIndex]) return 'Socket already occupied.';
   item.gems = item.gems || Array(item.sockets).fill(null);
+  if (item.gems[socketIndex]) return 'Socket already occupied.';
   item.gems[socketIndex] = { ...gem, id: gem.id || id() };
   return '';
 }
@@ -270,7 +237,6 @@ function gemTooltip(gem) {
   if (!data) return '';
   const g = gemAt(gem.slug, gem.level);
   let lines = [];
-  // Icon from GEM_ART (loaded via GEMS_ART)
   const iconData = typeof gemIcon === 'function' ? gemIcon(gem.slug) : null;
   if (iconData) lines.push(`<img src="${iconData}" alt="" style="width:32px;height:32px;image-rendering:pixelated">`);
   lines.push(`${data.n} (Level ${gem.level})`, `Color: ${data.c}`, `XP: ${gem.xp}/${gemXpForLevel(gem.slug, gem.level + 1) || 'Max'}`);
@@ -288,5 +254,6 @@ function gemItemDescription(gem) {
   if (!data) return '';
   return `${data.n} · Level ${gem.level} · ${gem.xp} XP`;
 }
+
 // Initialize gems after GEM_DATA is loaded
 if (typeof initGems === "function") initGems();

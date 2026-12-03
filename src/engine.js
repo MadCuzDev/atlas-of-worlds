@@ -416,7 +416,7 @@ function itemDescription(item){return [
 function computeGemStats() {
   const active = getActiveSkillGem();
   if (!active) return { dmgEff: 1, flatDmg: 0, speedMod: 1, gem: null };
-  return { ...gemDpsContribution(active), gem: active.gem, slug: active.gem.slug };
+  return { ...gemDamage(active), gem: active.gem, slug: active.gem.slug };
 }
 function build(gear=state.gear,tree=state.passiveTree){
  const {values:p,keystones}=passiveTotals(tree);
@@ -1011,31 +1011,38 @@ function getActiveSkillGem() {
   return socketed[0] || null;
 }
 
-function gemDpsContribution(gemEntry) {
+function gemDamage(gemEntry) {
   const { gem } = gemEntry;
   const data = GEM_DATA[gem.slug];
-  if (!data) return { dmgEff: 1, flatDmg: 0, speedMod: 1 };
+  if (!data) return { dmgEff: 1, flatDmg: 0, speedMod: 1, isSpell: false };
   const g = gemAt(gem.slug, gem.level);
-  if (!g) return { dmgEff: 1, flatDmg: 0, speedMod: 1 };
+  if (!g) return { dmgEff: 1, flatDmg: 0, speedMod: 1, isSpell: data.t.includes('Spell') };
+
+  const isSpell = data.t.includes('Spell');
+
   let dmgEff = 1;
-  const dmgEffCol = data.cols.indexOf('dmgEff');
-  if (dmgEffCol >= 0 && g.dmgEff != null) dmgEff = g.dmgEff / 100;
-  const dmgLoCol = data.cols.indexOf('dmgLo');
-  const dmgHiCol = data.cols.indexOf('dmgHi');
+  const dmgPctCol = data.cols.indexOf('damagepct');
+  const effCol = data.cols.indexOf('effectiveness');
+  if (dmgPctCol >= 0 && g.damagepct != null) {
+    dmgEff = g.damagepct / 100;
+  } else if (effCol >= 0 && g.effectiveness != null) {
+    dmgEff = g.effectiveness / 100;
+  }
+
   let flatDmg = 0;
-  if (dmgLoCol >= 0 && dmgHiCol >= 0 && g.dmgLo != null && g.dmgHi != null) {
-    flatDmg = (g.dmgLo + g.dmgHi) / 2;
+  const dmgLoCol = data.cols.indexOf('dmglo');
+  const dmgHiCol = data.cols.indexOf('dmghi');
+  if (dmgLoCol >= 0 && dmgHiCol >= 0 && g.dmglo != null && g.dmghi != null) {
+    flatDmg = (g.dmglo + g.dmghi) / 2;
   }
+
   let speedMod = 1;
-  const aspdCol = data.cols.indexOf('aspd_or_cd');
-  if (aspdCol >= 0 && g.aspd_or_cd != null) {
-    if (data.t.includes('Spell')) {
-      speedMod = 1 / (g.aspd_or_cd / 1000);
-    } else {
-      speedMod = g.aspd_or_cd / 100;
-    }
+  const aspdCol = data.cols.indexOf('aspd');
+  if (aspdCol >= 0 && g.aspd != null) {
+    speedMod = g.aspd / 100;
   }
-  return { dmgEff, flatDmg, speedMod };
+
+  return { dmgEff, flatDmg, speedMod, isSpell };
 }
 
 const GEMS_GLOBAL_SCALING = 1.0;

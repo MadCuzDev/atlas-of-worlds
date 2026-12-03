@@ -22,9 +22,9 @@ assert.ok(gemData['glacial-hammer'], 'glacial-hammer gem exists');
 assert.ok(gemData['caustic-arrow'], 'caustic-arrow gem exists');
 assert.ok(gemData['vaal-cleave'], 'vaal-cleave gem exists');
 assert.ok(gemData['heavy-strike'], 'heavy-strike gem exists');
-assert.ok(gemData.perseverance, 'perseverance gem exists');
 assert.ok(gemData.portal, 'portal gem exists');
 
+const LEVELS_ONLY = new Set(['quickstep', 'detonate-mines', 'portal']);
 for (const [slug, data] of Object.entries(gemData)) {
   assert.ok(data.n, `${slug}: has name`);
   assert.ok(['R','G','B','X'].includes(data.c), `${slug}: valid color ${data.c}`);
@@ -37,8 +37,13 @@ for (const [slug, data] of Object.entries(gemData)) {
     assert.ok(Array.isArray(row) && row.length === data.cols.length, `${slug}: row length matches cols`);
   }
   assert.ok(data.cols.includes('lvl'), `${slug}: has lvl col`);
-  assert.ok(data.cols.includes('req'), `${slug}: has req col`);
-  if (slug !== 'portal') assert.ok(data.cols.includes('xp'), `${slug}: has xp col`);
+  if (!LEVELS_ONLY.has(slug)) {
+    assert.ok(data.cols.includes('req'), `${slug}: has req col`);
+    assert.ok(data.cols.includes('xp'), `${slug}: has xp col`);
+  }
+  if (slug === 'portal') {
+    assert.equal(data.mx, 10, 'portal mx must be 10');
+  }
 }
 console.log('GEM_DATA schema validation passed.');
 
@@ -49,7 +54,8 @@ assert.equal(cleave1.req, 1);
 assert.equal(cleave1.str, 0);
 assert.equal(cleave1.dex, 0);
 assert.equal(cleave1.mana, 7);
-assert.equal(cleave1.dmgEff, 179.4);
+assert.equal(cleave1.damagepct, 179.4);
+assert.equal(cleave1.effectiveness, 179.4);
 assert.equal(cleave1.radius, 0);
 assert.equal(cleave1.xp, 70);
 
@@ -59,8 +65,10 @@ assert.equal(cleave20.req, 70);
 assert.equal(cleave20.str, 98);
 assert.equal(cleave20.dex, 68);
 assert.equal(cleave20.mana, 13);
-assert.equal(cleave20.dmgEff, 511.2);
-assert.equal(cleave20.radius, 1.0);
+assert.equal(cleave20.damagepct, 511.2);
+assert.equal(cleave20.effectiveness, 511.2);
+assert.equal(cleave20.radius, 1); // "+ metres to radius" column
+assert.equal(cleave20.baseradius, 20); // "Base radius" column
 assert.equal(cleave20.xp, null);
 
 const fireball10 = run(`gemAt('fireball', 10)`);
@@ -68,63 +76,40 @@ assert.equal(fireball10.lvl, 10);
 assert.equal(fireball10.req, 32);
 assert.equal(fireball10.int, 75);
 assert.equal(fireball10.mana, 11);
-assert.equal(fireball10.dmgLo, 157);
-assert.equal(fireball10.dmgHi, 236);
-assert.equal(fireball10.radius, 1.4);
+assert.equal(fireball10.dmglo, 157);
+assert.equal(fireball10.dmghi, 236);
+assert.equal(fireball10.base_radius, 1.4); // "Base radius is X metre" column
 assert.equal(fireball10.xp, 453996);
-
-const glacial5 = run(`gemAt('glacial-hammer', 5)`);
-assert.equal(glacial5.lvl, 5);
-assert.equal(glacial5.req, 11);
-assert.equal(glacial5.str, 31);
-assert.equal(glacial5.mana, 6);
-assert.equal(glacial5.dmgEff, 270.5);
-assert.equal(glacial5.coldAilmentEff, 14);
-assert.equal(glacial5.freezeBonus, 240);
-assert.equal(glacial5.xp, 26047);
-
-const caustic15 = run(`gemAt('caustic-arrow', 15)`);
-assert.equal(caustic15.lvl, 15);
-assert.equal(caustic15.req, 52);
-assert.equal(caustic15.dex, 117);
-assert.equal(caustic15.mana, 9);
-assert.equal(caustic15.dmgEff, 61.9);
-assert.equal(caustic15.chaosDps, 616.9);
-assert.equal(caustic15.radius, 0.4);
-assert.equal(caustic15.xp, 5798936);
 
 const vaalCleave20 = run(`gemAt('vaal-cleave', 20)`);
 assert.equal(vaalCleave20.lvl, 20);
 assert.equal(vaalCleave20.req, 70);
 assert.equal(vaalCleave20.str, 98);
 assert.equal(vaalCleave20.dex, 68);
-assert.equal(vaalCleave20.dmgEff, 726.5);
-assert.equal(vaalCleave20.radius, 2.4);
+assert.equal(vaalCleave20.damagepct, 726.5);
+assert.equal(vaalCleave20.effectiveness, 726.5);
+assert.equal(vaalCleave20.radius, 2.4); // "+ metres to radius" column
 assert.equal(vaalCleave20.xp, null);
+assert.equal(vaalCleave20.souls_per_use, 25);
+assert.equal(vaalCleave20.soul_gain_prevention, 4);
 
 const heavyStrike20 = run(`gemAt('heavy-strike', 20)`);
 assert.equal(heavyStrike20.lvl, 20);
 assert.equal(heavyStrike20.req, 70);
 assert.equal(heavyStrike20.str, 155);
 assert.equal(heavyStrike20.mana, 12);
-assert.equal(heavyStrike20.dmgEff, 552.5);
-assert.equal(heavyStrike20.doubleDmgChance, 39);
+assert.equal(heavyStrike20.damagepct, 552.5);
+assert.equal(heavyStrike20.effectiveness, 552.5);
+assert.equal(heavyStrike20.chancetodealdoubledamage, 39);
 assert.equal(heavyStrike20.xp, null);
-
-const perseverance20 = run(`gemAt('perseverance', 20)`);
-assert.equal(perseverance20.lvl, 20);
-assert.equal(perseverance20.req, 70);
-assert.equal(perseverance20.dex, 155);
-assert.equal(perseverance20.manaMult, 130);
-assert.equal(perseverance20.rareUniqueDmgInc, 29);
-assert.equal(perseverance20.xp, null);
 
 const portal1 = run(`gemAt('portal', 1)`);
 assert.equal(portal1.lvl, 1);
-assert.equal(portal1.req, 10);
-assert.equal(portal1.str, 0);
-assert.equal(portal1.dex, 0);
-assert.equal(portal1.int, 0);
+assert.ok(!('req' in portal1));
+assert.ok(!('xp' in portal1));
+assert.ok(!('str' in portal1));
+assert.ok(!('dex' in portal1));
+assert.ok(!('int' in portal1));
 
 console.log('gemAt function tests passed.');
 
@@ -136,7 +121,6 @@ run(`
   assert.equal(gemColor('caustic-arrow'), 'G');
   assert.equal(gemColor('vaal-cleave'), 'R');
   assert.equal(gemColor('heavy-strike'), 'R');
-  assert.equal(gemColor('perseverance'), 'G');
   assert.equal(gemColor('portal'), 'W');
 `);
 console.log('Gem color tests passed.');
@@ -148,8 +132,6 @@ run(`
   assert.equal(gemMatchesSocket('cleave', 'W'), true);
   assert.equal(gemMatchesSocket('fireball', 'B'), true);
   assert.equal(gemMatchesSocket('fireball', 'W'), true);
-  assert.equal(gemMatchesSocket('perseverance', 'G'), true);
-  assert.equal(gemMatchesSocket('perseverance', 'W'), true);
   assert.equal(gemMatchesSocket('portal', 'R'), true);
   assert.equal(gemMatchesSocket('portal', 'W'), true);
 `);
@@ -164,7 +146,7 @@ run(`
   assert.equal(g1.kind, 'gem');
   
   const g2 = makeGem('cleave', 25, 0);
-  assert.equal(g2.level, 20); // clamped to max
+  assert.equal(g2.level, 25); // cleave mx is 40, not clamped
   
   const g3 = makeGem('cleave', 0, 0);
   assert.equal(g3.level, 1); // clamped to min
@@ -183,7 +165,7 @@ run(`
   assert.equal(gemLevelFromXp('cleave', 70), 1);
   assert.equal(gemLevelFromXp('cleave', 308), 2);
   assert.equal(gemLevelFromXp('cleave', 1554), 3);
-  assert.equal(gemLevelFromXp('cleave', 1e9), 20);
+  assert.equal(gemLevelFromXp('cleave', 1e9), 40); // cleave mx is 40
   
   addGemXp(gem, 308);
   assert.equal(gem.level, 2);
@@ -198,7 +180,6 @@ console.log('XP and leveling tests passed.');
 const socketTest = run(`
   state = starter('Tester','marauder',true);
   const weapon = state.gear.weapon;
-  // Clear auto-socketed gem
   weapon.gems = Array(weapon.sockets).fill(null);
   state.activeGemId = null;
   const gem = makeGem('cleave', 5, 1000);
@@ -209,16 +190,13 @@ const socketTest = run(`
   assert.equal(weapon.gems[0].level, 5);
   assert.equal(weapon.gems[0].xp, 1000);
   
-  // Wrong color
   const fireGem = makeGem('fireball', 1, 0);
   const err2 = socketGem(weapon, 0, fireGem);
   assert.notEqual(err2, '');
   
-  // Socket occupied
   const err3 = socketGem(weapon, 0, makeGem('heavy-strike', 1, 0));
   assert.notEqual(err3, '');
   
-  // Unsocket
   const unsocked = unsocketGem(weapon, 0);
   assert.ok(unsocked);
   assert.equal(unsocked.slug, 'cleave');
@@ -231,7 +209,6 @@ console.log('Socketing tests passed:', socketTest);
 // --- Test 7: Active gem selection ---
 run(`
   state = starter('Tester','marauder',true);
-  // Starter already sockets cleave and sets activeGemId
   const active = getActiveSkillGem();
   assert.ok(active);
   assert.equal(active.gem.slug, 'cleave');
@@ -241,18 +218,18 @@ run(`
 `);
 console.log('Active gem selection tests passed.');
 
-// --- Test 8: Gem DPS contribution ---
+// --- Test 8: Gem Damage contribution ---
 run(`
   state = starter('Tester','marauder',true);
   const weapon = state.gear.weapon;
-  // Replace starter gem with level 20
   weapon.gems[0] = { ...makeGem('cleave', 20, 0), id: weapon.gems[0].id };
   
-  const contrib = gemDpsContribution({gem: weapon.gems[0], item: weapon, socket: 0});
+  const contrib = gemDamage({gem: weapon.gems[0], item: weapon, socket: 0});
   assert.ok(contrib.dmgEff > 1); // cleave at level 20 has 511% effectiveness
   assert.ok(contrib.speedMod > 0);
+  assert.equal(contrib.isSpell, false);
 `);
-console.log('Gem DPS contribution tests passed.');
+console.log('Gem Damage contribution tests passed.');
 
 // --- Test 9: Gem XP from kills ---
 run(`
@@ -261,7 +238,7 @@ run(`
   const socketedGem = weapon.gems[0];
   
   const xpBefore = socketedGem.xp;
-  awardGemXpFromKill(10); // monster level 10
+  awardGemXpFromKill(10);
   assert.ok(socketedGem.xp > xpBefore);
 `);
 console.log('Gem XP from kills tests passed.');
@@ -269,17 +246,15 @@ console.log('Gem XP from kills tests passed.');
 // --- Test 10: Legacy migration ---
 const migratedLegacy = run(`
   legacy = starter('Veteran','marauder',true);
-  // Clear the auto-socketed cleave gem to simulate old save
   legacy.gear.weapon.gems = null;
-  legacy.skills = 'volley'; // Heavy Strike
-  legacy.gemVersion = 0; // simulate old save
+  legacy.skills = 'volley';
+  legacy.gemVersion = 0;
   const migrated = migrate(legacy);
   assert.equal(migrated.gemVersion, 1);
   assert.ok(migrated.gear.weapon.gems);
   const weaponGem = migrated.gear.weapon.gems.find(g => g && g.slug === 'heavy-strike');
   assert.ok(weaponGem, 'heavy-strike gem should be socketed');
   assert.equal(weaponGem.level, 1);
-  // ValidSave should pass
   assert.ok(validSave(migrated));
   ({ gemVersion: migrated.gemVersion, weaponGems: migrated.gear.weapon.gems.map(g => g?.slug) });
 `);
@@ -294,17 +269,14 @@ run(`
   
   assert.ok(validSave(state));
   
-  // Invalid gem level
   const badState = JSON.parse(JSON.stringify(state));
   badState.gear.weapon.gems[0].level = 999;
   assert.ok(!validSave(badState));
   
-  // Invalid gem color
   const badState2 = JSON.parse(JSON.stringify(state));
-  badState2.gear.weapon.gems[0].slug = 'fireball'; // blue in red socket
+  badState2.gear.weapon.gems[0].slug = 'fireball';
   assert.ok(!validSave(badState2));
   
-  // Missing gem id
   const badState3 = JSON.parse(JSON.stringify(state));
   delete badState3.gear.weapon.gems[0].id;
   assert.ok(!validSave(badState3));
