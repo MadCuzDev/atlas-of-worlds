@@ -42,14 +42,14 @@ function createPassiveGraph(){
  for(const [id,entry] of Object.entries(PASSIVE_TREE.nodes)){
   nodes[id]={
    id,kind:entry.k,name:entry.n,x:entry.x,y:entry.y,color:entry.c,stats:entry.s||{},
-   text:entry.l||[],links:[],icon:PASSIVE_ICONS[entry.k]
+   text:entry.l||[],links:[],icon:PASSIVE_ICONS[entry.k],implemented:entry.m||0
   };
   if(entry.cls)nodes[id].classId=entry.cls;
   if(entry.i)nodes[id].sprite=entry.i;
   if(entry.q)nodes[id].spriteOff=entry.q;
   if(entry.ks)nodes[id].keystone=entry.ks;
   if(entry.d)nodes[id].description=entry.d;
-  if(entry.e)nodes[id].effects=entry.e.map(effect=>({id:effect.i,text:effect.t,stats:effect.s||{}}));
+  if(entry.e)nodes[id].effects=entry.e.map(effect=>({id:effect.i,text:effect.t,stats:effect.s||{},implemented:effect.m||0}));
  }
  const edges=PASSIVE_TREE.edges.map(edge=>[edge.a,edge.b]);
  for(const [a,b] of edges){nodes[a].links.push(b);nodes[b].links.push(a);}
@@ -141,6 +141,40 @@ function passiveNodeLines(node,tree=state.passiveTree){
  }
  return node.text.length?node.text:passiveDescriptions(node.stats);
 }
+// The note the tooltip and the detail panel show for every passive this build
+// does not simulate: the export lists the whole game's modifiers, only a part of
+// which feed the character model here.
+function passiveNote(node,tree=state.passiveTree){
+ if(node.kind==='start'||node.kind==='socket')return '';
+ if(node.kind==='keystone')return node.keystone?'':'Not implemented · this keystone does not change your character yet.';
+ if(node.kind==='mastery'){
+  const chosen=passiveMasteryEffect(node,tree.masteries[node.id]);
+  if(chosen)return chosen.implemented?'':'Not implemented · this Mastery effect does not change your character yet.';
+  const done=node.effects.filter(effect=>effect.implemented).length;
+  if(!done)return 'Not implemented · no effect of this Mastery changes your character yet.';
+  return 'Partly implemented · '+done+' of '+node.effects.length+' effects change your character.';
+ }
+ const done=node.implemented;
+ if(done<=0)return 'Not implemented · this passive does not change your character yet.';
+ if(done<node.text.length)return 'Partly implemented · '+done+' of '+node.text.length+' modifiers change your character.';
+ return '';
+}
+const passiveImplemented=node=>!passiveNote(node);
+// Whether a passive's modifiers reach this build's character model: 'full',
+// 'partial' or 'none'. Calculated once, because the paint loop asks for every
+// visible node; the mastery case looks at its effects, not the chosen one.
+function passiveSimulation(node){
+ if(node.kind==='start'||node.kind==='socket')return 'full';
+ if(node.kind==='keystone')return node.keystone?'full':'none';
+ if(node.kind==='mastery'){
+  const done=node.effects.filter(effect=>effect.implemented).length;
+  return done?done<node.effects.length?'partial':'full':'none';
+ }
+ return node.implemented?node.implemented<node.text.length?'partial':'full':'none';
+}
+const PASSIVE_SIM=Object.fromEntries(Object.entries(PASSIVE_NODES).map(([id,node])=>[id,passiveSimulation(node)]));
+const PASSIVE_UNSIMULATED=new Set(Object.keys(PASSIVE_SIM).filter(id=>PASSIVE_SIM[id]==='none'));
+const PASSIVE_PARTSIMULATED=new Set(Object.keys(PASSIVE_SIM).filter(id=>PASSIVE_SIM[id]==='partial'));
 function passivePoints(tree=state.passiveTree){
  return state.level-1+passiveQuestTotals()[0]-tree.allocated.length;
 }

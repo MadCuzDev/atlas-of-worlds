@@ -1,6 +1,7 @@
 const treeView={selection:'',option:'',zoom:.5,query:'',scroll:null,center:null};
 const TREE_CULL_PAD=400;
-let treeCull=null,treeRaf=0;
+const treeGraphNodes=Object.values(PASSIVE_NODES);
+let treeScene=null,treeCull=null,treeRaf=0;
 function treeVisibleBounds(){
  const viewport=$('#treeViewport'),scale=$('#treeScale');
  if(!viewport||!scale)return null;
@@ -13,29 +14,71 @@ function edgeInView(edge,bounds){
  const [ax,ay,bx,by]=edge.p;
  return (ax>=bounds.l||bx>=bounds.l)&&(ax<=bounds.r||bx<=bounds.r)&&(ay>=bounds.t||by>=bounds.t)&&(ay<=bounds.b||by<=bounds.b);
 }
+function treeLayer(element,items,inView,markup){
+ element.replaceChildren();
+ return {element,items,inView,markup,mounted:new Map()};
+}
+// Keep overlapping elements in place, including their focus and paint order.
+function updateTreeLayer({element,items,inView,markup,mounted},bounds){
+ if(bounds){
+  for(const [item,child] of mounted){
+   if(inView(item,bounds))continue;
+   if(child===passiveTooltipAnchor)hidePassiveTooltip();
+   child.remove();
+   mounted.delete(item);
+  }
+ }
+ let next=element.firstElementChild;
+ let html='',pending=[];
+ const insert=()=>{
+  if(!pending.length)return;
+  const previous=next?next.previousElementSibling:element.lastElementChild;
+  if(next)next.insertAdjacentHTML('beforebegin',html);
+  else element.insertAdjacentHTML('beforeend',html);
+  let child=previous?previous.nextElementSibling:element.firstElementChild;
+  for(const item of pending){
+   mounted.set(item,child);
+   child=child.nextElementSibling;
+  }
+  html='';pending=[];
+ };
+ for(const item of items){
+  if(bounds&&!inView(item,bounds))continue;
+  if(mounted.has(item)){
+   insert();
+   next=next.nextElementSibling;
+  }else{
+   const entry=markup(item);
+   if(entry){html+=entry;pending.push(item);}
+  }
+ }
+ insert();
+}
+function updateTreeViewport(bounds){
+ treeCull=bounds;
+ for(const layer of treeScene.layers)updateTreeLayer(layer,bounds);
+}
 function treePaint(bounds){
- treeCull=bounds||{l:-1e9,t:-1e9,r:1e9,b:1e9};
  const nodes=$('#treeNodes');
  if(!nodes)return;
- const focus=document.activeElement,focusId=focus&&focus.dataset?focus.dataset.value:null;
- nodes.innerHTML=treeNodes(treeCull);
- const backgrounds=$('#treeGroupBgs');
- if(backgrounds)backgrounds.innerHTML=treeArtReady()?PASSIVE_ART.groupBgs
-  .filter(g=>g.x<=treeCull.r&&g.x+g.w>=treeCull.l&&g.y<=treeCull.b&&g.y+g.h>=treeCull.t)
-  .map(g=>'<use href="#bg-'+g.i+'" x="'+g.x+'" y="'+g.y+'" width="'+g.w+'" height="'+g.h+'"/>').join(''):'';
- const layers=$('#treeEdgeLayers');
- if(layers)layers.innerHTML=treeEdges(treeCull);
- if(focusId){const el=nodes.querySelector('[data-value="'+focusId+'"]');if(el)el.focus({preventScroll:true});}
+ const focused=nodes.contains(document.activeElement)?document.activeElement.dataset.value:null;
+ if(nodes.contains(passiveTooltipAnchor))hidePassiveTooltip();
+ treeScene=createTreeScene(nodes);
+ updateTreeViewport(bounds);
+ if(focused)nodes.querySelector('[data-value="'+focused+'"]')?.focus({preventScroll:true});
 }
-function treeSchedulePaint(){
+function refreshTreeViewport(){
+ const b=treeVisibleBounds();
+ if(!b)return;
+ if(treeCull&&Math.abs(b.l-treeCull.l)<120&&Math.abs(b.t-treeCull.t)<120&&Math.abs(b.r-treeCull.r)<120&&Math.abs(b.b-treeCull.b)<120)return;
+ updateTreeViewport(b);
+}
+function treeSchedulePaint(viewport){
  if(treeRaf)return;
- treeRaf=setTimeout(()=>{
+ treeRaf=requestAnimationFrame(()=>{
   treeRaf=0;
-  const b=treeVisibleBounds();
-  if(!b)return;
-  if(treeCull&&Math.abs(b.l-treeCull.l)<64&&Math.abs(b.t-treeCull.t)<64&&Math.abs(b.r-treeCull.r)<64&&Math.abs(b.b-treeCull.b)<64)return;
-  treePaint(b);
- },80);
+  if(viewport.isConnected)refreshTreeViewport();
+ });
 }
 function refreshTreeCounters(){
  const tree=state.passiveTree,[questPoints]=passiveQuestTotals(),points=passivePoints();
@@ -87,9 +130,10 @@ function showPassiveTooltip(anchor){
  const node=anchor&&PASSIVE_NODES[anchor.dataset.value];
  if(!node)return;
  hidePassiveTooltip();
- const tooltip=$('#passiveTooltip');
+ const tooltip=$('#passiveTooltip'),note=passiveNote(node);
  tooltip.innerHTML=`<div class="passiveTooltipKind">${passiveKind[node.kind]}</div><strong>${escapeHTML(node.name)}</strong>
   <ul>${passiveTooltipLines(node).map(line=>'<li>'+escapeHTML(line)+'</li>').join('')}</ul>
+  ${note?'<p class="treeNote">'+escapeHTML(note)+'</p>':''}
   ${node.keystone==='precise'?'<p>'+escapeHTML(preciseTechniqueStatus())+'</p>':''}`;
  tooltip.hidden=false;
  passiveTooltipAnchor=anchor;
@@ -137,6 +181,7 @@ function treeDetails(){
  const tree=state.passiveTree, n=treeSelected(), allocated=tree.allocated.includes(n.id);
  const route=passiveRoute(n.id), choice=tree.masteries[n.id]||treeView.option;
  const descriptions=n.kind==='mastery'||n.kind==='start'?[]:passiveNodeLines(n);
+ const note=passiveNote(n,tree);
  const action=n.kind==='start'?'':allocated?'Refund':'Allocate';
  const blocked=n.kind==='start'?'':allocated?passiveRefundProblem(n.id):passiveAllocateProblem(n.id,choice);
  const costInfo=n.kind==='start'?'':allocated?'Allocated':route.length===1?'1 Passive Skill Point':route.length+' Passive Skill Points along path';
@@ -146,7 +191,7 @@ function treeDetails(){
   n.kind==='keystone'&&n.description?'This character simulates it as: '+n.description:'';
  const options=n.kind==='mastery'?n.effects.map(effect=>{
   const active=choice===effect.id;
-  return `<button type="button" class="treeOption ${active?'selected':''}" data-action="tree-option" data-value="${effect.id}" aria-pressed="${active}" ${allocated?'disabled':''}>${effect.text.map(escapeHTML).join('<br>')}</button>`;
+  return `<button type="button" class="treeOption ${active?'selected':''}" data-action="tree-option" data-value="${effect.id}" aria-pressed="${active}" ${allocated?'disabled':''}>${effect.text.map(escapeHTML).join('<br>')}${effect.implemented?'':'<small>Not implemented</small>'}</button>`;
  }).join(''):'';
  const usedJewels=new Set(Object.values(tree.socketed));
  const jewelSelect=n.kind==='socket'&&allocated?`<div class="field"><label for="treeJewel">Socketed Jewel</label>
@@ -167,6 +212,7 @@ function treeDetails(){
  ${n.keystone==='precise'?'<p class="treeCopy">'+escapeHTML(preciseTechniqueStatus())+'</p>':''}
  ${descriptions.length?`<ul class="treeEffectList">${descriptions.map(text=>'<li>'+escapeHTML(text)+'</li>').join('')}</ul>`:''}
  ${options?`<div class="treeOptions">${options}</div>`:''}${jewelSelect}${projection}
+ ${note?`<p class="treeNote">${escapeHTML(note)}</p>`:''}
  ${action?`<div class="treeDetailActions">${btn(action,allocated?'tree-refund':'tree-allocate',allocated?'warn':'primary',Boolean(blocked),n.id)}
  ${!allocated&&route.length>1?btn('Next Passive','tree-find','subtle',false,route[0]):''}</div>`:''}
  ${blocked?`<p class="treeCopy">${escapeHTML(blocked)}</p>`:''}
@@ -241,28 +287,20 @@ function nodeArt(node,used,available){
  const [w,h]=box(...sizes);
  return {html:(icon||'')+(frame||''),width:w,height:h};
 }
-function treeNodes(bounds){
- const tree=state.passiveTree, n=treeSelected(), route=passiveRoute(n.id);
- const onRoute=new Set(route), allocated=new Set(tree.allocated), root=passiveStartId(tree);
- const query=treeView.query.trim().toLowerCase();
- const art=treeArtReady();
- const overview=treeView.zoom<.15;
- return Object.values(PASSIVE_NODES).map(node=>{
-  if(bounds&&(node.x<bounds.l||node.x>bounds.r||node.y<bounds.t||node.y>bounds.b))return '';
-  const used=allocated.has(node.id)||node.id===root;
-  const available=node.kind==='start'?false:node.links.some(id=>id===root||allocated.has(id));
-  const match=query&&(node.name.toLowerCase().includes(query)||passiveNodeLines(node).some(s=>s.toLowerCase().includes(query)));
-  const kind=passiveKind[node.kind], title=node.name+' · '+kind;
-  if(overview)return '<button type="button" data-action="tree-node" data-value="'+node.id+'" class="treeNode node-'+node.kind+' hue-'+node.color+' '+(used?'is-allocated':available?'is-reachable':'')+' '+(onRoute.has(node.id)?'is-route':'')+' '+(node.id===n.id?'is-selected':'')+' '+(match?'is-match':'')+' '+(pobPreview.highlights.has(node.id)?'is-pob-match':'')+'" aria-label="'+escapeHTML(title)+(used?', allocated':'')+'" aria-pressed="'+(node.id===n.id)+'" style="left:'+node.x+'px;top:'+node.y+'px"></button>';
-  const socketed=node.kind==='socket'&&tree.socketed[node.id];
-  const label=node.kind==='start'||node.kind==='keystone'?node.name:'';
-  const painted=art?nodeArt(node,used,available):null;
-  const body=painted?painted.html+(socketed?'<i class="nodeSocketed" aria-hidden="true">♦</i>':''):
-   '<span aria-hidden="true">'+(socketed?'♦':node.icon)+'</span>';
-  const box=painted?'width:'+painted.width+'px;height:'+painted.height+'px;':'';
-  return '<button type="button" data-action="tree-node" data-value="'+node.id+'" class="treeNode node-'+node.kind+' hue-'+node.color+' '+(used?'is-allocated':available?'is-reachable':'')+' '+(onRoute.has(node.id)?'is-route':'')+' '+(node.id===n.id?'is-selected':'')+' '+(match?'is-match':'')+' '+(pobPreview.highlights.has(node.id)?'is-pob-match':'')+'" aria-label="'+escapeHTML(title)+(used?', allocated':'')+'" aria-pressed="'+(node.id===n.id)+'" style="left:'+node.x+'px;top:'+node.y+'px;'+box+'">'+
-   body+(label?'<small aria-hidden="true">'+escapeHTML(label)+'</small>':'')+'</button>';
- }).join('');
+function treeNodeMarkup(node,{tree,selected,usedNodes,onRoute,query,art,overview}){
+ const used=usedNodes.has(node.id);
+ const available=node.kind!=='start'&&node.links.some(id=>usedNodes.has(id));
+ const match=query&&(node.name.toLowerCase().includes(query)||passiveNodeLines(node,tree).some(s=>s.toLowerCase().includes(query)));
+ const sim=PASSIVE_SIM[node.id];
+ const title=node.name+' · '+passiveKind[node.kind]+(sim==='none'?' · not simulated':sim==='partial'?' · partly simulated':'');
+ const socketed=node.kind==='socket'&&tree.socketed[node.id];
+ const label=node.kind==='start'||node.kind==='keystone'?node.name:'';
+ const painted=!overview&&art?nodeArt(node,used,available):null;
+ const body=overview?'':painted?painted.html+(socketed?'<i class="nodeSocketed" aria-hidden="true">♦</i>':''):
+  '<span aria-hidden="true">'+(socketed?'♦':node.icon)+'</span>';
+ const box=painted?'width:'+painted.width+'px;height:'+painted.height+'px;':'';
+ return '<button type="button" data-action="tree-node" data-value="'+node.id+'" class="treeNode node-'+node.kind+' hue-'+node.color+' '+(used?'is-allocated':available?'is-reachable':'')+' '+(onRoute.has(node.id)?'is-route':'')+' '+(node.id===selected?'is-selected':'')+' '+(match?'is-match':'')+' '+(sim==='none'?'is-unimplemented':sim==='partial'?'is-partial':'')+' '+(pobPreview.highlights.has(node.id)?'is-pob-match':'')+'" aria-label="'+escapeHTML(title)+(used?', allocated':'')+'" aria-pressed="'+(node.id===selected)+'" style="left:'+node.x+'px;top:'+node.y+'px;'+box+'">'+
+  body+(!overview&&label?'<small aria-hidden="true">'+escapeHTML(label)+'</small>':'')+'</button>';
 }
 function treeArtDefs(){
  const art=PASSIVE_ART, [lw,lh]=art.sheetSize.line, [gw,gh]=art.sheetSize.groupBg;
@@ -286,35 +324,38 @@ function edgePath(edge){
  const [ax,ay,bx,by]=edge.p;
  return '<path d="M'+ax+' '+ay+' L'+bx+' '+by+'"/>';
 }
-function treeEdges(bounds){
- const tree=state.passiveTree, used=new Set([passiveStartId(tree),...tree.allocated]);
- const planned=new Set(passiveRoute(treeSelected().id));
+function createTreeScene(nodes){
+ const tree=state.passiveTree, selected=treeSelected().id;
+ const usedNodes=new Set([passiveStartId(tree),...tree.allocated]), onRoute=new Set(passiveRoute(selected));
+ const art=treeArtReady(), overview=treeView.zoom<.15;
+ const style={tree,selected,usedNodes,onRoute,query:treeView.query.trim().toLowerCase(),art,overview};
+ const layers=[
+  treeLayer(nodes,treeGraphNodes,(n,b)=>n.x>=b.l&&n.x<=b.r&&n.y>=b.t&&n.y<=b.b,n=>treeNodeMarkup(n,style)),
+  treeLayer($('#treeGroupBgs'),art?PASSIVE_ART.groupBgs:[],
+   (g,b)=>g.x<=b.r&&g.x+g.w>=b.l&&g.y<=b.b&&g.y+g.h>=b.t,
+   g=>'<use href="#bg-'+g.i+'" x="'+g.x+'" y="'+g.y+'" width="'+g.w+'" height="'+g.h+'"/>')
+ ];
  const groups={allocated:[],planned:[],idle:[]};
  for(const edge of PASSIVE_TREE.edges){
-  if(!edgeInView(edge,bounds))continue;
-  const active=used.has(edge.a)&&used.has(edge.b);
-  const preview=(planned.has(edge.a)&&(used.has(edge.b)||planned.has(edge.b)))||(planned.has(edge.b)&&used.has(edge.a));
+  const active=usedNodes.has(edge.a)&&usedNodes.has(edge.b);
+  const preview=(onRoute.has(edge.a)&&(usedNodes.has(edge.b)||onRoute.has(edge.b)))||(onRoute.has(edge.b)&&usedNodes.has(edge.a));
   groups[active?'allocated':preview?'planned':'idle'].push(edge);
  }
- if(treeView.zoom<.15){
-  let flat='';
-  for(const [kind,edges] of Object.entries(groups)){
-   if(!edges.length)continue;
-   flat+='<g class="edge-'+kind+'"><path d="'+edges.map(edge=>{const [ax,ay,bx,by]=edge.p;return 'M'+ax+' '+ay+'L'+bx+' '+by}).join('')+'"/></g>';
-  }
-  return flat;
- }
- const art=treeArtReady();
+ const edgeLayers=$('#treeEdgeLayers');
+ edgeLayers.replaceChildren();
  const symbols={allocated:'line-Active',planned:'line-Intermediate',idle:'line-Normal'};
- let out='';
  for(const [kind,edges] of Object.entries(groups)){
   if(!edges.length)continue;
-  out+='<g class="edge-'+kind+'">'+edges.map(edge=>{
-   if(art&&edge.p&&!edge.d)return straightEdgeUse(edge,symbols[kind]);
-   return edgePath(edge);
-  }).join('')+'</g>';
+  const group=document.createElementNS(edgeLayers.namespaceURI,'g');
+  group.setAttribute('class','edge-'+kind);
+  edgeLayers.append(group);
+  if(overview){
+   group.innerHTML='<path d="'+edges.map(({p:[ax,ay,bx,by]})=>'M'+ax+' '+ay+'L'+bx+' '+by).join('')+'"/>';
+  }else{
+   layers.push(treeLayer(group,edges,edgeInView,edge=>art&&!edge.d?straightEdgeUse(edge,symbols[kind]):edgePath(edge)));
+  }
  }
- return out;
+ return {layers,overview};
 }
 function passiveScreen(){
  applyTreeArt();
@@ -332,8 +373,8 @@ function passiveScreen(){
  <div id="treeBoard" class="treeBoard${treeView.zoom<.15?' is-overview':''}" style="width:${PASSIVE_BOARD.width}px;height:${PASSIVE_BOARD.height}px;transform:scale(${treeView.zoom})">
  <svg id="treeEdges" aria-hidden="true" width="${PASSIVE_BOARD.width}" height="${PASSIVE_BOARD.height}" viewBox="0 0 ${PASSIVE_BOARD.width} ${PASSIVE_BOARD.height}">${treeArtReady()?treeArtDefs():''}<g id="treeGroupBgs"></g><g id="treeEdgeLayers"></g></svg><div id="treeNodes"></div></div></div></div>
  <aside class="treeDetails" id="treeDetails" aria-label="Selected passive">${treeDetails()}</aside></div>
- <footer class="treeFooter"><div class="treeLegend"><span><i></i> Allocated</span><span><i></i> Available</span><span><i></i> Unallocated</span>${pobPreview.highlights.size?`<span class="pobLegend"><i></i> PoB matches</span>${btn('Clear Highlights','pob-clear','small subtle')}`:''}</div><small>${tree.allocated.length} allocated · ${questPoints} from quests · ${tree.jewels.length} jewels</small></footer></section>
- <p class="treeSources">Levels and act completions award points. Refunds use quest refund points first, then Orbs of Regret. Layout, names, and modifier text use the ${ref('GGG passive tree export','https://github.com/grindinggear/skilltree-export')}; node positions follow the ${ref('Path of Building','https://github.com/PathOfBuildingCommunity/PathOfBuilding/blob/dev/src/Classes/PassiveTree.lua')} orbit layout. Effects this build does not simulate are shown but do not change your character. ${ref('Path of Building share format','https://github.com/PathOfBuildingCommunity/PathOfBuilding/blob/dev/src/Classes/PassiveSpec.lua')}.</p>`;
+ <footer class="treeFooter"><div class="treeLegend"><span><i></i> Allocated</span><span><i></i> Available</span><span><i></i> Unallocated</span><span class="legendUnimplemented"><i></i> Not simulated</span><span class="legendPartial"><i></i> Partly simulated</span>${pobPreview.highlights.size?`<span class="pobLegend"><i></i> PoB matches</span>${btn('Clear Highlights','pob-clear','small subtle')}`:''}</div><small>${tree.allocated.length} allocated · ${questPoints} from quests · ${tree.jewels.length} jewels</small></footer></section>
+ <p class="treeSources">Levels and act completions award points. Refunds use quest refund points first, then Orbs of Regret. Layout, names, and modifier text use the ${ref('GGG passive tree export','https://github.com/grindinggear/skilltree-export')}; node positions follow the ${ref('Path of Building','https://github.com/PathOfBuildingCommunity/PathOfBuilding/blob/dev/src/Classes/PassiveTree.lua')} orbit layout. Every passive this build does not simulate carries a red dot and says so in its tooltip; the rest of its modifiers are shown for fidelity. ${ref('Path of Building share format','https://github.com/PathOfBuildingCommunity/PathOfBuilding/blob/dev/src/Classes/PassiveSpec.lua')}.</p>`;
 }
 function treeRememberScroll(){
  const viewport=$('#treeViewport');
@@ -351,11 +392,14 @@ function treeBackground(){
  const viewport=$('#treeViewport');
  if(!viewport)return;
  const levels=PASSIVE_ART.bgLevels;
- if(!levels)return;
+ if(!levels||!treeArtReady())return;
  const entry=levels.find(level=>treeView.zoom<=level.zoom)||levels[levels.length-1];
- const image=TREE_IMAGES['bg-'+levels.indexOf(entry)];
- if(!image)return;
- viewport.style.backgroundImage='url("'+image+'")';
+ const key='bg-'+levels.indexOf(entry);
+ if(!TREE_IMAGES[key])return;
+ if(viewport.dataset.background!==key){
+  viewport.style.backgroundImage='url("'+TREE_IMAGES[key]+'")';
+  viewport.dataset.background=key;
+ }
  // Pattern sizes are board units; multiplied by the board's current scale
  // each tile covers the same screen area the official page gives it.
  viewport.style.backgroundSize=entry.size*treeView.zoom+'px '+entry.size*treeView.zoom+'px';
@@ -368,6 +412,7 @@ function treeZoom(mode,anchor){
  const zoom=mode==='fit'?Math.min(viewport.clientWidth/PASSIVE_BOARD.width,viewport.clientHeight/PASSIVE_BOARD.height)*.98:
   typeof mode==='number'?mode:  old*(mode==='in'?1.25:.8);
  treeView.zoom=clamp(zoom,.03,1.5);
+ if(treeView.zoom===old&&mode!=='fit')return;
  const x=anchor?.x??viewport.clientWidth/2,y=anchor?.y??viewport.clientHeight/2;
  const scale=$('#treeScale');
  const left=(viewport.scrollLeft+x-scale.offsetLeft)*treeView.zoom/old-x,top=(viewport.scrollTop+y)*treeView.zoom/old-y;
@@ -377,7 +422,9 @@ function treeZoom(mode,anchor){
  board.classList.toggle('is-overview',treeView.zoom<.15);
  treeBackground();
  viewport.scrollLeft=mode==='fit'?0:left+scale.offsetLeft;viewport.scrollTop=mode==='fit'?0:top;
- treeRememberScroll();treePaint(treeVisibleBounds());
+ treeRememberScroll();
+ if(treeScene.overview!==(treeView.zoom<.15))treePaint(treeVisibleBounds());
+ else refreshTreeViewport();
 }
 function refreshTreeSelection(){
  hidePassiveTooltip();
@@ -388,6 +435,8 @@ function refreshTreeSelection(){
 function setupTreeView(){
  const viewport=$('#treeViewport');
  if(!viewport)return;
+ cancelAnimationFrame(treeRaf);
+ treeRaf=0;
  if(treeView.center){treeCenter(treeView.center);treeView.center=null;}
  else if(treeView.scroll){viewport.scrollLeft=treeView.scroll.left;viewport.scrollTop=treeView.scroll.top;}
  else treeCenter(passiveStartId(state.passiveTree));
@@ -395,7 +444,7 @@ function setupTreeView(){
  treePaint(treeVisibleBounds());
  viewport.addEventListener('scroll',()=>{
   treeRememberScroll();
-  treeSchedulePaint();
+  treeSchedulePaint(viewport);
   if(passiveTooltipAnchor&&!passiveTooltipAnchor.matches(':focus-visible'))hidePassiveTooltip();
  },{passive:true});
  viewport.addEventListener('pointerover',event=>{
@@ -414,11 +463,20 @@ function setupTreeView(){
  viewport.addEventListener('focusout',event=>{
   if(event.target===passiveTooltipAnchor)hidePassiveTooltip();
  });
+ let wheelFrame=0,wheelFactor=1,wheelX,wheelY;
  viewport.addEventListener('wheel',event=>{
   event.preventDefault();
-  const factor=clamp(Math.exp(-event.deltaY*(event.deltaMode===1?.05:.0015)),.6,1.5);
-  const bounds=viewport.getBoundingClientRect();
-  treeZoom(treeView.zoom*factor,{x:event.clientX-bounds.left,y:event.clientY-bounds.top});
+  wheelFactor*=clamp(Math.exp(-event.deltaY*(event.deltaMode===1?.05:.0015)),.6,1.5);
+  wheelX=event.clientX;wheelY=event.clientY;
+  if(wheelFrame)return;
+  wheelFrame=requestAnimationFrame(()=>{
+   wheelFrame=0;
+   const factor=wheelFactor;
+   wheelFactor=1;
+   if(!viewport.isConnected)return;
+   const bounds=viewport.getBoundingClientRect();
+   treeZoom(treeView.zoom*factor,{x:wheelX-bounds.left,y:wheelY-bounds.top});
+  });
  },{passive:false});
  viewport.addEventListener('pointerdown',event=>{
   if(event.pointerType==='touch'||event.button!==0||event.target.closest('button')||event.offsetX>viewport.clientWidth&&event.target===viewport)return;

@@ -75,22 +75,16 @@ const AFFIX = {
  resist:['to all Elemental Resistances','suf',9,'%'], crit:['Increased Critical Strike Chance','suf',5,'%'], multi:['Critical Strike Multiplier','suf',15,'%'],
  regen:['Life regenerated per second','suf',10,'flat'], loot:['Increased Rarity of Items Found','suf',8,'%']
 };
-const ATLAS = [
- ['prospect','Twice Tempted',1,'Adds a Strongbox to your Maps.'],
- ['swift','Supplication',1,'Adds a Shrine to your Maps.'],
- ['shelter','Syncretism',1,'Shrines grant an additional effect.'],
- ['forge','Prolific Essence',2,'Adds an Imprisoned Monster to your Maps.'],
- ['hoard','Tamper-Proof',2,'Strongboxes are Rare and Corrupted.'],
- ['lure','Amplified Energies',2,'Raises the tier of Essences in your Maps.'],
- ['echo','Bumper Crop',3,'Harvest has a chance to spawn an extra crop.'],
- ['bane','Secret Compartments',3,'Strongboxes have a chance to be openable again.']
-];
 const SCARABS = [['scarabH',4,'Additional Strongboxes'],['scarabF',3,'Additional Imprisoned Monsters'],['scarabA',3,'Additional Shrines']];
+// The Atlas tree's chance modifiers add the corresponding map content. One point
+// of chance is a tenth of a guaranteed object, so 100% adds one Strongbox.
 function mapMechanics(m){
+ const chance=atlasTotals();
+ const added=key=>Math.floor((chance[key]||0)/100);
  return {
-  boxes:(m.scarabs.includes('scarabH')?4:0)+(hasAtlas('prospect')?1:0),
-  essences:(m.scarabs.includes('scarabF')?3:0)+(hasAtlas('forge')?1:0),
-  shrines:(m.scarabs.includes('scarabA')?3:0)+(hasAtlas('swift')?1:0)
+  boxes:(m.scarabs.includes('scarabH')?4:0)+added('strongbox'),
+  essences:(m.scarabs.includes('scarabF')?3:0)+Math.floor(((chance.essence||0)+(chance.essenceMany||0))/100),
+  shrines:(m.scarabs.includes('scarabA')?3:0)+added('shrine')
  };
 }
 const SKILLS = {
@@ -122,6 +116,15 @@ function makeTabula(item){
 }
 function migrate(x){
  if(!x||x.v!==1)return x;
+ if(Array.isArray(x.atlas)){
+  // Saves from before the Atlas tree used the official export had a short list
+  // of hand-made Atlas modifiers. Their points go back to the player.
+  x.atlas=initialAtlasTree();
+  if(Array.isArray(x.log)){
+   x.log.unshift({text:'The Atlas now follows the official tree. Previous Atlas allocations were refunded.',icon:'✧',tone:'gold',time:Date.now()});
+   x.log=x.log.slice(0,30);
+  }
+ }
  if(!Object.hasOwn(x,'passiveTree')){
   x.passiveTree=initialPassiveTree();
   if(x.paths&&Object.values(x.paths).some(n=>Number.isInteger(n)&&n>0)&&Array.isArray(x.log)){
@@ -170,7 +173,7 @@ function starter(){
  const time=Date.now();
  return {v:1,terminology:2,time,act:0,clears:Array(10).fill(0),mapWins:Array(17).fill(0),bossWins:Array(5).fill(0),level:1,xp:0,skills:'cleave',passiveTree:initialPassiveTree(),
   cash:{spark:4,shift:2,bind:2,gild:1,flux:2,chisel:5,scrap:5},gear:Object.fromEntries(Object.keys(SLOT).map(slot=>[slot,makeItem(slot,1,'normal',true)])),
-  bag:[makeItem('weapon',2),makeItem('body',2)],atlas:[],map:{tier:1,rarity:'normal',scarabs:[],quality:0,mods:[],repeat:true},active:null,
+  bag:[makeItem('weapon',2),makeItem('body',2)],atlas:initialAtlasTree(),map:{tier:1,rarity:'normal',scarabs:[],quality:0,mods:[],repeat:true},active:null,
   log:[{text:'Act I available.',icon:'⚑',tone:'blue',time},{text:'Currency available in the Stash.',icon:'◈',tone:'gold',time}],total:0};
 }
 function validSave(x){
@@ -181,7 +184,7 @@ function validSave(x){
  const item=(i,slot=i?.slot)=>record(i)&&i.slot===slot&&Object.hasOwn(SLOT,slot)&&typeof i.id==='string'&&/^[a-z0-9-]{1,80}$/i.test(i.id)&&natural(i.ilvl,100)&&natural(i.base,3)&&['normal','magic','rare','relic'].includes(i.rarity)&&natural(i.quality,40)&&natural(i.sockets,6)&&natural(i.links,6)&&mods(i.mods)&&mods(i.implicit)&&Array.isArray(i.colors)&&i.colors.every(c=>['R','G','B','W'].includes(c))&&Array.isArray(i.locks)&&i.locks.every(l=>['pre','suf','attack','caster','multi'].includes(l))&&(!i.influence||['Crusader','Hunter','Crusader and Hunter'].includes(i.influence))&&(!i.enchant||['Tempering Orb','Tailoring Orb'].includes(i.enchant))&&(!i.imprint||(record(i.imprint)&&!i.imprint.imprint&&item(i.imprint,slot)))&&(!i.corrupt||i.corrupt===true);
  const map=m=>record(m)&&natural(m.tier,17)&&m.tier>=1&&['normal','magic','rare'].includes(m.rarity)&&Array.isArray(m.scarabs)&&m.scarabs.every(k=>SCARABS.some(s=>s[0]===k))&&new Set(m.scarabs).size===m.scarabs.length&&natural(m.quality,20)&&Array.isArray(m.mods)&&m.mods.every(k=>Object.hasOwn(MAP_MODS,k))&&typeof m.repeat==='boolean';
  const encounter=e=>record(e)&&['campaign','map','boss'].includes(e.mode)&&natural(e.index,e.mode==='map'?16:e.mode==='boss'?4:9)&&Number.isFinite(e.elapsed)&&e.elapsed>=0&&(e.mode!=='map'||map(e.map));
- return record(x)&&x.v===1&&Number.isFinite(x.time)&&natural(x.act,9)&&numericArray(x.clears,10)&&numericArray(x.mapWins,17)&&numericArray(x.bossWins,5)&&natural(x.level,MAX_LEVEL)&&x.level>=1&&natural(x.xp)&&Object.hasOwn(SKILLS,x.skills)&&validPassiveTree(x.passiveTree,x)&&record(x.cash)&&Object.keys(x.cash).every(k=>Object.hasOwn(CURRENCY,k)&&natural(x.cash[k]))&&record(x.gear)&&Object.keys(SLOT).every(k=>item(x.gear[k],k))&&Array.isArray(x.bag)&&x.bag.length<=42&&x.bag.every(i=>item(i))&&Array.isArray(x.atlas)&&x.atlas.every(k=>ATLAS.some(a=>a[0]===k))&&new Set(x.atlas).size===x.atlas.length&&map(x.map)&&(x.active===null||encounter(x.active))&&Array.isArray(x.log)&&x.log.length<=30&&x.log.every(l=>record(l)&&typeof l.text==='string'&&typeof l.icon==='string'&&['blue','red','green','gold'].includes(l.tone)&&Number.isFinite(l.time)&&Math.abs(l.time)<8.64e15)&&natural(x.total);
+ return record(x)&&x.v===1&&Number.isFinite(x.time)&&natural(x.act,9)&&numericArray(x.clears,10)&&numericArray(x.mapWins,17)&&numericArray(x.bossWins,5)&&natural(x.level,MAX_LEVEL)&&x.level>=1&&natural(x.xp)&&Object.hasOwn(SKILLS,x.skills)&&validPassiveTree(x.passiveTree,x)&&record(x.cash)&&Object.keys(x.cash).every(k=>Object.hasOwn(CURRENCY,k)&&natural(x.cash[k]))&&record(x.gear)&&Object.keys(SLOT).every(k=>item(x.gear[k],k))&&Array.isArray(x.bag)&&x.bag.length<=42&&x.bag.every(i=>item(i))&&validAtlasTree(x.atlas,x)&&map(x.map)&&(x.active===null||encounter(x.active))&&Array.isArray(x.log)&&x.log.length<=30&&x.log.every(l=>record(l)&&typeof l.text==='string'&&typeof l.icon==='string'&&['blue','red','green','gold'].includes(l.tone)&&Number.isFinite(l.time)&&Math.abs(l.time)<8.64e15)&&natural(x.total);
 }
 function restore(){
  try{const raw=migrate(JSON.parse(localStorage.getItem(SAVE_KEY)));if(validSave(raw))return raw;}catch(e){}
@@ -200,8 +203,6 @@ function actComplete(i){return state.clears[i]>=3;}
 function campaignDone(){return actComplete(9);}
 function actUnlocked(i){return i===0 || actComplete(i-1);}
 function tierUnlocked(tier){return tier===1 || state.mapWins[tier-2]>0;}
-function atlasPoints(){return state.mapWins.filter(Boolean).length-state.atlas.reduce((sum,k)=>sum+ATLAS.find(a=>a[0]===k)[2],0);}
-function hasAtlas(key){return state.atlas.includes(key);}
 function affixCap(item,side){return item.rarity==='magic'?1:item.rarity==='normal'?0:3-(side==='suf'?item.locks.length:0);}
 function locked(item,mod){return mod.tag==='fractured'||item.locks.includes(AFFIX[mod.key][1]);}
 function rollMod(item,key,tag){
@@ -380,15 +381,17 @@ function encounterData(mode,index,m=state.map,stats=build()){
   name=MAPS[index];area='Tier '+m.tier+' · '+m.rarity;
   hp=15000*1.165**index;pressure=2150*1.16**index;reward=6.9+index*.64;stage=10+Math.floor(index*.58);typical=15;floor=6;
   for(const key of m.mods){const [,h,p,r]=MAP_MODS[key];hp*=h;pressure*=p;reward*=r;}
-  const {boxes,essences}=mapMechanics(m);
-  reward*=1+m.quality/100+boxes*(hasAtlas('hoard')?.19:.12)+(hasAtlas('bane')?boxes*.025:0);
-  hp*=1+boxes*.025+essences*.045;
+  const {boxes,essences}=mapMechanics(m),atlas=atlasEffects();
+  reward*=1+m.quality/100+boxes*atlas.boxReward;
+  reward*=atlas.reward;
+  hp*=(1+boxes*.025+essences*.045)*atlas.life*atlas.mapEffect;
+  pressure*=atlas.pressure*atlas.mapEffect;
  }else{
   const [boss,,,reqDps,reqEhp,zone]=BOSSES[index];
   name=boss;area=zone;hp=reqDps*12;pressure=reqEhp;reward=20+index*9;stage=12+index*2;typical=18;floor=8;
  }
  const shrines=activeMap?mapMechanics(m).shrines:0;
- const shrineEffect=activeMap&&hasAtlas('shelter')?1.5:1;
+ const shrineEffect=activeMap?atlasEffects().shrineEffect:1;
  const uniqueBoss=mode==='boss'||(mode==='campaign'&&state.clears[index]===2);
  const dps=(uniqueBoss?stats.dpsUnique:stats.dps)*(1+shrines*.07*shrineEffect);
  const ehp=stats.ehp*(1+shrines*.045*shrineEffect);
@@ -440,12 +443,11 @@ function rewardItems(data,active){
   else award(pick(preferred));
  }
  if(map){
-  const {essences}=mapMechanics(active.map);
+  const atlas=atlasEffects(),{essences}=mapMechanics(active.map);
   for(let i=0;i<essences;i++){
-   if(Math.random()<(hasAtlas('lure')?.85:.45))award('essence');
+   if(Math.random()<atlas.essenceTier)award('essence');
   }
-  const harvest=Math.random()<.25;
-  if(harvest)award('life',random(40,90)+(hasAtlas('echo')&&Math.random()<.25?random(40,90):0));
+  if(Math.random()<atlas.harvestChance)award('life',random(40,90)+(Math.random()<atlas.harvestExtra?random(40,90):0));
   for(const [,tier,key] of BOSSES)if(active.index+1===tier&&(!state.mapWins[active.index]||Math.random()<.35))award(key);
  }
  if(boss)award(pick(['exalt','divine','fracture','influence','hunter','awakener']));
@@ -457,13 +459,13 @@ function rewardItems(data,active){
   state.passiveTree.jewels.push({id:id(),base});
   log('Found '+PASSIVE_JEWELS[base][0]+'.','⬗','blue');
  }
- const dropChance=.53+(map?.18:0)+(boss?.55:0)+Math.min(.35,build().loot*.10);
+ const dropChance=.53+(map?Math.min(.18,atlasEffects().loot*.05):0)+(boss?.55:0)+Math.min(.35,build().loot*.10);
  if(!map&&!boss&&d>=3&&Math.random()<.14){give('essence');log('Found '+CURRENCY.essence[0]+'.','◆','gold');}
  const number=(Math.random()<dropChance?1:0)+(boss?1:0);
  for(let i=0;i<number;i++){
   if(state.bag.length>=42)continue;
   const slot=pick(Object.keys(SLOT)), ilvl=clamp(active.mode==='campaign'?2+active.index*7:67+active.index*(boss?4:1),1,96);
-  const rarity=boss||Math.random()<.45+Math.min(.42,d*.02+build().loot*.035)?'rare':d>1?'magic':'normal';
+  const rarity=boss||Math.random()<.45+Math.min(.42,d*.02+build().loot*.035+(map?atlasEffects().loot*.03:0))?'rare':d>1?'magic':'normal';
   const item=makeItem(slot,ilvl,rarity);
   item.sockets=item.sockets?random(1,socketsCap(item)):0;
   item.links=item.sockets?random(1,item.sockets):1;
@@ -492,8 +494,7 @@ function completeRun(active,data){
   state.active={mode,index,elapsed:0};
  }else if(mode==='map'){
   state.mapWins[index]++;
-  if(state.mapWins[index]===1)log('Tier '+(index+1)+' complete · Atlas point earned.','✧','green');
-  else log(data.name+' cleared.','✓','green');
+  log(data.name+' cleared'+(atlasPointBudget()>=ATLAS_TREE.points?' · Atlas points complete.':' · Atlas point earned.'),'✧','green');
   if(active.map.repeat){
    const error=start('map',index,active.map);
    if(error)log('Repeat stopped · '+error,'■','red');

@@ -95,6 +95,7 @@ const rules = [
 ];
 function simulatorStats(lines) {
   const stats = {};
+  let mapped = 0;
   for (const line of lines) {
     for (const [pattern, key] of rules) {
       const match = line.match(pattern);
@@ -112,10 +113,11 @@ function simulatorStats(lines) {
       } else {
         stats[key] = value === undefined ? 1 : Number(value);
       }
+      mapped++;
       break;
     }
   }
-  return stats;
+  return { stats, mapped };
 }
 function statLines(node) {
   return (node.stats || []).flatMap(line => String(line).split('\n').map(text => text.trim()).filter(Boolean));
@@ -232,17 +234,19 @@ for (const node of mainNodes) {
   if (node.icon) entry.i = node.icon;
   if (node.isMastery && node.inactiveIcon) entry.q = node.inactiveIcon;
   const lines = statLines(node);
-  const stats = simulatorStats(lines);
+  const { stats, mapped } = simulatorStats(lines);
   if (Object.keys(stats).length) entry.s = stats;
   if (lines.length) entry.l = lines;
+  if (mapped) entry.m = mapped;
   if (node.isMastery) {
     entry.e = (node.masteryEffects || []).map(effect => {
       const effectSource = nodesById.get(effect.effect);
       const text = (effect.stats || (effectSource ? effectSource.stats : []) || [])
         .flatMap(line => String(line).split('\n').map(value => value.trim()).filter(Boolean));
-      const mods = simulatorStats(text);
+      const { stats: mods, mapped: effectMapped } = simulatorStats(text);
       const out = { i: String(effect.effect), t: text };
       if (Object.keys(mods).length) out.s = mods;
+      if (effectMapped) out.m = effectMapped;
       return out;
     });
     if (!entry.e.length) throw new Error('Mastery node ' + node.skill + ' has no effects.');

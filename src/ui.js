@@ -104,13 +104,12 @@ function estimate(d){
 }
 function atlas(){
  if(!campaignDone())return lockedScreen('Atlas of Worlds');
- const m=state.map,d=encounterData('map',m.tier-1),available=atlasPoints();
+ const m=state.map,d=encounterData('map',m.tier-1);
  const opt=(k,label,on,enabled=true)=>`<option value="${k}" ${on?'selected':''} ${enabled?'':'disabled'}>${label}</option>`;
  const mechanics=mapMechanics(m);
  const price=mapPrice(m).map(([k,n])=>n+' '+CURRENCY[k][0]+(amount(k)<n?' (need more)':'')).join(' · ');
- const nodes=ATLAS.map(([k,name,cost,desc])=>`<button class="atlasBtn ${hasAtlas(k)?'active':''}" data-action="atlas-node" data-value="${k}" aria-pressed="${hasAtlas(k)}" ${!hasAtlas(k)&&available<cost?'disabled':''}><span><strong>${name}</strong><small>${desc}</small><small>${cost} ${cost===1?'point':'points'}</small></span></button>`).join('');
  const active=Boolean(state.active);
- return screenTitle('Atlas of Worlds','Choose map tier, rarity, quality, and Scarabs before activating the Map Device.')+
+ return screenTitle('Atlas of Worlds','Choose map tier, rarity, quality, and Scarabs before activating the Map Device, then spend the Atlas points its clears grant on the official Atlas tree.')+
  `<section class="panel">${panelTitle('Map Device','⌖','<span class="tag">'+state.mapWins.filter(Boolean).length+' / 17 tiers cleared</span>')}
  <div class="grid3"><div class="field"><label for="tier">Map tier</label><select id="tier" data-map="tier">${MAPS.map((name,i)=>opt(i+1,'T'+(i+1)+' · '+name,m.tier===i+1,tierUnlocked(i+1))).join('')}</select></div>
  <div class="field"><label for="rarity">Rarity</label><select id="rarity" data-map="rarity">${['normal','magic','rare'].map(r=>opt(r,r[0].toUpperCase()+r.slice(1),m.rarity===r)).join('')}</select></div>
@@ -120,7 +119,7 @@ function atlas(){
  <div class="notice">${ref(MAPS[m.tier-1],poeUrl(MAPS[m.tier-1]))}<br>${m.mods.length?m.mods.map(k=>MAP_MODS[k][0]).join(' · '):'No explicit modifiers'}<br>${mechanics.boxes} Strongboxes · ${mechanics.essences} Imprisoned Monsters · ${mechanics.shrines} Shrines<br>${price?'Each run costs '+price:'No currency cost'}</div>
  <div class="buttonrow artisanActions">${btn('Run Map','map-run','primary')}${btn('Apply Chaos Orb','map-roll','',m.rarity!=='rare')}${active?btn('Leave Area','stop','warn'):''}</div>
  </section><section class="panel">${panelTitle('Map Stats','◈',d.survival<.72?'<span class="tag failure">Likely defeat</span>':'')}${estimate(d)}</section>
- <section class="panel">${panelTitle('Atlas Passive Skill Tree','✧','<span class="tag">'+available+' available</span>')}<p class="summaryText">The first clear of a tier grants an Atlas point. Refunding an allocated passive consumes an Orb of Unmaking.</p><div class="atlasGrid">${nodes}</div></section>${livePanel()}${logPanel()}`;
+ ${atlasEffectsPanel()}${atlasTreePanel()}${livePanel()}${logPanel()}`;
 }
 function bossScreen(){
  if(!campaignDone())return lockedScreen('Pinnacle Bosses');
@@ -194,15 +193,26 @@ function stash(){
 }
 const views={campaign,atlas,bosses:bossScreen,forge,build:buildScreen,passives:passiveScreen,stash};
 const activeFocus=()=>document.activeElement && Object.entries(document.activeElement.dataset||{}).filter(([k])=>['action','value','map','scarab','selectItem','donor','treeClass','treeSearch','treeJewel'].includes(k));
-function update(preserveFocus=true){
+function update(preserveFocus=true,keepTree=false){
  const focus=preserveFocus?activeFocus():null;
- hidePassiveTooltip();
- treeRememberScroll();
- $('.shell').classList.toggle('tree-open',view==='passives');
+ if(!keepTree){
+  hidePassiveTooltip();
+  hideAtlasTooltip();
+  treeRememberScroll();
+  atlasRememberScroll();
+  $('.shell').classList.toggle('tree-open',view==='passives'||view==='atlas');
+ }
  renderShell();
- $('#screen').innerHTML=views[view]();
- renderLive();
- if(view==='passives')setupTreeView();
+ if(keepTree){
+  refreshTreeCounters();
+  $('#treeDetails').innerHTML=treeDetails();
+ }else{
+  $('#screen').innerHTML=views[view]();
+  renderLive();
+  if(view==='passives')setupTreeView();
+  else if(view==='atlas')setupAtlasView();
+  else treeScene=null;
+ }
  if(focus?.length){
   const match=[...document.querySelectorAll('button,select,input')].find(e=>!e.disabled&&focus.every(([key,value])=>e.dataset[key]===value));
   match?.focus({preventScroll:true});
@@ -237,14 +247,24 @@ document.addEventListener('click',event=>{
    if(!spend('flux'))error='Rerolling requires one Chaos Orb.';
    else state.map.mods=mapRoll(state.map.rarity);
    break;
-  case 'atlas-node':{
-   const node=ATLAS.find(a=>a[0]===value);
-   if(hasAtlas(value)){
-    if(spend('unmake'))state.atlas=state.atlas.filter(k=>k!==value);
-    else error='Requires an Orb of Unmaking.';
-   }
-   else if(node&&atlasPoints()>=node[2])state.atlas.push(value);
-   break;
+  case 'atlas-node':
+  case 'atlas-find':{
+   atlasSelect(value,action==='atlas-find');
+   if(button.closest('#atlasResults'))atlasView.query='';
+   refreshAtlasSelection();
+   const search=$('#atlasSearch');
+   if(!atlasView.query&&search?.value){search.value='';$('#atlasResults').innerHTML='';}
+   const node=[...$('#atlasNodes').querySelectorAll('button')].find(node=>node.dataset.value===value);
+   node?.focus({preventScroll:true});
+   if(action==='atlas-node'&&event.pointerType==='touch')showAtlasTooltip(node);
+   return;
+  }
+  case 'atlas-zoom':atlasZoom(value);return;
+  case 'atlas-allocate':
+  case 'atlas-refund':{
+   error=action==='atlas-allocate'?allocateAtlas(value):refundAtlas(value);
+   if(error){notify(error);return;}
+   save();renderLive();refreshAtlasCounters();refreshAtlasSelection();return;
   }
   case 'forge-item':selectedItem=value;setView('forge');break;
   case 'craft-tab':craftGroup=value;break;
@@ -379,6 +399,13 @@ document.addEventListener('change',event=>{
  afterAction();
 });
 document.addEventListener('input',event=>{
+ if(Object.hasOwn(event.target.dataset,'atlasSearch')){
+  hideAtlasTooltip();
+  atlasView.query=event.target.value;
+  $('#atlasResults').innerHTML=atlasSearchResults();
+  atlasPaint(atlasVisibleBounds());
+  return;
+ }
  if(!Object.hasOwn(event.target.dataset,'treeSearch'))return;
  hidePassiveTooltip();
  treeView.query=event.target.value;
@@ -386,16 +413,27 @@ document.addEventListener('input',event=>{
  treePaint(treeVisibleBounds());
 });
 document.addEventListener('keydown',event=>{
- if(event.key==='Escape')hidePassiveTooltip();
+ if(event.key==='Escape'){hidePassiveTooltip();hideAtlasTooltip();}
 });
 document.addEventListener('pointerdown',event=>{
  if(passiveTooltipAnchor&&!event.target.closest(passiveNodeSelector+', #passiveTooltip'))hidePassiveTooltip();
+ if(atlasTooltipAnchor&&!event.target.closest(atlasNodeSelector+', #atlasTooltip'))hideAtlasTooltip();
 });
 $('#passiveTooltip').addEventListener('pointerenter',()=>clearTimeout(passiveTooltipDismiss));
 $('#passiveTooltip').addEventListener('pointerleave',()=>{
  if(!passiveTooltipAnchor?.matches(':focus-visible'))queuePassiveTooltipDismiss();
 });
-window.addEventListener('resize',hidePassiveTooltip);
+$('#atlasTooltip').addEventListener('pointerenter',()=>clearTimeout(atlasTooltipDismiss));
+$('#atlasTooltip').addEventListener('pointerleave',()=>{
+ if(!atlasTooltipAnchor?.matches(':focus-visible'))queueAtlasTooltipDismiss();
+});
+window.addEventListener('resize',()=>{
+ hidePassiveTooltip();
+ hideAtlasTooltip();
+ const viewport=$('#treeViewport');
+ if(viewport)treeSchedulePaint(viewport);
+ if($('#atlasViewport'))atlasSchedulePaint();
+});
 const away=Math.min(28800,Math.max(0,(Date.now()-state.time)/1000));
 if(away>20&&state.active){
  const before=state.total;
@@ -409,7 +447,7 @@ setInterval(()=>{
  const now=Date.now(), elapsed=clamp((now-last)/1000,0,28800);
  last=now;
  if(state.active){
-  if(advance(elapsed)){save();lastSave=now;update();}
+  if(advance(elapsed)){save();lastSave=now;update(true,view==='passives');}
   else renderLive();
  }
  if(now-lastSave>5000){save();lastSave=now;}

@@ -25,6 +25,15 @@ tree_sheets = {
     "bg-2": "background-2.webp",
     "bg-3": "background-3.webp",
     "bg-4": "background-4.webp",
+    "atlasSkills": "atlas-skills.webp",
+    "atlasSkillsOff": "atlas-skills-disabled.webp",
+    "atlasMastery": "atlas-mastery.webp",
+    "atlasFrame": "atlas-frame.webp",
+    "atlasLine": "atlas-line.webp",
+    "atlasGroupBg": "atlas-group-background.webp",
+    "atlasMap-0": "atlas-map-0.webp",
+    "atlasMap-1": "atlas-map-1.webp",
+    "atlasMap-2": "atlas-map-2.webp",
 }
 tree_images = {
     key: "data:image/webp;base64," + b64encode((root / "assets" / "tree" / name).read_bytes()).decode("ascii")
@@ -38,9 +47,15 @@ parts = {
     "PASSIVE_TREE": (source / "passive-tree.js").read_text(encoding="utf-8"),
     "PASSIVE_ART": (source / "passive-art.js").read_text(encoding="utf-8"),
     "TREE_IMAGES": "const TREE_IMAGES=" + dumps(tree_images, separators=(",", ":")) + ";\n",
+    # The Atlas tree parts load before the engine: restoring a save at start-up
+    # already validates the Atlas tree against the official export.
+    "ATLAS_TREE": (source / "atlas-tree.js").read_text(encoding="utf-8"),
+    "ATLAS_ART": (source / "atlas-art.js").read_text(encoding="utf-8"),
+    "ATLAS_GRAPH": (source / "atlas-graph.js").read_text(encoding="utf-8"),
     "PASSIVES": (source / "passives.js").read_text(encoding="utf-8"),
     "ENGINE": (source / "engine.js").read_text(encoding="utf-8"),
     "PASSIVE_UI": (source / "passive-ui.js").read_text(encoding="utf-8"),
+    "ATLAS_UI": (source / "atlas-ui.js").read_text(encoding="utf-8"),
     "POB_IMPORT": (source / "pob-import.js").read_text(encoding="utf-8"),
     "UI": (source / "ui.js").read_text(encoding="utf-8"),
 }

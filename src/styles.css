@@ -41,16 +41,31 @@ dialog{width:min(530px,calc(100% - 30px));max-height:85vh;overflow:auto;border:1
  background:#0c1116}
 .treeViewport.is-panning{cursor:grabbing;user-select:none}.treeViewport:focus-visible{outline:2px solid var(--gold);outline-offset:-3px}
 .treeScale{position:relative;overflow:hidden;margin-inline:auto}.treeBoard{position:absolute;left:0;top:0;transform-origin:top left;isolation:isolate}
-#treeEdges{position:absolute;left:0;top:0;pointer-events:none;overflow:visible}#treeNodes{position:absolute;inset:0;pointer-events:none}
-#treeEdges path{fill:none;stroke:#5d6865;stroke-width:3.5;opacity:.6}
-#treeEdges .edge-allocated path{stroke:#f0c489;stroke-width:5;opacity:1}
-#treeEdges .edge-planned path{stroke:#d9a567;stroke-width:4.5;opacity:1;stroke-dasharray:16 12}
-#treeEdges .edge-idle use{opacity:.75}
+/* The Atlas backdrop is one square sheet of map art, centred on the start node
+   and sized in board units so the board transform scales it with the nodes. The
+   sheet has no alpha channel, so a radial mask fades its empty corners away. */
+.atlasDisc{position:absolute;background-repeat:no-repeat;background-size:100% 100%;opacity:.9;
+ -webkit-mask-image:radial-gradient(circle at center,#000 42%,rgba(0,0,0,.55) 50%,transparent 58%);
+ mask-image:radial-gradient(circle at center,#000 42%,rgba(0,0,0,.55) 50%,transparent 58%)}
+#treeEdges,#atlasEdges{position:absolute;left:0;top:0;pointer-events:none;overflow:visible}#treeNodes,#atlasNodes{position:absolute;inset:0;pointer-events:none}
+#treeEdges path,#atlasEdges path{fill:none;stroke:#5d6865;stroke-width:3.5;opacity:.6}
+#treeEdges .edge-allocated path,#atlasEdges .edge-allocated path{stroke:#f0c489;stroke-width:5;opacity:1}
+#treeEdges .edge-planned path,#atlasEdges .edge-planned path{stroke:#d9a567;stroke-width:4.5;opacity:1;stroke-dasharray:16 12}
+#treeEdges .edge-idle use,#atlasEdges .edge-idle use{opacity:.75}
 .treeNode{--hue:#8ca9b7;position:absolute;transform:translate(-50%,-50%);display:block;padding:0;border:0;background:transparent;border-radius:50%;pointer-events:auto;line-height:1}
 .treeNode .nodeIcon,.treeNode .nodeFrame{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background-repeat:no-repeat;pointer-events:none}
 .treeNode .nodeFrame{z-index:1}
 .treeNode .nodeSocketed{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:2;color:#8fd8c4;font-size:22px;text-shadow:0 0 8px #000}
 .treeNode.hue-int{--hue:#91bfed}.treeNode.hue-dexint{--hue:#bca4ea}.treeNode.hue-dex{--hue:#87c89b}.treeNode.hue-strdex{--hue:#cfb885}.treeNode.hue-str{--hue:#df9080}.treeNode.hue-strint{--hue:#e5a67c}.treeNode.hue-scion{--hue:#c4bba5}
+.treeNode.hue-atlas{--hue:#8fb0a6}
+/* A node this build does not simulate carries a badge sized to its own art, so
+   the answer is visible without opening the tooltip. The overview mode dots read
+   allocation state by colour, so there the mark is a dimmer dot instead. */
+.treeNode.is-unimplemented::before,.treeNode.is-partial::before{content:'';position:absolute;right:6%;bottom:6%;width:14%;height:14%;border-radius:50%;border:1px solid rgba(10,12,13,.9);z-index:3}
+.treeNode.is-unimplemented::before{background:rgba(184,104,88,.88)}
+.treeNode.is-partial::before{background:rgba(178,140,76,.88)}
+.treeBoard.is-overview .treeNode.is-unimplemented::before,.treeBoard.is-overview .treeNode.is-partial::before{display:none}
+.treeBoard.is-overview .treeNode.is-unimplemented:not(.is-allocated){opacity:.32}
 .treeNode small{position:absolute;top:calc(100% + 3px);left:50%;transform:translateX(-50%);padding:2px 4px;color:#e3ddd1;background:#172023c9;border-radius:3px;white-space:nowrap;pointer-events:none;font:700 12px var(--sans)}
 .treeNode.node-start small{color:var(--hue);font-size:13px}
 .treeBoard.is-overview .treeNode small{display:none}
@@ -76,12 +91,15 @@ dialog{width:min(530px,calc(100% - 30px));max-height:85vh;overflow:auto;border:1
 .treeDetails{min-width:0;padding:15px 13px;background:#1a1d1e;border-left:1px solid #323736;max-height:clamp(380px,62vh,690px);overflow:auto}
 .treeDetailHeader h2{color:#f2e7d6;font:700 22px/1.11 var(--serif);margin:7px 0 3px}
 .treeCopy,.treeEffectList,.treeReference{font-size:13px;color:#c2c7c4;margin:10px 0 0}
+.treeNote,.passiveTooltip .treeNote{border-top:1px solid #44413a;margin-top:10px;padding-top:6px;color:#c9a08c;font-size:12px}
+.treeNote em,.treeSources em{color:#dcb29f;font-style:normal}
 .treeEffectList{padding:0 0 0 16px;color:#e4d6bf}.treeEffectList li+li{margin-top:4px}
 .treeDetailActions{display:flex;flex-wrap:wrap;gap:6px;margin-top:13px}.treeDetailActions .btn{font-size:12px}
 .treeOptions{display:grid;gap:5px;margin-top:12px}.treeOption{text-align:left;padding:6px 7px;background:#202727;border:1px solid #465251;border-radius:4px;font-size:12px;line-height:1.35;color:#e0e2d9}.treeOption.selected{border-color:var(--gold);background:#302921;color:#f3d7ae}.treeOption small{display:block;font-size:10px}
 .treeDetails .meterList{margin-top:8px}.treeDetails .field{margin-top:10px}.treeDetails .field .summaryText{margin-top:6px}
 .treeFooter{display:flex;justify-content:space-between;gap:9px;align-items:center;border-top:1px solid #323736;background:#181c1c;padding:8px 12px;flex-wrap:wrap}
 .treeLegend{display:flex;gap:12px;flex-wrap:wrap;color:#c0c6c0;font-size:11px}.treeLegend i{display:inline-block;width:8px;height:8px;border:1px solid #829499;border-radius:50%;margin-right:3px}.treeLegend span:first-child i{background:#e7ae6e;border-color:#e7ae6e}.treeLegend span:nth-child(2) i{border-color:#a5d5bd}
+.treeLegend .legendUnimplemented i{background:#c2685c;border-color:#c2685c}.treeLegend .legendPartial i{background:#c8a15c;border-color:#c8a15c}
 .treeFooter small,.treeSources{font-size:11px;color:#acaeaa}.treeSources{margin-top:9px}
 @media(max-width:1260px){.shell.tree-open{grid-template-columns:184px minmax(0,1fr)}}
 @media(max-width:1030px){.shell.tree-open{grid-template-columns:155px minmax(0,1fr)}.treeLayout{grid-template-columns:minmax(0,1fr) 190px}.treeDetails{padding:12px 10px}}
