@@ -2459,6 +2459,21 @@ function highlightPobBuild(target){
 
 const $=s=>document.querySelector(s);
 const rectKeys=['spark','shift','gild','flux','exalt','divine','purge'];
+// Stash sections partition the existing currency keys by type. This is display
+// grouping only: every key in CURRENCY still appears in exactly one section.
+const STASH_CATEGORIES=[
+ ['Currencies','◈',['spark','shift','bind','gild','flux','chisel','purge','augment','chance','gem','dye','thread','regal','annul','vaal','exalt','divine','mirror','regret','unmake','scrap','compass','taintWeapon','taintArmour','fracture']],
+ ['Essences','◆',['essence']],
+ ['Fossils & Resonators','⟡',['fossil','resonator']],
+ ['Harvest','❋',['life']],
+ ['Catalysts','✣',['catalyst']],
+ ['Bestiary','◌',['imprint','split']],
+ ['Scarabs','✹',['scarabH','scarabF','scarabA']],
+ ['Influence & Eldritch','☽',['influence','hunter','awakener','eldritch','ember']],
+ ['Enchantments','♦',['temper','tailoring']],
+ ['Veiled Crafting','☁',['veil']],
+ ['Invitations','❄',['polaric','writhing','incandescent','screaming','maven']]
+];
 const roman=ROMAN;
 let view='campaign', selectedItem='weapon', craftGroup=RECIPE_GROUPS[0], selectedDonor='', stashFilter='All', tipTimer;
 const fmt=(n)=>Math.round(n).toLocaleString('en-US');
@@ -2649,11 +2664,18 @@ function buildScreen(){
  <section class="panel">${panelTitle('References','◉')}<p class="summaryText">PoEDB documents the item base types, currency effects, and Atlas mechanics used here. Clear times, passive skill values, and drop rates use this simulator’s model.</p><div class="buttonrow"><a class="btn subtle" href="https://poedb.tw/us/" target="_blank" rel="noopener noreferrer">PoEDB</a><a class="btn subtle" href="https://pathofbuilding.community/" target="_blank" rel="noopener noreferrer">Path of Building Community</a></div></section>`;
 }
 function stash(){
- const all=Object.keys(CURRENCY);
- const keys=stashFilter==='Owned'?all.filter(k=>amount(k)):all;
- return screenTitle('Stash','Browse currency, Scarabs, invitations, and equipment.')+
- `<section class="panel">${panelTitle('Currencies','◈',btn(stashFilter==='All'?'Show Owned':'Show All','stash-filter','small'))}<div class="stashGrid">${keys.map(cur).join('')}</div></section>
- <section class="panel">${panelTitle('Equipment','⚔','<span class="tag">'+state.bag.length+' / 42</span>')}${state.bag.length?`<div class="stageList">${state.bag.map(i=>`<button type="button" class="itemChoice" data-action="forge-item" data-value="${i.id}"><span class="itemIcon" aria-hidden="true">${SLOT[i.slot][1]}</span><span><strong class="rar-${i.rarity}">${revealName(i)}</strong><small>${rarityLabel(i)} · Item level ${i.ilvl}</small></span></button>`).join('')}</div>`:'<p class="summaryText">Equipment drops appear here after successful encounters.</p>'}</section>`;
+ const categorized=new Set(STASH_CATEGORIES.flatMap(([,,keys])=>keys));
+ const extras=Object.keys(CURRENCY).filter(k=>!categorized.has(k));
+ const sections=extras.length?[...STASH_CATEGORIES,['Other','◈',extras]]:STASH_CATEGORIES;
+ const currencySection=([name,symbol,keys])=>{
+  const shown=stashFilter==='Owned'?keys.filter(k=>amount(k)):keys;
+  const count=shown.length===keys.length?`${keys.length}`:`${shown.length} / ${keys.length}`;
+  return `<section class="panel">${panelTitle(name,symbol,`<span class="tag">${count}</span>`)}${shown.length?`<div class="stashGrid">${shown.map(cur).join('')}</div>`:'<p class="summaryText">Nothing here yet.</p>'}</section>`;
+ };
+ return screenTitle('Stash','Browse currencies, essences, fossils, Scarabs, invitations, and equipment.')+
+ `<div class="buttonrow">${btn(stashFilter==='All'?'Show Owned':'Show All','stash-filter','small')}</div>`+
+ sections.map(currencySection).join('')+
+ `<section class="panel">${panelTitle('Equipment','⚔','<span class="tag">'+state.bag.length+' / 42</span>')}${state.bag.length?`<div class="stageList">${state.bag.map(i=>`<button type="button" class="itemChoice" data-action="forge-item" data-value="${i.id}"><span class="itemIcon" aria-hidden="true">${SLOT[i.slot][1]}</span><span><strong class="rar-${i.rarity}">${revealName(i)}</strong><small>${rarityLabel(i)} · Item level ${i.ilvl}</small></span></button>`).join('')}</div>`:'<p class="summaryText">Equipment drops appear here after successful encounters.</p>'}</section>`;
 }
 const views={campaign,atlas,bosses:bossScreen,forge,build:buildScreen,passives:passiveScreen,stash};
 const activeFocus=element=>Object.entries(element?.dataset||{}).filter(([k])=>['action','value','map','scarab','selectItem','donor','treeSearch','treeJewel','atlasSearch'].includes(k));
