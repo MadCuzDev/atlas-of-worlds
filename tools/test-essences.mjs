@@ -5,10 +5,11 @@ import vm from 'node:vm';
 
 const files = ['passive-reference', 'passive-tree', 'atlas-tree', 'atlas-art', 'atlas-graph', 'passives', 'campaign', 'engine'];
 const engine = files.map(name => readFileSync(new URL(`../src/${name}.js`, import.meta.url), 'utf8')).join('\n');
+const gemsRef = readFileSync(new URL('../src/gems-reference.js', import.meta.url), 'utf8');
 function run(code, stored = null) {
   const storage = { value: stored, getItem() { return this.value; }, setItem(_key, value) { this.value = value; } };
   const context = vm.createContext({ assert, crypto: { randomUUID }, localStorage: storage });
-  vm.runInContext(`Math.random=()=>0.5;\n${engine}`, context);
+  vm.runInContext(`Math.random=()=>0.5;\n${engine}\n${gemsRef}`, context);
   return vm.runInContext(code, context);
 }
 

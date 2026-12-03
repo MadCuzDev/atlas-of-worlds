@@ -260,6 +260,7 @@ function migrate(x){
  }
  migrateCampaign(x);
  if(x.cash&&x.cash.essence){x.cash.essGreed7=(x.cash.essGreed7||0)+x.cash.essence;delete x.cash.essence;}
+ x = migrateGems(x);
  if(x.terminology===2)return x;
  for(const [k,to] of [['craft','spark'],['key','polaric'],['crest','flux']]){
   if(x.cash?.[k])x.cash[to]=(x.cash[to]||0)+x.cash[k];
@@ -282,15 +283,33 @@ function migrate(x){
  for(const item of Array.isArray(x.bag)?x.bag:[])fix(item);
  x.terminology=2;
  if(Array.isArray(x.log))x.log=[];
+ x = migrateGems(x);
  return x;
 }
 function starter(characterName,classId,scionUnlocked){
- const time=Date.now();
- return {v:1,terminology:2,characterName,scionUnlocked,time,act:0,clears:Array(10).fill(0),campaign:newCampaign(),mapWins:Array(17).fill(0),bossWins:Array(5).fill(0),level:1,xp:0,skills:'cleave',passiveTree:initialPassiveTree(classId),
+  const time=Date.now();
+  const s = {v:1,terminology:2,characterName,scionUnlocked,time,act:0,clears:Array(10).fill(0),campaign:newCampaign(),mapWins:Array(17).fill(0),bossWins:Array(5).fill(0),level:1,xp:0,skills:'cleave',passiveTree:initialPassiveTree(classId),gemVersion:1,activeGemId:null,
   cash:{spark:4,shift:2,bind:2,gild:1,flux:2,chisel:5,scrap:5},gear:Object.fromEntries(Object.keys(SLOT).map(slot=>[slot,makeItem(slot,1,'normal',true)])),
   bag:[makeItem('weapon',2),makeItem('body',2)],atlas:initialAtlasTree(),map:{tier:1,rarity:'normal',scarabs:[],quality:0,mods:[],repeat:true},active:null,
   log:[{text:'Act I available.',icon:'⚑',tone:'blue',time},{text:'Currency available in the Stash.',icon:'◈',tone:'gold',time}],total:0};
+  const cleaveGem = makeGem('cleave', 1, 0);
+  if (cleaveGem) {
+    cleaveGem.id = id();
+    const weapon = s.gear.weapon;
+    if (weapon && weapon.sockets > 0) {
+      weapon.gems = Array(weapon.sockets).fill(null);
+      for (let i = 0; i < weapon.sockets; i++) {
+        if (gemMatchesSocket('cleave', weapon.colors[i] || 'R')) {
+          weapon.gems[i] = cleaveGem;
+          s.activeGemId = cleaveGem.id;
+          break;
+        }
+      }
+    }
+  }
+  return s;
 }
+
 function validSave(x){
  const record=value=>value && typeof value==='object' && !Array.isArray(value);
  if(!record(x)||!validCharacterName(x.characterName)||typeof x.scionUnlocked!=='boolean')return false;
@@ -298,7 +317,9 @@ function validSave(x){
  const natural=(value,max=1e9)=>Number.isInteger(value)&&value>=0&&value<=max;
  const numericArray=(a,len)=>Array.isArray(a)&&a.length===len&&a.every(n=>natural(n));
  const mods=a=>Array.isArray(a)&&a.length<=8&&a.every(m=>record(m)&&Object.hasOwn(AFFIX,m.key)&&natural(m.tier,6)&&m.tier>0&&natural(m.value,1000)&&(!m.tag||['bench','fractured','implicit','veiled'].includes(m.tag))&&(!m.source||['Crusader','Hunter','Eater of Worlds','Searing Exarch'].includes(m.source)));
- const item=(i,slot=i?.slot)=>record(i)&&i.slot===slot&&Object.hasOwn(SLOT,slot)&&typeof i.id==='string'&&/^[a-z0-9-]{1,80}$/i.test(i.id)&&natural(i.ilvl,100)&&natural(i.base,3)&&['normal','magic','rare','relic'].includes(i.rarity)&&natural(i.quality,40)&&natural(i.sockets,6)&&natural(i.links,6)&&mods(i.mods)&&mods(i.implicit)&&Array.isArray(i.colors)&&i.colors.every(c=>['R','G','B','W'].includes(c))&&Array.isArray(i.locks)&&i.locks.every(l=>['pre','suf','attack','caster','multi'].includes(l))&&(!i.influence||['Crusader','Hunter','Crusader and Hunter'].includes(i.influence))&&(!i.enchant||['Tempering Orb','Tailoring Orb'].includes(i.enchant))&&(!i.imprint||(record(i.imprint)&&!i.imprint.imprint&&item(i.imprint,slot)))&&(!i.corrupt||i.corrupt===true);
+ const checkGem = g => g && typeof g==='object' && g.kind==='gem' && GEM_DATA[g.slug] && Number.isInteger(g.level) && g.level>=1 && g.level<=GEM_DATA[g.slug].mx && Number.isInteger(g.xp) && g.xp>=0 && typeof g.id==='string';
+  const checkGemColor = (g, colors, idx) => !g || (colors && colors[idx] && gemMatchesSocket(g.slug, colors[idx]));
+  const item=(i,slot=i?.slot)=>record(i)&&i.slot===slot&&Object.hasOwn(SLOT,slot)&&typeof i.id==='string'&&/^[a-z0-9-]{1,80}$/i.test(i.id)&&natural(i.ilvl,100)&&natural(i.base,3)&&['normal','magic','rare','relic'].includes(i.rarity)&&natural(i.quality,40)&&natural(i.sockets,6)&&natural(i.links,6)&&mods(i.mods)&&mods(i.implicit)&&Array.isArray(i.colors)&&i.colors.every(c=>['R','G','B','W'].includes(c))&&Array.isArray(i.locks)&&i.locks.every(l=>['pre','suf','attack','caster','multi'].includes(l))&&(!i.influence||['Crusader','Hunter','Crusader and Hunter'].includes(i.influence))&&(!i.enchant||['Tempering Orb','Tailoring Orb'].includes(i.enchant))&&(!i.imprint||(record(i.imprint)&&!i.imprint.imprint&&item(i.imprint,slot)))&&(!i.corrupt||i.corrupt===true)&&(!i.gems||(Array.isArray(i.gems)&&i.gems.length===i.sockets&&i.gems.every((g,idx)=>!g||(checkGem(g)&&checkGemColor(g,i.colors,idx)))));
  const map=m=>record(m)&&natural(m.tier,17)&&m.tier>=1&&['normal','magic','rare'].includes(m.rarity)&&Array.isArray(m.scarabs)&&m.scarabs.every(k=>SCARABS.some(s=>s[0]===k))&&new Set(m.scarabs).size===m.scarabs.length&&natural(m.quality,20)&&Array.isArray(m.mods)&&m.mods.every(k=>Object.hasOwn(MAP_MODS,k))&&typeof m.repeat==='boolean';
  const encounter=e=>{
   if(!record(e)||!Number.isFinite(e.elapsed)||e.elapsed<0)return false;
@@ -391,6 +412,12 @@ function itemDescription(item){return [
  item.corrupt?'Corrupted':'',
  item.mirrored?'Mirrored':''
  ].filter(Boolean).join(' · ');}
+
+function computeGemStats() {
+  const active = getActiveSkillGem();
+  if (!active) return { dmgEff: 1, flatDmg: 0, speedMod: 1, gem: null };
+  return { ...gemDpsContribution(active), gem: active.gem, slug: active.gem.slug };
+}
 function build(gear=state.gear,tree=state.passiveTree){
  const {values:p,keystones}=passiveTotals(tree);
  const mod=key=>p[key]||0;
@@ -432,7 +459,7 @@ function build(gear=state.gear,tree=state.passiveTree){
    if(affix.key==='ward'&&item.slot==='helmet')helmetES+=affix.value;
   }
  }
- const level=state.level, skill=SKILLS[state.skills];
+ const level=state.level;
  const bandit=banditOutcome(state);
  const ci=keystones.has('ci'), blood=keystones.has('blood'), iron=keystones.has('iron'), acrobatics=keystones.has('acrobatics');
  const resolute=keystones.has('resolute'), precise=keystones.has('precise');
@@ -453,7 +480,13 @@ function build(gear=state.gear,tree=state.passiveTree){
  const attackMore=precise&&accuracy>life?1+keystoneValues.preciseDamage/100:1;
  const lifeCost=blood?7:0;
  const stunLoss=unwavering?0:.04*(1-clamp(mod('avoidStun')/100,0,1))/(1+mod('stunThreshold')/100);
- const attackBase=life>lifeCost?power*speed*increased*(1+support)*skill[2]*attackMore*(1-stunLoss):0;
+
+  const gemStats = computeGemStats();
+  const gemDmgEff = gemStats.dmgEff || 1;
+  const gemFlatDmg = gemStats.flatDmg || 0;
+  const gemSpeedMod = gemStats.speedMod || 1;
+  const gemEhpMult = 1.0;
+ const attackBase=life>lifeCost?power*speed*increased*(1+support)*gemDmgEff*gemSpeedMod*attackMore*(1-stunLoss):0;
  const extraFullLifeCrit=crit?Math.min(1-crit,.05*mod('fullLifeCrit')/100):0;
  const dps=attackBase*hit*(1+(crit+extraFullLifeCrit*.15)*(critMulti-1));
  const dpsUnique=attackBase*uniqueHit*(1+(crit+extraFullLifeCrit*.025)*(critMulti+mod('uniqueMulti')/100-1));
@@ -487,8 +520,8 @@ function build(gear=state.gear,tree=state.passiveTree){
  const chaos=ci?0:.06*(1+resistPenalty/100)/life;
  const damageRate=((physical+elemental)/(life+energyShield)+chaos)*(1-Math.min(.30,mod('extraCritReduction')/100)*.10);
  const armourMovement=mod('ignoreArmourMovement')||!BASES.body[gear.body.base].armour||gear.body.rarity==='relic'?1:1.035;
- const clearTimeFactor=armourMovement*(mod('extraStrike')&&state.skills==='volley'?.94:1)*(1-mod('undamagedMovement')*.004)/(bandit==='kraityn'?1.08:1);
- const ehp=recovery*(1+socketGuard)*skill[3]/damageRate;
+ const clearTimeFactor=armourMovement*(1-mod('undamagedMovement')*.004)/(bandit==='kraityn'?1.08:1);
+ const ehp=recovery*(1+socketGuard)*gemEhpMult/damageRate;
  return {dps,dpsUnique,ehp,power,speed,crit,critMulti,life,energyShield,armour,reduction,resistance,recovery,support,loot:a.loot/100,
   strength,dexterity,intelligence,hit,accuracy,evasion,evade,suppression,spellDodge,clearTimeFactor};
 }
@@ -536,7 +569,7 @@ function encounterData(mode,index,m=state.map,stats=build(),stageNum){
  const shrineEffect=activeMap?atlasEffects().shrineEffect:1;
  const dps=(uniqueBoss?stats.dpsUnique:stats.dps)*(1+shrines*.07*shrineEffect);
  const ehp=stats.ehp*(1+shrines*.045*shrineEffect);
- const time=clamp(hp/dps,floor,typical*12)*(1-SKILLS[state.skills][4])*(uniqueBoss?1:stats.clearTimeFactor);
+ const time=clamp(hp/dps,floor,typical*12)*(uniqueBoss?1:stats.clearTimeFactor);
  const survival=dps>0?ehp/(pressure*Math.max(1,(time/typical)**.57)):0;
  return {name,area,hp,pressure,reward,stage,time,survival,dps,ehp,campaignArea};
 }
@@ -874,4 +907,241 @@ function craft(item,index,donor){
  log(r.name+' · '+revealName(item)+'.','⚒','gold');
  return '';
 }
+
+// Gem system
+const GEM_COLOR_MAP = { R: 'R', G: 'G', B: 'B', X: 'W' };
+
+function gemColor(slug) {
+  const g = GEM_DATA[slug];
+  return g ? GEM_COLOR_MAP[g.c] : 'W';
+}
+
+function gemMatchesSocket(gemSlug, socketColor) {
+  if (socketColor === 'W') return true;
+  const gc = gemColor(gemSlug);
+  return gc === socketColor || gc === 'W';
+}
+
+function makeGem(slug, level = 1, xp = 0) {
+  if (typeof GEM_DATA === 'undefined') return null;
+  const data = GEM_DATA[slug];
+  if (!data) return null;
+  const clamped = clamp(level, 1, data.mx);
+  return { kind: 'gem', slug, level: clamped, xp: Math.max(0, xp) };
+}
+
+function gemXpForLevel(slug, level) {
+  if (typeof GEM_DATA === 'undefined') return 0;
+  const data = GEM_DATA[slug];
+  if (!data) return 0;
+  const idx = clamp(level, 1, data.mx) - 1;
+  const row = data.rows[idx];
+  if (!row) return 0;
+  const xpCol = data.cols.indexOf('xp');
+  return xpCol >= 0 ? (row[xpCol] || 0) : 0;
+}
+
+function gemLevelFromXp(slug, xp) {
+  if (typeof GEM_DATA === 'undefined') return 1;
+  const data = GEM_DATA[slug];
+  if (!data) return 1;
+  for (let i = 0; i < data.rows.length; i++) {
+    const row = data.rows[i];
+    const xpCol = data.cols.indexOf('xp');
+    const need = xpCol >= 0 ? (row[xpCol] || 0) : Infinity;
+    if (xp < need) return Math.max(1, i);
+  }
+  return data.mx;
+}
+
+function gemCanLevel(slug, level) {
+  if (typeof GEM_DATA === 'undefined') return false;
+  const data = GEM_DATA[slug];
+  return data && level < data.mx;
+}
+
+function addGemXp(gem, amount) {
+  if (!gem || gem.kind !== 'gem') return;
+  gem.xp += amount;
+  const data = GEM_DATA[gem.slug];
+  if (!data) return;
+  while (gemCanLevel(gem.slug, gem.level)) {
+    const need = gemXpForLevel(gem.slug, gem.level + 1);
+    if (gem.xp < need) break;
+    gem.level++;
+    log('Your ' + data.n + ' gem is now level ' + gem.level + '.', '✚', 'green');
+  }
+  if (gem.level > data.mx) gem.level = data.mx;
+}
+
+function gemAtLevel(slug, level) {
+  if (typeof GEM_DATA === 'undefined') return null;
+  return gemAt(slug, level);
+}
+
+function getSocketedGems() {
+  const out = [];
+  for (const item of Object.values(state.gear)) {
+    if (!item.sockets || !item.colors) continue;
+    for (let i = 0; i < item.sockets; i++) {
+      const gem = item.gems?.[i];
+      if (gem) out.push({ item, slot: item.slot, socket: i, gem });
+    }
+  }
+  for (const item of state.bag) {
+    if (!item.sockets || !item.colors) continue;
+    for (let i = 0; i < item.sockets; i++) {
+      const gem = item.gems?.[i];
+      if (gem) out.push({ item, slot: 'bag', socket: i, gem });
+    }
+  }
+  return out;
+}
+
+function getActiveSkillGem() {
+  if (state.activeGemId) {
+    for (const entry of getSocketedGems()) {
+      if (entry.gem.id === state.activeGemId) return entry;
+    }
+  }
+  const socketed = getSocketedGems().filter(e => {
+    const g = GEM_DATA[e.gem.slug];
+    return g && g.t.some(t => ['Attack', 'Spell', 'Projectile', 'AoE', 'Melee', 'Strike', 'Slam', 'Bow', 'Fire', 'Cold', 'Lightning', 'Chaos', 'Duration', 'Vaal'].includes(t));
+  });
+  return socketed[0] || null;
+}
+
+function gemDpsContribution(gemEntry) {
+  const { gem } = gemEntry;
+  const data = GEM_DATA[gem.slug];
+  if (!data) return { dmgEff: 1, flatDmg: 0, speedMod: 1 };
+  const g = gemAt(gem.slug, gem.level);
+  if (!g) return { dmgEff: 1, flatDmg: 0, speedMod: 1 };
+  let dmgEff = 1;
+  const dmgEffCol = data.cols.indexOf('dmgEff');
+  if (dmgEffCol >= 0 && g.dmgEff != null) dmgEff = g.dmgEff / 100;
+  const dmgLoCol = data.cols.indexOf('dmgLo');
+  const dmgHiCol = data.cols.indexOf('dmgHi');
+  let flatDmg = 0;
+  if (dmgLoCol >= 0 && dmgHiCol >= 0 && g.dmgLo != null && g.dmgHi != null) {
+    flatDmg = (g.dmgLo + g.dmgHi) / 2;
+  }
+  let speedMod = 1;
+  const aspdCol = data.cols.indexOf('aspd_or_cd');
+  if (aspdCol >= 0 && g.aspd_or_cd != null) {
+    if (data.t.includes('Spell')) {
+      speedMod = 1 / (g.aspd_or_cd / 1000);
+    } else {
+      speedMod = g.aspd_or_cd / 100;
+    }
+  }
+  return { dmgEff, flatDmg, speedMod };
+}
+
+const GEMS_GLOBAL_SCALING = 1.0;
+
+function migrateGems(x) {
+  if (!x) return x;
+  if (x.gemVersion === 1) return x;
+  if (typeof GEM_DATA === 'undefined') return x; // GEM_DATA not loaded yet
+  for (const item of Object.values(x.gear || {})) {
+    if (item.gems) {
+      item.gems = item.gems.map(g => g && g.kind === 'gem' ? { ...g, id: g.id || id() } : null);
+    }
+  }
+  for (const item of x.bag || []) {
+    if (item.gems) {
+      item.gems = item.gems.map(g => g && g.kind === 'gem' ? { ...g, id: g.id || id() } : null);
+    }
+  }
+  const oldSkill = x.skills;
+  if (oldSkill && SKILLS[oldSkill]) {
+    const mapping = {
+      cleave: 'cleave',
+      volley: 'heavy_strike',
+      ward: 'glacial_hammer',
+      curse: 'glacial_hammer'
+    };
+    const slug = mapping[oldSkill] || 'cleave';
+    const starterGem = makeGem(slug, 1, 0);
+    if (starterGem) {
+      starterGem.id = id();
+      const weapon = x.gear.weapon;
+      if (weapon && weapon.sockets > 0) {
+        weapon.gems = weapon.gems || Array(weapon.sockets).fill(null);
+        for (let i = 0; i < weapon.sockets; i++) {
+          if (!weapon.gems[i] && gemMatchesSocket(slug, weapon.colors[i] || 'R')) {
+            weapon.gems[i] = starterGem;
+            x.activeGemId = starterGem.id;
+            break;
+          }
+        }
+      }
+    }
+  }
+  x.gemVersion = 1;
+  return x;
+}
+
+function socketGem(item, socketIndex, gem) {
+  if (!item || socketIndex < 0 || socketIndex >= (item.sockets || 0)) return 'Invalid socket.';
+  if (!gem || gem.kind !== 'gem') return 'Not a gem.';
+  if (!gemMatchesSocket(gem.slug, item.colors[socketIndex])) return 'Gem color does not match socket.';
+  item.gems = item.gems || Array(item.sockets).fill(null);
+  if (item.gems[socketIndex]) return 'Socket already occupied.';
+  item.gems[socketIndex] = { ...gem, id: gem.id || id() };
+  return '';
+}
+
+function unsocketGem(item, socketIndex) {
+  if (!item || !item.gems || socketIndex < 0 || socketIndex >= item.gems.length) return null;
+  const gem = item.gems[socketIndex];
+  if (!gem) return null;
+  item.gems[socketIndex] = null;
+  if (state.activeGemId === gem.id) state.activeGemId = null;
+  return gem;
+}
+
+function setActiveGem(gemId) {
+  const found = getSocketedGems().find(e => e.gem.id === gemId);
+  if (!found) return 'Gem not found in any socket.';
+  state.activeGemId = gemId;
+  return '';
+}
+
+function awardGemXpFromKill(monsterLevel) {
+  const baseXp = 5 + Math.floor(monsterLevel / 2);
+  for (const entry of getSocketedGems()) {
+    addGemXp(entry.gem, baseXp);
+  }
+}
+
+function gemTooltip(gem) {
+  if (!gem || gem.kind !== 'gem') return '';
+  const data = GEM_DATA[gem.slug];
+  if (!data) return '';
+  const g = gemAt(gem.slug, gem.level);
+  let lines = [data.n + ' (Level ' + gem.level + ')', 'Color: ' + data.c, 'XP: ' + gem.xp + '/' + (gemXpForLevel(gem.slug, gem.level + 1) || 'Max')];
+  for (const col of data.cols) {
+    if (col === 'lvl' || col === 'req' || col === 'xp') continue;
+    const val = g[col];
+    if (val != null) lines.push(col + ': ' + val);
+  }
+  return lines.join('\n');
+}
+
+function gemItemDescription(gem) {
+  if (!gem || gem.kind !== 'gem') return '';
+  const data = GEM_DATA[gem.slug];
+  if (!data) return '';
+  return data.n + ' · Level ' + gem.level + ' · ' + gem.xp + ' XP';
+}
 let state=restore();
+
+function initGems() {
+  if (state && typeof GEM_DATA !== 'undefined' && state.gemVersion !== 1) {
+    state = migrateGems(state);
+    save();
+  }
+}
+

@@ -60,6 +60,8 @@ parts = {
     "ATLAS_UI": (source / "atlas-ui.js").read_text(encoding="utf-8"),
     "POB_IMPORT": (source / "pob-import.js").read_text(encoding="utf-8"),
     "UI": (source / "ui.js").read_text(encoding="utf-8"),
+    "GEMS_REFERENCE": (source / "gems-reference.js").read_text(encoding="utf-8"),
+    "GEMS": (source / "gems.js").read_text(encoding="utf-8"),
 }
 
 for name, content in parts.items():
