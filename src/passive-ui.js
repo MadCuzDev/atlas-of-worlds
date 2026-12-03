@@ -351,7 +351,16 @@ function createTreeScene(nodes){
 }
 function treeBackgroundLayer(element,backgrounds,prefix){
  return treeLayer(element,backgrounds,treeGroupInView,
-  g=>'<use href="#'+prefix+g.i+'" x="'+g.x+'" y="'+g.y+'" width="'+g.w+'" height="'+g.h+'"/>');
+  g=>{
+   const use='<use href="#'+prefix+g.i+'"';
+   if(!g.half)return use+' x="'+g.x+'" y="'+g.y+'" width="'+g.w+'" height="'+g.h+'"/>';
+   // GGG marks these sprites as half images: the official tree draws the sprite
+   // above the group centre and a rotated copy below it, making a full circle.
+   const half=g.w/2,cx=g.x+g.w/2,cy=g.y+g.h/2;
+   const top=use+' x="'+g.x+'" y="'+(cy-half)+'" width="'+g.w+'" height="'+half+'"/>';
+   const bottom=top.replace('/>',' transform="rotate(180 '+cx+' '+cy+')"/>');
+   return '<g>'+top+bottom+'</g>';
+  });
 }
 function treeEdgeLayers(element,connections,{usedNodes,onRoute,art,overview},prefix){
  const groups={allocated:[],planned:[],idle:[]};

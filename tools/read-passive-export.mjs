@@ -378,7 +378,11 @@ for (const group of Object.values(source.groups)) {
   const rect = groupSheet.coords[group.background.image];
   if (!rect) throw new Error('Missing group background ' + group.background.image);
   const [x, y] = px([group.x, group.y]);
-  groupBackgrounds.push({ i: group.background.image, x: Math.round(x - rect.w / 2), y: Math.round(y - rect.h / 2), w: rect.w, h: rect.h });
+  // GGG flags half images: the official tree draws the sprite above the group
+  // centre and a rotated copy below it. Record the full circle's bounds and the
+  const half = Boolean(group.background.isHalfImage);
+  const height = half ? rect.w : rect.h;
+  groupBackgrounds.push({ i: group.background.image, x: Math.round(x - rect.w / 2), y: Math.round(y - height / 2), w: rect.w, h: height, ...(half ? { half: true } : {}) });
 }
 const bgLevels = ZOOM_LEVELS.map(zoom => {
   const sheet = source.sprites.background[String(zoom)];
