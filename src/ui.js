@@ -229,7 +229,7 @@ function buildScreen(){
  `<section class="panel">${panelTitle('Active Skill Gems','⚔')}${gemPanelBody()}</section>
  <section class="panel">${panelTitle('Passive Skill Tree','✧','<span class="tag">'+points+' available</span>')}<p class="summaryText">${PASSIVE_CLASSES[state.passiveTree.classId].name} · ${state.passiveTree.allocated.length} allocated</p>${btn('Open Passive Skill Tree','nav','primary',false,'passives')}</section>
  <section class="panel">${panelTitle('Attributes','◈')}${meter([['Strength',fmt(b.strength)],['Dexterity',fmt(b.dexterity)],['Intelligence',fmt(b.intelligence)]])}</section>
- <div class="grid2"><section class="panel">${panelTitle('Offense','⚔')}${meter([['Effective DPS',fmt(b.dps)],['Physical Damage',fmt(b.power)],['Accuracy Rating',fmt(b.accuracy)],['Chance to Hit',pct(b.hit)],['Chance to Hit Unique Enemies',pct(b.uniqueHit)],[b.casts?'Casts per second':'Attacks per second',decimal(b.speed,2)],['Critical chance',pct(b.crit)],['Critical multiplier',pct(b.critMulti)],['Socket link multiplier',pct(1+b.support)]])}</section><section class="panel">${panelTitle('Defense','◈')}${meter([['Effective HP',fmt(b.ehp)],['Maximum Life',fmt(b.life)],['Energy Shield',fmt(b.energyShield)],['Armour',fmt(b.armour)],['Evasion Rating',fmt(b.evasion)],['Chance to Evade',pct(b.evade)],['Spell Suppression',pct(b.suppression)],['Spell Dodge',pct(b.spellDodge)],['Physical damage reduction',pct(b.reduction)],['Elemental resistance',pct(b.resistance)],['Chaos resistance',pct(b.chaosResist)],['Increased Item Rarity',pct(b.loot)]])}</section></div>
+ <div class="grid2"><section class="panel">${panelTitle('Offense','⚔')}${meter([['Skill',b.gemName?b.gemName+' · gem level '+b.gemLevel+(b.gemBlocked.length?' · needs '+b.gemBlocked.join(', '):''):'None socketed'],['Effective DPS',fmt(b.dps)],['Physical Damage',fmt(b.power)],['Accuracy Rating',fmt(b.accuracy)],['Chance to Hit',pct(b.hit)],['Chance to Hit Unique Enemies',pct(b.uniqueHit)],[b.casts?'Casts per second':'Attacks per second',decimal(b.speed,2)],['Critical chance',pct(b.crit)],['Critical multiplier',pct(b.critMulti)],['Socket link multiplier',pct(1+b.support)]])}</section><section class="panel">${panelTitle('Defense','◈')}${meter([['Effective HP',fmt(b.ehp)],['Maximum Life',fmt(b.life)],['Energy Shield',fmt(b.energyShield)],['Armour',fmt(b.armour)],['Evasion Rating',fmt(b.evasion)],['Chance to Evade',pct(b.evade)],['Spell Suppression',pct(b.suppression)],['Spell Dodge',pct(b.spellDodge)],['Physical damage reduction',pct(b.reduction)],['Elemental resistance',pct(b.resistance)],['Chaos resistance',pct(b.chaosResist)],['Increased Item Rarity',pct(b.loot)]])}</section></div>
 <section class="panel">${panelTitle('Resource','✧')}${meter([['Maximum Mana',fmt(b.mana)],['Mana regeneration',decimal(b.manaRegen,1)+' per second'],['Active gem mana cost',fmt(b.manaCost)],['Mana cost of casting',decimal(b.manaCost*b.speed,1)+' per second'],['Mana regeneration covers',b.manaRegen>=b.manaCost*b.speed?'full cost':pct(b.manaCost>0?b.manaRegen/(b.manaCost*b.speed):1)]])}</section>
  <section class="panel">${panelTitle('References','◉')}<p class="summaryText">PoEDB documents the item base types, currency effects, and Atlas mechanics used here. Clear times, passive skill values, and drop rates use this simulator’s model.</p><div class="buttonrow"><a class="btn subtle" href="https://poedb.tw/us/" target="_blank" rel="noopener noreferrer">PoEDB</a><a class="btn subtle" href="https://pathofbuilding.community/" target="_blank" rel="noopener noreferrer">Path of Building Community</a></div></section>`;
 }
@@ -308,13 +308,19 @@ function gemSocketRef(value){
  const item=findGemHostItem(String(value).slice(0,hash)),socket=Number(String(value).slice(hash+1));
  return item&&Number.isInteger(socket)&&socket>=0&&socket<(item.sockets||0)?{item,socket}:null;
 }
+function gemRequirementText(need){
+ return need?[need.level?'Lvl '+need.level:'',need.str?need.str+' Str':'',need.dex?need.dex+' Dex':'',need.int?need.int+' Int':''].filter(Boolean).join(' · '):'';
+}
 function gemPanelBody(){
  const socketed=getSocketedGems();
+ // Every gem is measured against this character once, not once per row.
+ const who=gemCharacter();
  const rows=socketed.map(({item,slot,socket,gem})=>{
   const d=GEM_DATA[gem.slug];if(!d)return '';
   const icon=gemIcon(gem.slug),active=state.activeGemId===gem.id,next=gemXpForLevel(gem.slug,gem.level+1);
   const desc=gemDescription(gem.slug);
-  return `<div class="gemRow${active?' active':''}">${icon?`<img class="gemicon" src="${icon}" alt="">`:''}<span><strong>${d.n}</strong><small>Lvl ${gem.level} · ${slot} socket ${socket+1} (${GEM_SOCKET_NAMES[item.colors[socket]]||item.colors[socket]}) · ${next?gem.xp+' / '+next+' XP':gem.xp+' XP'}${d.c==='X'?' · colourless':(gemMatchesSocket(gem.slug,item.colors[socket])?'':' · off-colour')}</small>${desc?`<small class="gemDesc">${desc}</small>`:''}</span><span class="buttonrow gemActions">${active?'<span class="tag">Active</span>':btn('Set Active','gem-activate','primary',false,gem.id)}${btn('Remove','gem-remove','warn',false,item.id+'#'+socket)}</span></div>`;
+  const need=gemRequirements(gem.slug,gem.level),unmet=gemUnmet(gem,who),wants=gemRequirementText(need);
+  return `<div class="gemRow${active?' active':''}${unmet.length?' blocked':''}">${icon?`<img class="gemicon" src="${icon}" alt="">`:''}<span><strong>${d.n}</strong><small>Lvl ${gem.level} · ${slot} socket ${socket+1} (${GEM_SOCKET_NAMES[item.colors[socket]]||item.colors[socket]}) · ${next?gem.xp+' / '+next+' XP':gem.xp+' XP'}${d.c==='X'?' · colourless':(gemMatchesSocket(gem.slug,item.colors[socket])?'':' · off-colour')}${wants?' · wants '+wants:''}</small>${unmet.length?`<small class="gemWarn">You still need ${unmet.join(', ')} to use this gem. It is socketed but does nothing.</small>`:''}${desc?`<small class="gemDesc">${desc}</small>`:''}</span><span class="buttonrow gemActions">${unmet.length?'<span class="tag failure">Cannot be used</span>':(active?'<span class="tag">Active</span>':btn('Set Active','gem-activate','primary',false,gem.id))}${btn('Remove','gem-remove','warn',false,item.id+'#'+socket)}</span></div>`;
  }).join('');
  const empty=[];
  for(const item of [...Object.values(state.gear),...state.bag]){
@@ -326,7 +332,7 @@ function gemPanelBody(){
  }
  return `<div class="gemList">${rows||'<p class="notice">No gems socketed yet. Use a socket below to choose any of the '+Object.keys(GEM_DATA).length+' PoEDB skill gems.</p>'}</div>`+
   (empty.length?`<div class="grid2 gemSocketGrid">${empty.join('')}</div>`:'')+
-    '<p class="notice">The active gem powers your damage. Any gem fits any socket colour · the colour is only a hint about the stats a gem wants. Gems gain XP from runs. Removing a gem destroys it.</p>'+
+    '<p class="notice">The active gem powers your damage. Any gem fits any socket colour · the colour is only a hint about the stats a gem wants. A gem whose requirements you do not meet stays socketed but does nothing until you grow into it. Gems gain XP from runs. Removing a gem destroys it.</p>'+
   `<p class="notice">Legacy stance skills (kept for save compatibility):</p><div class="grid2">${Object.entries(SKILLS).map(([k,[name,desc]])=>`<button type="button" class="stageBtn ${k===state.skills?'active':''}" data-action="skill" data-value="${k}" aria-pressed="${k===state.skills}"><span><strong>${name}</strong><small>${desc}</small></span></button>`).join('')}</div>`;
 }
 function gemPickerDialog(){
@@ -341,10 +347,15 @@ function gemPickerResults(){
  if(!gemPicker)return '';
  const color=gemPicker.item.colors[gemPicker.socket],query=gemPicker.query.trim().toLowerCase();
    const hits=Object.entries(GEM_DATA).filter(([slug,d])=>!query||(d.n+' '+slug+' '+d.t.join(' ')).toLowerCase().includes(query));
-   const matches=hits.sort((a,b)=>((gemMatchesSocket(a[0],color)?0:1)-(gemMatchesSocket(b[0],color)?0:1))||a[1].n.localeCompare(b[1].n));
+   // Measured once: 564 rows must not each call build().
+   const who=gemCharacter();
+   // Gems this character can actually use come first, then the colour matches, then by name.
+   const rank=slug=>(gemUnmet(makeGem(slug,GEM_DATA[slug].l),who).length?2:0)+(gemMatchesSocket(slug,color)?0:1);
+   const matches=hits.sort((a,b)=>(rank(a[0])-rank(b[0]))||a[1].n.localeCompare(b[1].n));
  const rows=matches.slice(0,GEM_PICKER_CAP).map(([slug,d])=>{
   const icon=gemIcon(slug),desc=gemDescription(slug);
-  return `<button type="button" class="gemRow gemPick" data-action="gem-socket" data-value="${slug}">${icon?`<img class="gemicon" src="${icon}" alt="">`:''}<span><strong>${d.n}</strong><small>Lvl ${d.l} · ${d.c==='X'?'Colourless':GEM_SOCKET_NAMES[d.c]||d.c}${gemMatchesSocket(slug,color)?'':' · off-colour'} · ${d.t.join(', ')}</small>${desc?`<small class="gemDesc">${desc.length>140?desc.slice(0,140)+'…':desc}</small>`:''}</span></button>`;
+  const need=gemRequirements(slug,d.l),unmet=gemUnmet(makeGem(slug,d.l),who),wants=gemRequirementText(need);
+  return `<button type="button" class="gemRow gemPick${unmet.length?' blocked':''}" data-action="gem-socket" data-value="${slug}">${icon?`<img class="gemicon" src="${icon}" alt="">`:''}<span><strong>${d.n}</strong><small>Lvl ${d.l} · ${d.c==='X'?'Colourless':GEM_SOCKET_NAMES[d.c]||d.c}${gemMatchesSocket(slug,color)?'':' · off-colour'} · ${d.t.join(', ')}${wants?' · wants '+wants:''}</small>${unmet.length?`<small class="gemWarn">You need ${unmet.join(', ')} to use it.</small>`:''}${desc?`<small class="gemDesc">${desc.length>140?desc.slice(0,140)+'…':desc}</small>`:''}</span></button>`;
  }).join('');
  return `<p class="notice">${matches.length} matching gem${matches.length===1?'':'s'}${matches.length>GEM_PICKER_CAP?' · showing the first '+GEM_PICKER_CAP:''}</p>`+(rows||'<p class="notice">No gems match this search.</p>');
 }

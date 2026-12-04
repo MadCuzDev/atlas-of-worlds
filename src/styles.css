@@ -150,4 +150,8 @@ dialog{width:min(530px,calc(100% - 30px));max-height:85vh;overflow:auto;border:1
 .gemRow{border:1px solid #343a39;background:#202425;border-radius:6px;min-width:0;padding:9px;text-align:left;display:flex;align-items:center;gap:9px;color:inherit}
 button.gemRow:hover:enabled{border-color:#a47c52;background:#2b2923}.gemRow.active{border-color:#9a704c;background:#2c251e}
 .gemRow strong{font-size:13px;display:block;color:inherit}.gemRow small{display:block;font-size:11px}.gemRow .gemDesc{color:var(--muted);margin-top:2px}
+/* A gem the character has not grown into is socketed but grants nothing, so it reads as
+   blocked rather than selected: amber text, red edge, and the reason is always spelled out. */
+.gemRow .gemWarn{color:#e09589;margin-top:2px}.gemRow.blocked{border-color:#573832;background:#231f1e}
+.gemRow .tag.failure{color:#e09589;border-color:#573832;background:#352624}
 .gemicon{width:34px;height:34px;border-radius:4px;image-rendering:pixelated;flex:none}.gemActions{margin:0 0 0 auto;align-items:center;gap:6px}

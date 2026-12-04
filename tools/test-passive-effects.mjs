@@ -22,7 +22,13 @@ const results = vm.runInContext(`
   state = starter('Tester','marauder',false);
   const gear = state.gear;
   const empty = {classId:'marauder',allocated:[],masteries:{},socketed:{},jewels:[],refundsSpent:0};
-  const tree = (ids=[], masteries={}) => ({...empty, classId:'marauder', allocated:[...ids], masteries});
+  // Gems carry requirements now, and this probe deliberately allocates nothing, so it would be
+  // measured with a gem the character cannot use and every gem-driven difference would vanish.
+  // baseline is a fixed set of pure attribute nodes (filled just below, before any build runs)
+  // that lets a level 20 gem be used. It is identical on both sides of every pair, so no
+  // differential can be biased by it.
+  const baseline = [];
+  const tree = (ids=[], masteries={}) => ({...empty, classId:'marauder', allocated:[...new Set([...baseline, ...ids])], masteries});
 
   // A single source for one stat key: a node, or a Mastery effect, that carries that key
   // plus nothing that touches the number being measured (ignore lists the keys proven not
@@ -49,17 +55,40 @@ const results = vm.runInContext(`
   // Same source, measured again against whatever gem is equipped right now.
   const apply = s => build(gear, tree(s.ids, s.masteries));
 
+  // Gems carry requirements now, and this probe deliberately allocates nothing, so it would
+  // otherwise be measured with a gem the character cannot use and every gem-driven difference
+  // would vanish. Two fixes, both constant across every pair so no differential can be biased:
+  // the character is grown to the level cap, and it wears a fixed baseline of the largest
+  // single-attribute nodes on the tree - enough for a level 20 gem. Level feeds life, accuracy
+  // and damage on both sides of each pair; the baseline is the same in the "before" tree too.
+  state.level = 100;
+  const attrNodes = key => Object.entries(PASSIVE_NODES).filter(([, n]) => {
+   const s = n.stats || {};
+   return Object.keys(s).length === 1 && Object.hasOwn(s, key) && s[key] > 0;
+  }).sort((a, b) => Object.values(b[1].stats)[0] - Object.values(a[1].stats)[0]);
+  for (const [key, want] of [['str', 110], ['dex', 90], ['int', 170]]) {
+   let have = 0;
+   for (const [id, n] of attrNodes(key)) { if (have >= want) break; have += n.stats[key]; baseline.push(id); }
+  }
+  const probeWho = () => { const b = build(gear, tree()); return { level: state.level, strength: b.strength, dexterity: b.dexterity, intelligence: b.intelligence }; };
+  const gemLevels = {};
   const equipGem = slug => {
-   const gem = { ...makeGem(slug, 20, 0), id: 'probe-' + slug };
+   const who = probeWho();
+   let level = 1;
+   for (let l = 1; l <= Math.min(GEM_DATA[slug].mx, 20); l++)
+    if (!gemUnmet({ kind: 'gem', slug, level: l }, who).length) level = l;
+   assert.deepEqual(gemUnmet({ kind: 'gem', slug, level }, who), [], slug + ' at gem level ' + level + ' must be usable by the probe character');
+   const gem = { ...makeGem(slug, level, 0), id: 'probe-' + slug };
    state.gear.weapon.gems[0] = gem;
    state.activeGemId = gem.id;
+   gemLevels[slug] = level;
    return gem;
   };
 
   const report = {};
   const plain = build(gear, tree());
   report.start = { life: plain.life, dps: plain.dps, ehp: plain.ehp, mana: plain.mana,
-   speed: plain.speed, clear: plain.clearTimeFactor, crit: plain.crit };
+   speed: plain.speed, clear: plain.clearTimeFactor, crit: plain.crit, gemBlocked: plain.gemBlocked };
 
   // 1. A flat life node adds exactly its life.
   const lifeNode = source('life');
@@ -70,7 +99,7 @@ const results = vm.runInContext(`
   equipGem('fireball');
   const spell = build(gear, tree());
   const spellCast = withStat('castSpeed'), spellAttack = withStat('speed');
-  report.spell = { tags: computeGemStats().tags, isSpell: computeGemStats().isSpell,
+  report.spell = { tags: computeGemStats().tags, isSpell: computeGemStats().isSpell, blocked: spell.gemBlocked,
    speed: spell.speed, casts: spell.casts, dps: spell.dps,
    castValue: spellCast.s.value, castSpeed: spellCast.built.speed, castDps: spellCast.built.dps,
    attackValue: spellAttack.s.value, attackSpeed: spellAttack.built.speed,
@@ -79,7 +108,7 @@ const results = vm.runInContext(`
   equipGem('cleave');
   const attack = build(gear, tree());
   const attackCast = withStat('castSpeed'), attackSpeed = withStat('speed');
-  report.attack = { isSpell: computeGemStats().isSpell, speed: attack.speed, dps: attack.dps,
+  report.attack = { isSpell: computeGemStats().isSpell, blocked: attack.gemBlocked, speed: attack.speed, dps: attack.dps,
    castValue: attackCast.s.value, speedAfterCast: attackCast.built.speed,
    attackValue: attackSpeed.s.value, speedAfterAttack: attackSpeed.built.speed,
    dpsAfterAttack: attackSpeed.built.dps };
@@ -401,6 +430,7 @@ const results = vm.runInContext(`
   }) && passiveDescriptions(conversionSource.effect.stats).join(' | ');
 
   report.sources = used;
+  report.gemLevels = gemLevels;
   JSON.stringify(report);
 `, context);
 const r = JSON.parse(results);
@@ -411,6 +441,15 @@ assert.ok(r.life.after - r.life.before >= r.life.value, 'a life node must add at
 assert.ok(r.life.after - r.life.before < r.life.value * 1.001, 'a life node must not inflate its value');
 
 assert.ok(r.spell.casts, 'a spell gem must be modelled as a cast');
+// Guards the probe itself: a gem the requirements block reads as no gem at all, which would
+// quietly turn every gem-driven difference below into 0 = 0. The requirement columns cap the
+// probe gem low (the probe allocates no attributes), so only "the gem changes the sheet" is
+// asserted here, never that a level 2 gem out-damages a bare character.
+assert.deepEqual(r.start.gemBlocked, [], 'the bare character has no gem, so it must report nothing blocked');
+assert.deepEqual(r.spell.blocked, [], 'the equipped spell gem must be one the probe character can use');
+assert.deepEqual(r.attack.blocked, [], 'the equipped attack gem must be one the probe character can use');
+assert.ok(r.spell.dps !== r.start.dps, 'the equipped spell gem must change DPS (' + JSON.stringify(r.gemLevels) + ')');
+assert.ok(r.attack.dps !== r.start.dps, 'the equipped attack gem must change DPS (' + JSON.stringify(r.gemLevels) + ')');
 assert.ok(Math.abs(r.spell.castSpeed / r.spell.speed - (1 + r.spell.castValue / 100)) < 1e-9,
   'Cast Speed must scale a spell gem action rate');
 assert.equal(r.spell.attackDps, r.spell.dps,

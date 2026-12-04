@@ -472,7 +472,7 @@ function build(gear=state.gear,tree=state.passiveTree){
   (1+(mod('es')+Math.floor(intelligence/5))/100);
  const fullEnergyShield=energyShield>0?fullEnergyShieldWindow:0;
 
-  const gemStats = computeGemStats();
+  const gemStats = computeGemStats({ level, strength, dexterity, intelligence });
   const gemEhpMult = 1.0;
  // The active skill gem decides how the character fights. A gem tagged Spell casts, so
  // Cast Speed drives the action rate and Spell Damage / Spell Critical Strike Chance drive
@@ -603,8 +603,12 @@ function build(gear=state.gear,tree=state.passiveTree){
   ((1+clamp(mod('movementSpeed')+mod('undamagedMovement')*notDamagedRecentlyWindow,0,300)*.0035)*
    (1+clamp(areaBonus,0,60)*.002))/(bandit==='kraityn'?1.08:1);
  const ehp=recovery*(1+socketGuard)*gemEhpMult/damageRate;
+ // The panels need to say which gem powers the character and, when the character has not grown
+ // into it, what is missing - so the reason never has to be recomputed outside build().
+ const gemName=gemStats.slug&&GEM_DATA[gemStats.slug]?GEM_DATA[gemStats.slug].n:gemStats.slug||null;
  return {dps,dpsUnique,ehp,power,speed,crit,critMulti,life,energyShield,armour,reduction,resistance,chaosResist,recovery,support,loot:a.loot/100,
-  strength,dexterity,intelligence,hit,uniqueHit,accuracy,evasion,evade,suppression,spellDodge,clearTimeFactor,mana,manaRegen,manaCost:gemManaCost,casts};
+  strength,dexterity,intelligence,hit,uniqueHit,accuracy,evasion,evade,suppression,spellDodge,clearTimeFactor,mana,manaRegen,manaCost:gemManaCost,casts,
+  gemName,gemLevel:gemStats.gem?gemStats.gem.level:0,gemBlocked:gemStats.blocked};
 }
 const MAP_MODS={
  hordes:['Monsters have more Life',1.29,1,1.18], fury:['Monsters deal increased Damage',1,1.25,1.20], ward:['Monsters have increased Armour',1.19,1.08,1.19],
@@ -990,10 +994,19 @@ function craft(item,index,donor){
 }
 
 // Gem system
-function computeGemStats() {
+// A gem whose requirements the character does not meet is socketed but unusable: it grants
+// nothing, exactly like a red gem in Path of Exile. The gate lives here rather than in
+// gemDamage, because only this call has the character in hand - gemDamage stays a pure read of
+// the gem's own numbers, which the panels and tools/test-gems.mjs call directly.
+function computeGemStats(who) {
   const active = getActiveSkillGem();
-  if (!active) return { dmgEff: 1, flatDmg: 0, speedMod: 1, gem: null };
-  return { ...gemDamage(active), gem: active.gem, slug: active.gem.slug };
+  if (!active) return { dmgEff: 1, flatDmg: 0, speedMod: 1, gem: null, blocked: [] };
+  const blocked = typeof gemUnmet === 'function' && who ? gemUnmet(active.gem, who) : [];
+  if (blocked.length) {
+    return { dmgEff: 1, flatDmg: 0, speedMod: 1, isSpell: false, tags: [], typed: {}, mana: 0,
+      blocked, gem: active.gem, slug: active.gem.slug };
+  }
+  return { ...gemDamage(active), blocked: [], gem: active.gem, slug: active.gem.slug };
 }
 
 function gemDamage(gemEntry) {

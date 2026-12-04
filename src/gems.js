@@ -31,6 +31,52 @@ function gemDescription(slug) {
   return typeof GEM_DESC === 'object' ? (GEM_DESC[slug] || null) : null;
 }
 
+// A gem is gated by the character, never by the socket. The official level table carries a
+// Required Level column and Strength/Dexterity/Intelligence columns that grow with the gem's
+// own level, so the same gem asks for more the further it has levelled. Socketing stays free
+// (colour is a hint, user rule 2026-12-04); what a gem you have not grown into cannot do is be
+// used, exactly like a red gem in Path of Exile.
+function gemRequirements(slug, level) {
+  const data = GEM_DATA[slug];
+  if (!data) return null;
+  const at = name => {
+    const i = data.cols.indexOf(name);
+    if (i < 0) return 0;
+    // PoEDB publishes requirement columns only while they change: every gem's Strength/
+    // Dexterity/Intelligence cells stop after gem level 20, while Required Level runs on to
+    // level 100. A blank cell means "still the last printed number", so walk back to it;
+    // reading the blank as 0 would make a level 40 gem cheaper than the same gem at 20.
+    for (let l = Math.min(level, data.mx); l >= 1; l--) {
+      const row = data.rows[l - 1];
+      const v = row ? row[i] : null;
+      if (v !== null && v !== undefined) return Number(v) || 0;
+    }
+    return 0;
+  };
+  return { level: at('req'), str: at('str'), dex: at('dex'), int: at('int') };
+}
+
+// `who` is the character the gem has to fit: its level and the three attributes build() reports.
+// The answer is the list of things still missing, so panels and messages can name them.
+function gemUnmet(gem, who) {
+  const need = gem && gem.kind === 'gem' ? gemRequirements(gem.slug, gem.level) : null;
+  if (!need || !who) return [];
+  const out = [];
+  if ((who.level || 0) < need.level) out.push('Level ' + need.level);
+  if ((who.strength || 0) < need.str) out.push(need.str + ' Strength');
+  if ((who.dexterity || 0) < need.dex) out.push(need.dex + ' Dexterity');
+  if ((who.intelligence || 0) < need.int) out.push(need.int + ' Intelligence');
+  return out;
+}
+
+// The character every gem is measured against. build() is the only place attributes are settled,
+// and it never calls back into gemUnmet, so this cannot recurse.
+function gemCharacter() {
+  if (typeof build !== 'function' || !state) return null;
+  const b = build();
+  return { level: state.level, strength: b.strength, dexterity: b.dexterity, intelligence: b.intelligence };
+}
+
 function makeGem(slug, level = 1, xp = 0) {
   const data = GEM_DATA[slug];
   if (!data) return null;
@@ -70,6 +116,7 @@ function addGemXp(gem, amount) {
   gem.xp += amount;
   const data = GEM_DATA[gem.slug];
   if (!data) return;
+  const before = gem.level;
   while (gemCanLevel(gem.slug, gem.level)) {
     const need = gemXpForLevel(gem.slug, gem.level + 1);
     if (gem.xp < need) break;
@@ -77,6 +124,16 @@ function addGemXp(gem, amount) {
     log(`Your ${data.n} gem is now level ${gem.level}.`, '✚', 'green');
   }
   if (gem.level > data.mx) gem.level = data.mx;
+  // A gem keeps levelling even when it runs ahead of the character, exactly as in Path of
+  // Exile, and then it can no longer be used. That has to be announced: the alternative is a
+  // player watching their damage fall with nothing saying why. Only the crossing is logged,
+  // so a gem that has already outrun the character does not report every further level.
+  if (gem.level !== before) {
+    const who = gemCharacter();
+    if (who && gemUnmet(gem, who).length && !gemUnmet({ kind: 'gem', slug: gem.slug, level: before }, who).length) {
+      log(`${data.n} gem now needs ${gemUnmet(gem, who).join(', ')} to be used.`, '⚠', 'red');
+    }
+  }
 }
 
 function gemAtLevel(slug, level) {
@@ -237,6 +294,10 @@ function unsocketGem(item, socketIndex) {
 function setActiveGem(gemId) {
   const found = getSocketedGems().find(e => e.gem.id === gemId);
   if (!found) return 'Gem not found in any socket.';
+  // Using a skill is the part PoE gates on the character, so this is where the requirements
+  // bite; socketing it was already allowed.
+  const unmet = gemUnmet(found.gem, gemCharacter());
+  if (unmet.length) return `${GEM_DATA[found.gem.slug].n} needs ${unmet.join(', ')} before you can use it.`;
   state.activeGemId = gemId;
   return '';
 }

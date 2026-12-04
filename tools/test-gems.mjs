@@ -232,7 +232,7 @@ run(`
 `);
 console.log('Active gem selection tests passed.');
 
-// --- Test 8: Gem Damage contribution ---
+// --- Test 8: Gem Damage contribution + the requirement gate ---
 run(`
   state = starter('Tester','marauder',true);
   const weapon = state.gear.weapon;
@@ -243,6 +243,19 @@ run(`
   assert.ok(contrib.speedMod > 0);
   assert.equal(contrib.isSpell, false);
   
+  // Gems are gated by the character now (Required Level + Str/Dex/Int from the gem's own
+  // level table), so the DPS comparison below needs a character grown into the gem: a
+  // level 20 fireball wants character level 40+ and 155 Intelligence. Attributes come
+  // from the passive tree in this game, exactly like PoE, so the fixture puts the
+  // biggest pure-Intelligence nodes into the allocation.
+  state.level = 95;
+  const intNodes = Object.entries(PASSIVE_NODES)
+    .filter(([, n]) => { const s = n.stats || {}; return Object.keys(s).length === 1 && Object.hasOwn(s, 'int') && s.int > 0; })
+    .sort((a, b) => b[1].stats.int - a[1].stats.int);
+  let intPool = 0;
+  for (const [nid, n] of intNodes) { if (intPool >= 145) break; intPool += n.stats.int; state.passiveTree.allocated.push(nid); }
+  assert.ok(build().intelligence >= 155, 'fixture must reach the fireball level 20 Intelligence requirement');
+
   // Spell gems (dmglo/dmghi pairs) must contribute flat damage through build().
   weapon.colors[0] = 'B';
   const fb = { ...makeGem('fireball', 10, 0), id: weapon.gems[0].id };
@@ -251,12 +264,44 @@ run(`
   const spell = gemDamage({gem: fb, item: weapon, socket: 0});
   assert.ok(spell.flatDmg > 0, 'fireball must carry flat spell damage');
   assert.equal(spell.isSpell, true);
+  assert.deepEqual(gemUnmet(fb, gemCharacter()), [], 'the grown fixture must be able to use fireball level 10');
   const dpsLo = build().dps;
   fb.level = 20;
   const dpsHi = build().dps;
   assert.ok(dpsHi > dpsLo, 'higher-level spell gem must raise DPS (flatDmg wired into build)');
+
+  // And the gate the other way: on a fresh level 1 Marauder that same level 20 fireball
+  // sockets fine (socketing is never gated) but cannot be activated, and while it sits
+  // socketed it grants nothing.
+  state = starter('Tester','marauder',true);
+  const w2 = state.gear.weapon;
+  assert.ok(unsocketGem(w2, 0), 'the starter gem must come back out of its socket');
+  const big = makeGem('fireball', 20, 0);
+  const place = socketGem(w2, 0, big);
+  assert.equal(w2.gems[0] ? w2.gems[0].slug : null, 'fireball', 'socketing a gem you do not meet must stay legal: ' + place);
+  const unmet = gemUnmet(w2.gems[0], gemCharacter());
+  assert.ok(unmet.includes('Level 70'), 'the gate must name the missing character level: ' + unmet.join(', '));
+  assert.ok(unmet.includes('155 Intelligence'), 'the gate must name the missing Intelligence: ' + unmet.join(', '));
+  const refuse = setActiveGem(w2.gems[0].id);
+  assert.ok(/needs .* before you can use it/.test(refuse), 'activating an unmet gem must be refused: ' + refuse);
+  assert.equal(state.activeGemId, null, 'the refusal must leave no gem active');
+  // A gem can still be active-while-blocked the way it happens in play: it was usable when
+  // picked and levelled past the character. That state is modelled here by levelling the gem
+  // past the character, exactly like a real level-up crossing.
+  const small = makeGem('fireball', 1, 0);
+  unsocketGem(w2, 0);
+  socketGem(w2, 0, small);
+  assert.equal(setActiveGem(w2.gems[0].id), '', 'a level 1 fireball must be usable at character level 1');
+  w2.gems[0].level = 20; // level-up crossing
+  const b2 = build();
+  assert.deepEqual(b2.gemBlocked, unmet, 'build() must report what blocks the active gem');
+  assert.ok(b2.gemName && b2.gemLevel === 20, 'build() still names the socketed active gem even when blocked');
+  const unmetStats = computeGemStats({ level: state.level, strength: b2.strength, dexterity: b2.dexterity, intelligence: b2.intelligence });
+  assert.equal(unmetStats.dmgEff, 1, 'a blocked gem must not scale damage');
+  assert.equal(unmetStats.flatDmg, 0, 'a blocked gem must not add flat damage');
+  assert.equal(unmetStats.speedMod, 1, 'a blocked gem must not change action speed');
 `);
-console.log('Gem Damage contribution tests passed.');
+console.log('Gem Damage contribution tests passed (including the requirement gate).');
 
 // --- Test 9: Gem XP from kills ---
 run(`
