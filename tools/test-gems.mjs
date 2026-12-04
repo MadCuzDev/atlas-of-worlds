@@ -322,7 +322,7 @@ const migratedLegacy = run(`
   legacy.skills = 'volley';
   legacy.gemVersion = 0;
   const migrated = migrate(legacy);
-  assert.equal(migrated.gemVersion, 2);
+  assert.equal(migrated.gemVersion, 3);
   assert.ok(migrated.gear.weapon.gems);
   const weaponGem = migrated.gear.weapon.gems.find(g => g && g.slug === 'heavy-strike');
   assert.ok(weaponGem, 'heavy-strike gem should be socketed');
@@ -358,7 +358,7 @@ console.log('ValidSave gem validation tests passed.');
 // --- Test 12: Starter gets cleave gem ---
 run(`
   state = starter('Newbie','duelist',false);
-  assert.equal(state.gemVersion, 2);
+  assert.equal(state.gemVersion, 3);
   assert.ok(state.activeGemId);
   const weapon = state.gear.weapon;
   assert.ok(weapon.gems);
@@ -402,7 +402,7 @@ const trueLegacy = run(`
 run(`
   assert.ok(state, 'restored save must not be lost');
   assert.equal(state.characterName, 'OldTimer');
-  assert.equal(state.gemVersion, 2);
+  assert.equal(state.gemVersion, 3);
   const weapon = state.gear.weapon;
   assert.ok(Array.isArray(weapon.gems), 'weapon.gems must be migrated');
   const cleaveGem = weapon.gems.find(g => g && g.slug === 'cleave');
@@ -536,7 +536,7 @@ console.log('Build-order contract test passed.');
     v1.gemVersion = 1;
     delete v1.gear.weapon.gems[0].quality;
     const m = migrate(v1);
-    assert.equal(m.gemVersion, 2);
+    assert.equal(m.gemVersion, 3);
     assert.equal(m.gear.weapon.gems[0].quality, 0, 'v1 gems gain quality 0 on migrate');
     assert.ok(validSave(m));
 
@@ -549,5 +549,141 @@ console.log('Build-order contract test passed.');
   `);
 }
 console.log('Gem quality tests passed.');
+
+// --- Test 17: the gem stash (unsocketing keeps the gem instead of destroying it) ---
+{
+  const gemQualitySrc = readFileSync(new URL('../src/gem-quality.js', import.meta.url), 'utf8');
+  const runS = (code, stored = null) => {
+    const storage = { value: stored, getItem() { return this.value; }, setItem(_key, value) { this.value = value; } };
+    const context = vm.createContext({ assert, crypto: { randomUUID }, localStorage: storage });
+    vm.runInContext(`Math.random=()=>0.5;\n${gemsRef}\n${gemQualitySrc}\n${engine}\n${gemsJs}`, context);
+    return vm.runInContext(code, context);
+  };
+
+  runS(`
+    state = starter('Keeper','marauder',true);
+    const weapon = state.gear.weapon;
+    assert.deepEqual(state.gemStash, [], 'a fresh character keeps no gems');
+    const starterGem = weapon.gems[0];
+    assert.ok(starterGem, 'the starter gem starts socketed');
+
+    // Unsocketing keeps the gem, frees the socket and clears the active pick.
+    const kept = unsocketGem(weapon, 0);
+    assert.equal(weapon.gems[0], null, 'the socket is empty again');
+    assert.equal(state.activeGemId, null, 'an unsocketed gem cannot stay active');
+    assert.equal(state.gemStash.length, 1, 'the gem went to the gem stash, not the bin');
+    assert.equal(state.gemStash[0].slug, 'cleave');
+    assert.equal(state.gemStash[0].id, starterGem.id, 'the stash keeps the same gem identity');
+    assert.ok(validSave(state), 'a save with a kept gem is valid');
+
+    // Free sockets are visible so the panel can offer the kept gem as a placement.
+    const free = freeGemSockets();
+    assert.ok(free.some(f => f.item.id === weapon.id && f.socket === 0), 'the empty weapon socket is offered');
+
+    // Placing a kept gem puts the SAME gem back and empties the stash entry.
+    assert.equal(socketStashGem(starterGem.id, weapon.id, 0), '');
+    assert.deepEqual(state.gemStash, [], 'a socketed gem is not also in the stash');
+    assert.equal(weapon.gems[0].id, starterGem.id, 'identity survives the round trip');
+    assert.equal(setActiveGem(starterGem.id), '', 'the round-tripped gem is usable again');
+
+    // A kept gem still on the shelf can take a Gemcutter's Prism.
+    unsocketGem(weapon, 0);
+    assert.equal(socketStashGem('no-such-gem', weapon.id, 0), 'That gem is not in your gem stash.',
+      'an unknown stash id is refused');
+    socketGem(weapon, 0, makeGem('fireball', 1, 0)); // occupy the socket the kept gem wants back
+    assert.equal(socketStashGem(state.gemStash[0].id, weapon.id, 0), 'Socket already occupied.',
+      'a place that is taken must refuse and keep the gem');
+    assert.equal(state.gemStash.length, 1, 'a refused placement leaves the gem on the shelf');
+    // The Marauder's starter weapon has a single socket and the blocker gem holds it,
+    // so empty it first - the blocker is kept too, which is the point of this feature.
+    assert.equal(unsocketGem(weapon, 0).slug, 'fireball', 'the blocker gem is kept as well');
+    assert.equal(state.gemStash.length, 2, 'both gems wait in the stash');
+    give('prism', 4);
+    const prisms = amount('prism');
+    assert.equal(useGemcutter(findStashGem(state.gemStash[0].id)), '');
+    assert.equal(amount('prism'), prisms - 1, 'one prism spent on a kept gem');
+    assert.equal(state.gemStash[0].quality, 2, 'quality is stored on the kept gem');
+
+    // The Stash comparison must predict the real swap exactly: Math.random is pinned,
+    // and only the socketed active gem feeds build(), so the simulated number is the
+    // same number the character gets. And the simulation must leave the character alone.
+    const keptId = state.gemStash.find(g => g.slug === 'cleave').id;
+    const predicted = gemSwapDps(state.gemStash.find(g => g.slug === 'cleave'));
+    assert.ok(Number.isFinite(predicted), 'a usable kept gem gets a DPS comparison');
+    assert.equal(weapon.gems[0], null, 'the simulation leaves the real sockets untouched');
+    assert.equal(state.activeGemId, null, 'the simulation restores the active pick');
+    assert.equal(socketStashGem(keptId, weapon.id, 0), '', 'the kept gem fits the emptied socket');
+    assert.equal(setActiveGem(keptId), '');
+    assert.equal(build().dps, predicted, 'socketing for real lands exactly the predicted DPS');
+
+    // Deliberate removal is the only way a gem dies, and the cap protects the stash.
+    unsocketGem(weapon, 0);
+    assert.equal(state.gemStash.length, 2, 'unsocketing the placed gem keeps it again');
+    assert.equal(discardStashGem(keptId), '');
+    assert.equal(state.gemStash.length, 1, 'only the fireball is left waiting');
+    assert.equal(discardStashGem(state.gemStash[0].id), '');
+    assert.deepEqual(state.gemStash, [], 'discarding empties the stash');
+    assert.equal(discardStashGem('nope'), 'That gem is not in your gem stash.');
+    for (let i = 0; i < GEM_STASH_CAP; i++) state.gemStash.push({ ...makeGem('cleave', 1, 0), id: 'k' + i });
+    assert.equal(state.gemStash.length, GEM_STASH_CAP);
+    assert.equal(storeGem({ ...makeGem('fireball', 1, 0), id: 'overflow' }), 'The gem stash is full.');
+    assert.equal(storeGem({ kind: 'gem', slug: 'not-a-gem', id: 'junk' }), 'Unknown gem.',
+      'a gem with no PoEDB data is never stored');
+    assert.equal(state.gemStash.length, GEM_STASH_CAP, 'the cap holds');
+  `);
+
+  // Save rules for the stash itself.
+  runS(`
+    state = starter('Keeper','marauder',true);
+    state.gemStash = [{ kind: 'gem', slug: 'cleave', level: 1, xp: 0, quality: 5, id: 'k0' }];
+    assert.ok(validSave(state), 'a well formed stash validates');
+    const junk = JSON.parse(JSON.stringify(state));
+    junk.gemStash[0].slug = 'not-a-gem';
+    assert.ok(!validSave(junk), 'an unknown gem in the stash invalidates the save');
+    const over = JSON.parse(JSON.stringify(state));
+    over.gemStash[0].quality = 40;
+    assert.ok(!validSave(over), 'stash quality outside 0..20 invalidates the save');
+    const tooMany = JSON.parse(JSON.stringify(state));
+    tooMany.gemStash = Array.from({ length: GEM_STASH_CAP + 1 }, (_, i) => ({ kind: 'gem', slug: 'cleave', level: 1, xp: 0, quality: 0, id: 'k' + i }));
+    assert.ok(!validSave(tooMany), 'a stash past the cap invalidates the save');
+    assert.ok(validSave(state), 'the untouched save stays valid');
+  `);
+
+  // Migration: a save from before the stash gains one; junk already there is cleaned.
+  {
+    const migrated = runS(`
+      state = starter('Old','marauder',true);
+      state.gemVersion = 2;
+      delete state.gemStash;
+      const a = migrate(JSON.parse(JSON.stringify(state)));
+      const b = migrate(JSON.parse(JSON.stringify({
+        ...state,
+        gemVersion: 2,
+        gemStash: [
+          { kind: 'gem', slug: 'cleave', level: 999, xp: -5, quality: 77 },
+          { kind: 'gem', slug: 'not-a-gem', level: 1, xp: 0, id: 'junk' },
+          null
+        ]
+      })));
+      JSON.stringify({
+        aVersion: a.gemVersion, aStash: a.gemStash,
+        bVersion: b.gemVersion, bStash: b.gemStash,
+        cleaveMax: GEM_DATA['cleave'].mx,
+        aValid: validSave(a), bValid: validSave(b)
+      });
+    `);
+    const out = JSON.parse(migrated);
+    assert.equal(out.aVersion, 3, 'a pre-stash save migrates to gemVersion 3');
+    assert.deepEqual(out.aStash, [], 'and starts with an empty gem stash');
+    assert.ok(out.aValid, 'the migrated save validates');
+    assert.equal(out.bStash.length, 1, 'unknown or missing stash entries are dropped on migrate');
+    assert.equal(out.bStash[0].level, out.cleaveMax, 'a level beyond the gem maximum is clamped');
+    assert.equal(out.bStash[0].xp, 0, 'negative XP is clamped');
+    assert.equal(out.bStash[0].quality, 20, 'stash quality is clamped to the official cap');
+    assert.ok(typeof out.bStash[0].id === 'string' && out.bStash[0].id.length > 0, 'a migrated stash gem gets an id');
+    assert.ok(out.bValid, 'the cleaned save validates');
+  }
+}
+console.log('Gem stash tests passed.');
 
 console.log('All gem tests passed!');

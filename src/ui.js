@@ -245,7 +245,31 @@ function stash(){
  return screenTitle('Stash','Browse currencies, essences, fossils, Scarabs, invitations, and equipment.')+
  `<div class="buttonrow">${btn(stashFilter==='All'?'Show Owned':'Show All','stash-filter','small')}</div>`+
  sections.map(currencySection).join('')+
- `<section class="panel">${panelTitle('Equipment','⚔','<span class="tag">'+state.bag.length+' / 42</span>')}${state.bag.length?`<div class="stageList">${state.bag.map(i=>`<button type="button" class="itemChoice" data-action="forge-item" data-value="${i.id}"><span class="itemIcon" aria-hidden="true">${SLOT[i.slot][1]}</span><span><strong class="rar-${i.rarity}">${revealName(i)}</strong><small>${rarityLabel(i)} · Item level ${i.ilvl}</small></span></button>`).join('')}</div>`:'<p class="summaryText">Equipment drops appear here after successful encounters.</p>'}</section>`;
+ `<section class="panel">${panelTitle('Equipment','⚔','<span class="tag">'+state.bag.length+' / 42</span>')}${state.bag.length?`<div class="stageList">${state.bag.map(i=>`<button type="button" class="itemChoice" data-action="forge-item" data-value="${i.id}"><span class="itemIcon" aria-hidden="true">${SLOT[i.slot][1]}</span><span><strong class="rar-${i.rarity}">${revealName(i)}</strong><small>${rarityLabel(i)} · Item level ${i.ilvl}</small></span></button>`).join('')}</div>`:'<p class="summaryText">Equipment drops appear here after successful encounters.</p>'}</section>`+
+  gemComparisonPanel();
+}
+
+// Kept gems against the one currently powering the character: the same build() the
+// Offense panel uses, simulated once per gem, so the number here is the number that
+// would really land if you socketed it. Read-only here - socketing happens on Build.
+function gemComparisonPanel(){
+ const kept=storedGems();
+ if(!kept.length)return '';
+ const b=build();
+ const current=getActiveSkillGem();
+ const rows=kept.slice(0,16).map(gem=>{
+  const d=GEM_DATA[gem.slug];if(!d)return '';
+  const icon=gemIcon(gem.slug),q=Math.max(0,Math.min(20,gem.quality||0));
+  const unmet=gemUnmet(gem,gemCharacter());
+  const swap=unmet.length?null:gemSwapDps(gem);
+  const delta=swap!==null&&b.dps>0?(swap-b.dps)/b.dps:null;
+  const verdict=unmet.length?'<span class="tag failure">Cannot be used</span>'
+   :delta===null?'<span class="tag">No socket to compare</span>'
+   :`<span class="tag ${delta>0?'running':delta<0?'failure':''}">${delta>0?'+':''}${(delta*100).toFixed(1)}% DPS</span>`;
+  return `<div class="gemRow${unmet.length?' blocked':''}">${icon?`<img class="gemicon" src="${icon}" alt="">`:''}<span><strong>${d.n}</strong><small>Lvl ${gem.level} · Quality +${q}% · in your gem stash</small></span><span class="buttonrow gemActions">${verdict}</span></div>`;
+ }).join('');
+ const more=kept.length>16?`<p class="notice">${kept.length-16} more kept gems are listed on the Build screen.</p>`:'';
+ return `<section class="panel">${panelTitle('Kept Gems vs Active Gem','⚔',current?`<span class="tag">${(GEM_DATA[current.gem.slug]||{}).n||'Gem'} · ${fmt(b.dps)} DPS</span>`:'<span class="tag">No active gem</span>')}<div class="gemList">${rows}</div>${more}<p class="notice">Each tag is the effective DPS this gem would give in place of your active gem. Socket them from the gem panel on the Build screen.</p><div class="buttonrow">${btn('Manage Gems','nav','small',false,'build')}</div></section>`;
 }
 const views={campaign,atlas,bosses:bossScreen,forge,build:buildScreen,passives:passiveScreen,stash};
 const activeFocus=element=>Object.entries(element?.dataset||{}).filter(([k])=>['action','value','map','scarab','selectItem','donor','treeSearch','treeJewel','atlasSearch'].includes(k));
@@ -324,17 +348,22 @@ function gemPanelBody(){
   const need=gemRequirements(gem.slug,gem.level),unmet=gemUnmet(gem,who),wants=gemRequirementText(need);
   return `<div class="gemRow${active?' active':''}${unmet.length?' blocked':''}">${icon?`<img class="gemicon" src="${icon}" alt="">`:''}<span><strong>${d.n}</strong><small>Lvl ${gem.level} · ${slot} socket ${socket+1} (${GEM_SOCKET_NAMES[item.colors[socket]]||item.colors[socket]}) · ${next?gem.xp+' / '+next+' XP':gem.xp+' XP'}${d.c==='X'?' · colourless':(gemMatchesSocket(gem.slug,item.colors[socket])?'':' · off-colour')}${wants?' · wants '+wants:''} · Quality +${q}%</small>${unmet.length?`<small class="gemWarn">You still need ${unmet.join(', ')} to use this gem. It is socketed but does nothing.</small>`:''}${q&&qe?`<small class="gemDesc">${qe.lines.join(' · ')}</small>`:''}${desc?`<small class="gemDesc">${desc}</small>`:''}</span><span class="buttonrow gemActions">${unmet.length?'<span class="tag failure">Cannot be used</span>':(active?'<span class="tag">Active</span>':btn('Set Active','gem-activate','primary',false,gem.id))}${q<20&&qualityRows&&qualityRows.length&&amount('prism')>0?btn('Use Prism','gem-prism','small',false,item.id+'#'+socket):''}${btn('Remove','gem-remove','warn',false,item.id+'#'+socket)}</span></div>`;
  }).join('');
- const empty=[];
- for(const item of [...Object.values(state.gear),...state.bag]){
-  if(!item||!item.sockets||!item.colors)continue;
-  for(let i=0;i<item.sockets;i++){
-   if(item.gems&&item.gems[i])continue;
-   empty.push(`<button type="button" class="stageBtn" data-action="gem-pick" data-value="${item.id}#${i}"><span><strong>Socket a Gem</strong><small>${revealName(item)} · socket ${i+1} (${GEM_SOCKET_NAMES[item.colors[i]]||item.colors[i]})</small></span></button>`);
-  }
- }
+ const free=freeGemSockets();
+ const empty=free.map(({item,socket:i})=>`<button type="button" class="stageBtn" data-action="gem-pick" data-value="${item.id}#${i}"><span><strong>Socket a Gem</strong><small>${revealName(item)} · socket ${i+1} (${GEM_SOCKET_NAMES[item.colors[i]]||item.colors[i]})</small></span></button>`);
+ // Kept (unsocketed) gems: same rows as socketed ones, but placed into a free socket
+ // instead of set active, and a prismatic step is still allowed on them.
+ const kept=storedGems().map(gem=>{
+  const d=GEM_DATA[gem.slug];if(!d)return '';
+  const icon=gemIcon(gem.slug),q=Math.max(0,Math.min(20,gem.quality||0)),qualityRows=typeof GEM_QUALITY==='object'?GEM_QUALITY[gem.slug]:null;
+  const qe=gemQualityEffects(gem);
+  const need=gemRequirements(gem.slug,gem.level),unmet=gemUnmet(gem,who),wants=gemRequirementText(need);
+  const places=free.map(({item,socket})=>btn('Into '+revealName(item)+' #'+(socket+1),'gem-keep-socket','small',false,gem.id+'#'+item.id+'#'+socket)).join('');
+  return `<div class="gemRow${unmet.length?' blocked':''}">${icon?`<img class="gemicon" src="${icon}" alt="">`:''}<span><strong>${d.n}</strong><small>Lvl ${gem.level} · in your gem stash · ${gem.xp} XP${wants?' · wants '+wants:''} · Quality +${q}%</small>${unmet.length?`<small class="gemWarn">You still need ${unmet.join(', ')} before this gem can be used.</small>`:''}${q&&qe?`<small class="gemDesc">${qe.lines.join(' · ')}</small>`:''}</span><span class="buttonrow gemActions">${places}${q<20&&qualityRows&&qualityRows.length&&amount('prism')>0?btn('Use Prism','gem-keep-prism','small',false,gem.id):''}${btn('Destroy','gem-keep-discard','warn',false,gem.id)}</span></div>`;
+ }).join('');
  return `<div class="gemList">${rows||'<p class="notice">No gems socketed yet. Use a socket below to choose any of the '+Object.keys(GEM_DATA).length+' PoEDB skill gems.</p>'}</div>`+
   (empty.length?`<div class="grid2 gemSocketGrid">${empty.join('')}</div>`:'')+
-    '<p class="notice">The active gem powers your damage. Any gem fits any socket colour · the colour is only a hint about the stats a gem wants. A gem whose requirements you do not meet stays socketed but does nothing until you grow into it. Gems gain XP from runs. Spend a Gemcutter\'s Prism on a socketed gem to improve its quality up to +20% - the quality lines under each gem are what that changes. Removing a gem destroys it.</p>'+
+  (kept?`<h3 class="sectionTitle">Gem Stash</h3><div class="gemList">${kept}</div>`:'')+
+    '<p class="notice">The active gem powers your damage. Any gem fits any socket colour · the colour is only a hint about the stats a gem wants. A gem whose requirements you do not meet stays socketed but does nothing until you grow into it. Gems gain XP from runs. Spend a Gemcutter\'s Prism on a socketed gem to improve its quality up to +20% - the quality lines under each gem are what that changes. Removing a gem keeps it in the gem stash below, where it waits for a free socket and can gain quality there too.</p>'+
   `<p class="notice">Legacy stance skills (kept for save compatibility):</p><div class="grid2">${Object.entries(SKILLS).map(([k,[name,desc]])=>`<button type="button" class="stageBtn ${k===state.skills?'active':''}" data-action="skill" data-value="${k}" aria-pressed="${k===state.skills}"><span><strong>${name}</strong><small>${desc}</small></span></button>`).join('')}</div>`;
 }
 function gemPickerDialog(){
@@ -498,7 +527,7 @@ document.addEventListener('click',event=>{
    const ref=gemSocketRef(value);
    if(!ref)break;
    const gem=unsocketGem(ref.item,ref.socket);
-   if(gem&&GEM_DATA[gem.slug])log('Removed '+GEM_DATA[gem.slug].n+' gem (destroyed).','\u2694','red');
+   if(gem&&GEM_DATA[gem.slug])log('Removed '+GEM_DATA[gem.slug].n+' gem \u00b7 kept in your gem stash.','\u2694','blue');
    break;
   }
   case 'gem-prism':{
@@ -507,6 +536,14 @@ document.addEventListener('click',event=>{
    error=useGemcutter(ref.item.gems?.[ref.socket]);
    break;
   }
+  // Kept (unsocketed) gems, listed under the gem panel: place, prism or destroy.
+  case 'gem-keep-socket':{
+   const[gemId,itemId,socket]=String(value).split('#');
+   error=socketStashGem(gemId,itemId,Number(socket));
+   break;
+  }
+  case 'gem-keep-prism':error=useGemcutter(findStashGem(value));break;
+  case 'gem-keep-discard':error=discardStashGem(value);break;
   case 'gem-pick':{
    const ref=gemSocketRef(value);
    if(!ref||ref.item.gems?.[ref.socket])return;

@@ -205,8 +205,36 @@ function getSocketedGems() {
   return out;
 }
 
-function getActiveSkillGem() {
-  if (state.activeGemId) {
+// What the character's effective DPS would become if a kept (stash) gem replaced the
+// active gem in its socket. Only that one socket and the active id are touched, and
+// both are restored at once, so the Stash screen can show an honest comparison without
+// the character ever noticing. Null when there is no socket to compare against or the
+// gem's requirements are not met - a gem that cannot be used has no swap number.
+function gemSwapDps(gem) {
+  if (!gem || gem.kind !== 'gem' || !GEM_DATA[gem.slug]) return null;
+  if (gemUnmet(gem, gemCharacter()).length) return null;
+  const current = getActiveSkillGem();
+  let item = null, socket = -1, prev = null;
+  if (current) {
+    item = current.item; socket = current.socket; prev = item.gems[socket];
+  } else {
+    const free = freeGemSockets()[0];
+    if (!free) return null;
+    item = free.item; socket = free.socket;
+  }
+  const prevActive = state.activeGemId;
+  try {
+    item.gems = item.gems || Array(item.sockets).fill(null);
+    item.gems[socket] = gem;
+    state.activeGemId = gem.id;
+    return build().dps;
+  } finally {
+    item.gems[socket] = prev;
+    state.activeGemId = prevActive;
+  }
+}
+
+function getActiveSkillGem() {  if (state.activeGemId) {
     for (const entry of getSocketedGems()) {
       if (entry.gem.id === state.activeGemId) return entry;
     }
@@ -222,48 +250,63 @@ const GEMS_GLOBAL_SCALING = 1.0;
 
 function migrateGems(x) {
   if (!x) return x;
+  if (x.gemVersion >= 3) return x;
   // Version 2 added the gem quality field; older saves gain quality: 0 on every gem.
-  if (x.gemVersion >= 2) return x;
-  const gemPatch = g => g && g.kind === 'gem'
-    ? { ...g, id: g.id || id(), quality: Math.max(0, Math.min(20, Number(g.quality) || 0)) }
-    : null;
-  for (const item of Object.values(x.gear || {})) {
-    if (item.gems) {
-      item.gems = item.gems.map(gemPatch);
+  // !(>= 2) rather than < 2 so a save with no gemVersion at all still patches.
+  if (!(x.gemVersion >= 2)) {
+    const gemPatch = g => g && g.kind === 'gem'
+      ? { ...g, id: g.id || id(), quality: Math.max(0, Math.min(20, Number(g.quality) || 0)) }
+      : null;
+    for (const item of Object.values(x.gear || {})) {
+      if (item.gems) {
+        item.gems = item.gems.map(gemPatch);
+      }
     }
-  }
-  for (const item of x.bag || []) {
-    if (item.gems) {
-      item.gems = item.gems.map(gemPatch);
+    for (const item of x.bag || []) {
+      if (item.gems) {
+        item.gems = item.gems.map(gemPatch);
+      }
     }
-  }
-  const oldSkill = x.skills;
-  if (oldSkill && SKILLS[oldSkill]) {
-    const mapping = {
-      cleave: 'cleave',
-      volley: 'heavy-strike',
-      ward: 'glacial-hammer',
-      curse: 'glacial-hammer'
-    };
-    const slug = mapping[oldSkill] || 'cleave';
-    const starterGem = makeGem(slug, 1, 0);
-    if (starterGem) {
-      starterGem.id = id();
-      const weapon = x.gear.weapon;
-      if (weapon && weapon.sockets > 0) {
-        weapon.gems = weapon.gems || Array(weapon.sockets).fill(null);
-        // Prefer a colour-matching socket, but never leave a migrated character
-        // with no active gem: socket colour is advice, not a rule (2026-12-04).
-        let at = weapon.gems.findIndex((g, i) => !g && gemMatchesSocket(slug, weapon.colors[i] || 'R'));
-        if (at < 0) at = weapon.gems.findIndex(g => !g);
-        if (at >= 0) {
-          weapon.gems[at] = starterGem;
-          x.activeGemId = starterGem.id;
+    const oldSkill = x.skills;
+    if (oldSkill && SKILLS[oldSkill]) {
+      const mapping = {
+        cleave: 'cleave',
+        volley: 'heavy-strike',
+        ward: 'glacial-hammer',
+        curse: 'glacial-hammer'
+      };
+      const slug = mapping[oldSkill] || 'cleave';
+      const starterGem = makeGem(slug, 1, 0);
+      if (starterGem) {
+        starterGem.id = id();
+        const weapon = x.gear.weapon;
+        if (weapon && weapon.sockets > 0) {
+          weapon.gems = weapon.gems || Array(weapon.sockets).fill(null);
+          // Prefer a colour-matching socket, but never leave a migrated character
+          // with no active gem: socket colour is advice, not a rule (2026-12-04).
+          let at = weapon.gems.findIndex((g, i) => !g && gemMatchesSocket(slug, weapon.colors[i] || 'R'));
+          if (at < 0) at = weapon.gems.findIndex(g => !g);
+          if (at >= 0) {
+            weapon.gems[at] = starterGem;
+            x.activeGemId = starterGem.id;
+          }
         }
       }
     }
+    x.gemVersion = 2;
   }
-  x.gemVersion = 2;
+  // Version 3 keeps unsocketed gems in state.gemStash instead of destroying them, so an
+  // older save simply starts with an empty stash; anything already there is cleaned.
+  x.gemStash = (Array.isArray(x.gemStash) ? x.gemStash : [])
+    .filter(g => g && g.kind === 'gem' && GEM_DATA[g.slug])
+    .map(g => ({
+      ...g,
+      id: typeof g.id === 'string' ? g.id : id(),
+      level: Math.max(1, Math.min(GEM_DATA[g.slug].mx, Number(g.level) || 1)),
+      xp: Math.max(0, Number(g.xp) || 0),
+      quality: Math.max(0, Math.min(20, Number(g.quality) || 0))
+    }));
+  x.gemVersion = 3;
   return x;
 }
 
@@ -293,14 +336,20 @@ validSave = function(x) {
     }
   }
   if (x.activeGemId !== undefined && x.activeGemId !== null && typeof x.activeGemId !== 'string') return false;
+  // Kept gems: same shape as a socketed gem, and never more than the stash can hold.
+  if (x.gemStash !== undefined && x.gemStash !== null) {
+    if (!Array.isArray(x.gemStash) || x.gemStash.length > GEM_STASH_CAP) return false;
+    for (const g of x.gemStash) if (!checkGem(g)) return false;
+  }
   return true;
 };
 
 const originalStarter = starter;
 starter = function(characterName, classId, scionUnlocked) {
   const s = originalStarter(characterName, classId, scionUnlocked);
-  s.gemVersion = 2;
+  s.gemVersion = 3;
   s.activeGemId = null;
+  s.gemStash = [];
   const cleaveGem = makeGem('cleave', 1, 0);
   if (cleaveGem) {
     cleaveGem.id = id();
@@ -334,12 +383,66 @@ function socketGem(item, socketIndex, gem) {
   return '';
 }
 
+// Unsocketed gems are kept here instead of being destroyed (2026-12-04). Socketed gems
+// are never duplicated: socketStashGem moves a gem out of the stash as it lands.
+const GEM_STASH_CAP = 100;
+
+function storedGems() {
+  if (!Array.isArray(state.gemStash)) state.gemStash = [];
+  return state.gemStash;
+}
+
+function storeGem(gem) {
+  if (!gem || gem.kind !== 'gem') return 'Not a gem.';
+  if (!GEM_DATA[gem.slug]) return 'Unknown gem.';
+  if (storedGems().length >= GEM_STASH_CAP) return 'The gem stash is full.';
+  storedGems().push(gem);
+  return '';
+}
+
+function findStashGem(gemId) {
+  return storedGems().find(g => g.id === gemId) || null;
+}
+
+// Every empty socket on the character and in the equipment stash, in the order the
+// gem panel lists them, so a stored gem can be placed straight into one.
+function freeGemSockets() {
+  const out = [];
+  for (const item of [...Object.values(state.gear), ...state.bag]) {
+    if (!item || !item.sockets || !item.colors) continue;
+    for (let i = 0; i < item.sockets; i++) if (!item.gems?.[i]) out.push({ item, socket: i });
+  }
+  return out;
+}
+
+function socketStashGem(gemId, itemId, socketIndex) {
+  const gem = findStashGem(gemId);
+  if (!gem) return 'That gem is not in your gem stash.';
+  const item = [...Object.values(state.gear), ...state.bag].find(i => i && i.id === itemId) || null;
+  const err = socketGem(item, socketIndex, gem);
+  if (err) return err;
+  state.gemStash = storedGems().filter(g => g.id !== gemId);
+  return '';
+}
+
+function discardStashGem(gemId) {
+  const stash = storedGems();
+  const at = stash.findIndex(g => g.id === gemId);
+  if (at < 0) return 'That gem is not in your gem stash.';
+  stash.splice(at, 1);
+  return '';
+}
+
 function unsocketGem(item, socketIndex) {
   if (!item || !item.gems || socketIndex < 0 || socketIndex >= item.gems.length) return null;
   const gem = item.gems[socketIndex];
   if (!gem) return null;
   item.gems[socketIndex] = null;
   if (state.activeGemId === gem.id) state.activeGemId = null;
+  // Keeping the gem is the engine's decision, not the screen's, so every path that
+  // unsockets one is safe. A full stash is the one case that really does lose it, and
+  // that says so out loud rather than quietly.
+  if (storeGem(gem)) log(`${(GEM_DATA[gem.slug] || {}).n || 'Gem'} was destroyed - the gem stash is full.`, '⚔', 'red');
   return gem;
 }
 
@@ -410,7 +513,7 @@ function gemItemDescription(gem) {
 // restored save never saw the wrapped migrate above. Gem-migrate the live state now.
 // migrateGems is idempotent (gemVersion guard); fresh visitors have state=null and
 // get gems via the wrapped starter() at character creation instead.
-if (state && !(state.gemVersion >= 2)) {
+if (state && !(state.gemVersion >= 3)) {
   state = migrateGems(state);
   save();
 }
