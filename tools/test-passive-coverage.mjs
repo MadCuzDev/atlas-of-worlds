@@ -25,13 +25,18 @@ const labelsBlock = read('src/passives.js').match(/\nconst PASSIVE_STATS=\{([\s\
 assert.ok(labelsBlock, 'expected a PASSIVE_STATS table in src/passives.js');
 const labels = vm.runInNewContext('({' + labelsBlock[1] + '})');
 const engine = read('src/engine.js');
+const treeLayer = read('src/passives.js');
 const sorted = list => [...list].sort().join(', ');
 const expect = (list, wanted, message) =>
   assert.equal(sorted(list), sorted(wanted), message + ' -> [' + sorted(list) + ']');
 
 // build() reaches the per-element keys through the element loops; those are consumed too.
 const elements = ['fire', 'cold', 'lightning', 'chaos', 'physical'];
-const consumed = new Set([...engine.matchAll(/\bmod\('([a-zA-Z]+)'/g)].map(match => match[1]));
+const readKeys = new Set([...engine.matchAll(/\bmod\('([a-zA-Z]+)'/g)].map(match => match[1]));
+const consumed = new Set(readKeys);
+// Mastery thresholds are resolved in passiveTotals, because only the tree knows which panel an
+// allocated Mastery belongs to, so a key the tree layer reads by name is consumed as well.
+for (const match of treeLayer.matchAll(/\bstats\.([a-zA-Z]+)/g)) consumed.add(match[1]);
 for (const element of elements) {
   for (const suffix of ['Damage', 'Attack']) consumed.add(element + suffix);
   for (const suffix of ['Cap', 'Res']) if (element !== 'physical') consumed.add(element + suffix);
@@ -78,18 +83,53 @@ expect(duplicates, [], 'stat lines matched by more than one rule');
 // 5. a produced key build() ignores means the sheet promises an effect that never happens.
 expect([...produced.keys()].filter(key => !consumed.has(key)), [],
   'generated stat keys build() never reads');
+// 5b. and the other way round: a key build() asks for that no shipped node or Mastery effect
+// ever produces is dead arithmetic multiplying by zero, so the code claims a mechanic that the
+// official export never offers. Either the export has the wording and a rule is missing, or the
+// factor has to go.
+expect([...readKeys].filter(key => !produced.has(key)), [],
+  'stat keys build() reads that nothing in the tree produces');
 // 6. coverage may not regress silently.
 assert.equal(nodes.length, 2357, 'expected the 2357 playable nodes of the shipped export');
 assert.equal(effects.length, 1837, 'expected the 1837 Mastery effects of the shipped export');
 assert.ok(totalLines >= 5227, 'expected the full official stat line set, saw ' + totalLines);
-assert.ok(mappedLines >= 1500, 'mapped stat lines regressed to ' + mappedLines);
-assert.ok(nodesWithStats >= 981, 'nodes with live stats regressed to ' + nodesWithStats);
-assert.ok(effectsWithStats >= 204, 'Mastery effects with live stats regressed to ' + effectsWithStats);
+assert.ok(mappedLines >= 1563, 'mapped stat lines regressed to ' + mappedLines);
+assert.ok(nodesWithStats >= 982, 'nodes with live stats regressed to ' + nodesWithStats);
+assert.ok(effectsWithStats >= 258, 'Mastery effects with live stats regressed to ' + effectsWithStats);
 // 7. rules that match nothing in the shipped export need a reason to stay: they only cover
 // official wordings the current export does not use.
 expect(rules.filter(rule => !hits.get(rule)).map(rule => rule[1]),
   ['allAttributes', 'crit', 'globalDamage'],
   'rules matching no shipped stat line');
+// 8. the keystone contract. A keystone node is labelled as changing the character only when it
+// carries an id, so that id must be one build() actually asks for; and build() must not ask for
+// an id no shipped keystone offers. Each simulated keystone also needs the model's own wording,
+// otherwise the panel shows the official lines the model only partly reproduces.
+const keystoneNodes = nodes.filter(node => node.k === 'keystone');
+const treeKeystones = new Set(keystoneNodes.filter(node => node.ks).map(node => node.ks));
+const engineKeystones = new Set([...engine.matchAll(/\bkeystones\.has\('([a-z]+)'\)/g)].map(m => m[1]));
+expect([...treeKeystones].filter(id => !engineKeystones.has(id)), [],
+  'keystone ids no part of build() asks for');
+expect([...engineKeystones].filter(id => !treeKeystones.has(id)), [],
+  "keystone ids build() asks for that no shipped keystone carries");
+expect(keystoneNodes.filter(node => node.ks && !node.d).map(node => node.n), [],
+  'simulated keystones without a model description');
+// A keystone with model wording but no id would advertise the wording while build() ignores it,
+// which is worse than the honest "Not implemented" badge.
+expect(keystoneNodes.filter(node => node.d && !node.ks).map(node => node.n), [],
+  'keystones with a model description that build() never reads');
+assert.ok(keystoneNodes.length >= 48, 'expected the 48 shipped keystone nodes, saw ' + keystoneNodes.length);
+assert.ok(treeKeystones.size >= 11, 'expected 11 simulated keystones, saw ' + treeKeystones.size);
+// 9. a "N Masteries allocated" wording names the panel it counts, so a rule that matches it must
+// name that panel too: the tree layer counts Masteries by node name, and a wildcard rule would
+// hand the same bonus to every panel in the game.
+const thresholdWordings = [...lines.keys()].filter(line => /at least \d+ \w+ Masteries allocated$/.test(line));
+assert.ok(thresholdWordings.length, 'expected the Mastery threshold wordings of the shipped export');
+expect(thresholdWordings.filter(line => !/ Life Masteries allocated$/.test(line)), [],
+  'a Mastery threshold outside the Life panel needs its own bonus in passiveTotals');
+expect(rules.filter(rule => rule[1] === 'lifePerAllocated').map(rule => rule[0].source),
+  [/^(\d+)% more Maximum Life if you have at least (\d+) Life Masteries allocated$/.source],
+  'the Mastery threshold rule must name the panel it counts');
 
 console.log(`Passive coverage: ${rules.length} rules, ${produced.size} stat keys, ${Object.keys(labels).length} labels.`);
 console.log(`${mappedLines}/${totalLines} official stat lines mapped across ${nodes.length} nodes;` +

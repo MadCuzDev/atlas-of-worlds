@@ -39,6 +39,12 @@ for (const node of Object.values(source.nodes)) {
 // proxy nodes (which only exist to route connections between groups) stay out of
 // the playable graph. Mastery effect IDs are not excluded: the export reuses the
 // skill IDs of ordinary nodes, and every effect carries its own inline stats.
+// This filter is also what keeps the ascendancy keystones (Thaumophage, Sanguimancy,
+// Cannibalistic Rite, Champion of Devotion, ...) out of the shipped tree, so a stat
+// wording that only appears on one of them can never be reached by a character here -
+// the coverage gate proves it by failing any rule whose wordings all live on excluded
+// nodes. Ascendancies are a separate feature; until the game has them, their wordings
+// are deliberately unmapped rather than half-implemented.
 const mainNodes = [...nodesById.values()].filter(node =>
   node.group !== undefined && source.groups[node.group] && !node.ascendancyName && !node.isBlighted &&
   !node.isProxy && !node.isMultipleChoiceOption
@@ -110,9 +116,14 @@ const rules = [
   [/^You take (\d+)% reduced Extra Damage from Critical Strikes$/, 'extraCritReduction'],
   [/^Regenerate (\d+) Mana per second$/, 'manaRegenFlat'],
   [/^(\d+)% of Damage taken Recouped as Mana$/, 'manaRecoup'],
-  [/^(\d+)% more Maximum Life if you have at least (\d+) (\w+) Masteries allocated$/, 'lifePerAllocated'],
+  // The panel the wording names is part of the rule, not a wildcard: passiveTotals counts Masteries
+  // by their node name, and a threshold for another panel would need its own bonus. The coverage
+  // gate fails if the export ships one, so a new panel's threshold stays honestly unimplemented
+  // until it is added there.
+  [/^(\d+)% more Maximum Life if you have at least (\d+) Life Masteries allocated$/, 'lifePerAllocated'],
   [/^You count as on Full Life while at (\d+)% of maximum Life or above$/, 'fullLifeThreshold'],
-  [/^(?:Skills|Attack Skills) Cost Life instead of (\d+)% of Mana Cost$/, 'costLifePercent'],
+  [/^Skills Cost Life instead of (\d+)% of Mana Cost$/, 'costLifePercent'],
+  [/^Attack Skills Cost Life instead of (\d+)% of Mana Cost$/, 'costLifePercentAttack'],
   [/^(\d+)% of Leech is Instant$/, 'instantLeech'],
   [/^(\d+)% increased (?:Armour and Evasion Rating|Evasion Rating and Armour) while Leeching$/, 'armourWhileLeeching'],
   [/^(\d+)% increased Maximum total Life, Mana and Energy Shield Recovery per second from Leech$/, 'leechEffect'],
@@ -138,7 +149,25 @@ const rules = [
   [/^(\d+)% of Physical Attack Damage Leeched as Life$/, 'leech'],
   [/^(\d+)% chance to Avoid being Stunned$/, 'avoidStun'],
   [/^(\d+)% increased Stun Threshold$/, 'stunThreshold'],
-  [/^Ignore all Movement Penalties from Armour$/, 'ignoreArmourMovement']
+  [/^Ignore all Movement Penalties from Armour$/, 'ignoreArmourMovement'],
+  // Accuracy that follows another stat, and the gear-derived families. The export names the
+  // source in the line, so the value is a per-unit bonus or a percentage of one piece of
+  // equipment, and build() multiplies it by the thing the line names.
+  [/^Gain Accuracy Rating equal to your Intelligence$/, 'intAccuracy'],
+  [/^Dexterity's Accuracy Bonus instead grants \+(\d+) to Accuracy Rating per Dexterity$/, 'dexAccuracy'],
+  [/^-?(\d+) to Accuracy Rating per Level$/, 'accuracyLevel'],
+  [/^(\d+)% more Accuracy Rating against Unique Enemies$/, 'uniqueAccuracy'],
+  [/^\+(\d+)% to Critical Strike Multiplier against Unique Enemies$/, 'uniqueMulti'],
+  [/^(\d+)% increased Energy Shield from Equipped Helmet$/, 'helmetES'],
+  [/^(\d+)% increased Armour from Equipped Boots and Gloves$/, 'bootsGlovesArmour'],
+  // Conditionals whose condition the model pays at a documented uptime: Full Energy Shield,
+  // Full Life and the Recently windows. Each uptime is a named constant in build().
+  [/^(\d+)% less Physical Damage Taken while on Full Energy Shield$/, 'fullEsPhys'],
+  [/^(\d+)% increased Damage while on Full Energy Shield$/, 'fullEsDamage'],
+  [/^\+(\d+)% chance to Suppress Spell Damage while on Full Energy Shield$/, 'fullEsSuppress'],
+  [/^(\d+)% increased Attack Speed when on Full Life$/, 'fullLifeSpeed'],
+  [/^(\d+)% increased Movement Speed if you haven't taken Damage Recently$/, 'undamagedMovement'],
+  [/^(\d+)% increased Evasion Rating if you have been Hit Recently$/, 'hitRecentlyEvasion']
 ];
 function simulatorStats(lines) {
   const stats = {};
@@ -167,6 +196,9 @@ function simulatorStats(lines) {
       } else if (key === 'lifePerAllocated') {
         stats.lifePerAllocated = Number(value);
         stats.lifePerAllocatedCount = Number(first);
+      } else if (key === 'accuracyLevel') {
+        // "-2 to Accuracy Rating per Level" is a penalty, so the sign in the text is kept.
+        stats.accuracyLevel = line.trimStart().startsWith('-') ? -Number(value) : Number(value);
       } else {
         stats[key] = value === undefined ? 1 : Number(value);
       }
@@ -204,17 +236,23 @@ function keystoneLines(name) {
   if (matches.length !== 1) throw new Error('Expected exactly one standard keystone named ' + name);
   return statLines(matches[0]);
 }
+// Worded multipliers, so a keystone that says "is doubled" is still read from the export.
+const multiplierWords = { doubled: 2, tripled: 3 };
 const keystoneRules = {
   preciseDamage: ['Precise Technique', /^(\d+)% more Attack Damage if Accuracy Rating is higher than Maximum Life$/],
   bloodLife: ['Blood Magic', /^(\d+)% more maximum Life$/],
   acrobaticsConversion: ['Acrobatics', /at (\d+)% of their value$/],
   acrobaticsCap: ['Acrobatics', /^Maximum Chance to Dodge Spell Hits is (\d+)%$/],
-  magebaneDexterity: ['Magebane', /per (\d+) Dexterity$/]
+  magebaneDexterity: ['Magebane', /per (\d+) Dexterity$/],
+  eternalRegenLess: ['Eternal Youth', /^(\d+)% less Life Regeneration Rate$/],
+  eternalLeechLess: ['Eternal Youth', /^(\d+)% less maximum Total Life Recovery per Second from Leech$/],
+  reaverLeechCapMult: ['Ghost Reaver', /Maximum total Energy Shield Recovery per second from Leech is (doubled|tripled)$/, multiplierWords]
 };
-const keystoneValues = Object.fromEntries(Object.entries(keystoneRules).map(([key, [name, pattern]]) => {
+const keystoneValues = Object.fromEntries(Object.entries(keystoneRules).map(([key, [name, pattern, words]]) => {
   const match = keystoneLines(name).map(line => line.match(pattern)).find(Boolean);
-  if (!match || Number(match[1]) <= 0) throw new Error('Missing supported keystone effect for ' + name);
-  return [key, Number(match[1])];
+  const value = match ? (words ? words[match[1]] : Number(match[1])) : 0;
+  if (!(value > 0)) throw new Error('Missing supported keystone effect for ' + name);
+  return [key, value];
 }));
 
 // Engine-simulated keystones, identified by the short ids src/engine.js checks.
@@ -227,7 +265,9 @@ const simulatedKeystones = {
   'Resolute Technique': 'resolute',
   'Zealot\'s Oath': 'zealot',
   'Magebane': 'magebane',
-  'Unwavering Stance': 'unwavering'
+  'Unwavering Stance': 'unwavering',
+  'Eternal Youth': 'eternal',
+  'Ghost Reaver': 'reaver'
 };
 const keystoneDescriptions = {
   ci: 'Maximum Life becomes 1. You are immune to Chaos Damage.',
@@ -238,7 +278,11 @@ const keystoneDescriptions = {
   resolute: 'Your attacks cannot be evaded. You cannot critically strike.',
   zealot: 'Life Regeneration applies to Energy Shield.',
   magebane: 'Dexterity grants no Evasion Rating bonus. Gain 1% chance to Suppress Spell Damage per ' + keystoneValues.magebaneDexterity + ' Dexterity.',
-  unwavering: 'You cannot evade enemy attacks or be stunned.'
+  unwavering: 'You cannot evade enemy attacks or be stunned.',
+  eternal: 'Energy Shield Recharge instead recharges Life. Life regenerates ' + keystoneValues.eternalRegenLess +
+   '% slower and the Life recovery limit from Leech is ' + keystoneValues.eternalLeechLess + '% lower.',
+  reaver: 'Leech recovers Energy Shield instead of Life, at ' + keystoneValues.reaverLeechCapMult +
+   '× the usual Energy Shield limit. Your Energy Shield cannot Recharge.'
 };
 for (const name of Object.keys(simulatedKeystones)) keystoneLines(name);
 

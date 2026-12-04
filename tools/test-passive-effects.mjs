@@ -170,6 +170,231 @@ const results = vm.runInContext(`
    same: dead.dps === physical.dps && dead.life === physical.life && dead.ehp === physical.ehp &&
     dead.mana === physical.mana && dead.clearTimeFactor === physical.clearTimeFactor };
 
+  // 9b. A keystone the model simulates must move the character the way its own wording says,
+  // and must not carry the "Not implemented" badge. Eternal Youth sends Energy Shield Recharge
+  // into the much larger Life pool, so recovery rises by exactly the redirect. Ghost Reaver
+  // moves Leech out of Life and cancels Recharge, so recovery falls; a bigger Energy Shield
+  // pool then pays that Leech back. The official export offers only four non-Mastery Leech
+  // passives, at most 1% each, so the doubled Energy Shield ceiling never binds at starter gear
+  // and is not pinned here - the direction is.
+  const keystoneNode = name => Object.values(PASSIVE_NODES)
+   .find(n => n.kind === 'keystone' && n.name === name);
+  const eternalNode = keystoneNode('Eternal Youth'), reaverNode = keystoneNode('Ghost Reaver');
+  // Foresight carries flat Energy Shield beside two other keys; both arms of each comparison
+  // carry it, so it is ignored rather than treated as a single-stat source.
+  const esSource = source('esFlat', ['es', 'esRecharge']);
+  // Enough damage that Leech runs into a recovery limit, so the limit itself is what the test
+  // measures: the official export offers only three plain Leech passives at 1% each, and a
+  // level 20 spell deals the damage to saturate them.
+  equipGem('fireball');
+  const bare = Object.values(PASSIVE_NODES).filter(n => n.kind !== 'mastery' && n.kind !== 'keystone' &&
+   Object.keys(n.stats || {}).length === 1 && n.stats.leech > 0).map(n => n.id);
+  const leechTotal = Object.values(PASSIVE_NODES).filter(n => bare.includes(n.id))
+   .reduce((sum, n) => sum + n.stats.leech, 0);
+  const withEs = build(gear, tree(esSource.ids, esSource.masteries));
+  const esWithEternal = build(gear, tree([...esSource.ids, eternalNode.id], esSource.masteries));
+  const leechBare = build(gear, tree(bare));
+  const leechBareReaver = build(gear, tree([...bare, reaverNode.id]));
+  const reaverAlone = build(gear, tree([reaverNode.id]));
+  const leechEs = build(gear, tree([...bare, ...esSource.ids], esSource.masteries));
+  const leechEsReaver = build(gear, tree([...bare, ...esSource.ids, reaverNode.id], esSource.masteries));
+  // Same pool, same keystone, no Leech: the difference between the two arms is then exactly the
+  // cancelled Energy Shield Recharge, so subtracting it isolates the Leech that changed pools.
+  const esOnlyReaver = build(gear, tree([...esSource.ids, reaverNode.id], esSource.masteries));
+  report.keystones = {
+   eternal: { node: eternalNode.name, note: passiveNote(eternalNode), description: eternalNode.description,
+    es: withEs.energyShield, recovery: withEs.recovery, life: withEs.life, dps: withEs.dps,
+    recoveryWithEternal: esWithEternal.recovery, lifeWithEternal: esWithEternal.life,
+    dpsWithEternal: esWithEternal.dps },
+   reaver: { node: reaverNode.name, note: passiveNote(reaverNode), description: reaverNode.description,
+    nodes: bare.length, leechTotal,
+    es: leechBare.energyShield, recovery: leechBare.recovery, lifeBare: leechBare.life,
+    recoveryWithReaver: leechBareReaver.recovery, recoveryReaverAlone: reaverAlone.recovery,
+    esPool: leechEs.energyShield, recoveryOnEs: leechEs.recovery,
+    recoveryOnEsReaver: leechEsReaver.recovery, rechargeOnlyDrop: withEs.recovery - esOnlyReaver.recovery,
+    life: leechEs.life, lifeWithReaver: leechEsReaver.life,
+    dps: leechEs.dps, dpsWithReaver: leechEsReaver.dps }
+  };
+
+  // 9c. The conditional wordings that the model averages over an encounter, and the wordings
+  // that scale off another number, must move the character when the Mastery carrying them is
+  // allocated - and the Mastery has to be reachable, because a node the game will never let a
+  // character pick is worth nothing even if build() would honour it. The starter Marauder and
+  // its level 3 kit decide what a wording can scale, so each claim also names the extra nodes
+  // both arms share (a Critical Strike Chance node to make a multiplier observable, a helmet
+  // Ward affix to make the helmet the Energy Shield the wording talks about). Some wordings only
+  // exist in another region of the tree, so shortestTo walks the connections from every class
+  // start and the arm is built for the class that can actually reach it.
+  const STARTS = Object.keys(PASSIVE_STARTS);
+  const treeFor = (ids = [], masteries = {}, classId = 'marauder') =>
+   ({ ...empty, classId, allocated: [...ids], masteries });
+  const shortestTo = (targetId) => {
+   const previous = new Map();
+   const seed = new Map();
+   const queue = [];
+   for (const classId of STARTS) {
+    const start = PASSIVE_STARTS[classId];
+    previous.set(start, null);
+    seed.set(start, classId);
+    queue.push(start);
+   }
+   for (let i = 0; i < queue.length; i++) {
+    for (const next of PASSIVE_NODES[queue[i]].links) {
+     if (previous.has(next)) continue;
+     previous.set(next, queue[i]);
+     seed.set(next, seed.get(queue[i]));
+     if (next === targetId) {
+      const path = [];
+      for (let at = targetId; previous.get(at) !== null; at = previous.get(at)) path.push(at);
+      return { path, classId: seed.get(targetId) };
+     }
+     queue.push(next);
+    }
+   }
+   return null;
+  };
+  const carriers = (key, ignore = []) => {
+   const carries = stats => Object.hasOwn(stats, key) && stats[key] !== 0 &&
+    Object.keys(stats).every(k => k === key || ignore.includes(k));
+   const found = [];
+   for (const [id, node] of Object.entries(PASSIVE_NODES)) {
+    if (carries(node.stats || {})) found.push({ id, masteries: {}, label: node.name,
+     keys: Object.keys(node.stats), value: node.stats[key] });
+    for (const effect of node.effects || []) {
+     if (!carries(effect.stats || {})) continue;
+     found.push({ id, masteries: { [id]: effect.id }, label: node.name + ' / ' + effect.text.join(' '),
+      keys: Object.keys(effect.stats), value: effect.stats[key] });
+    }
+   }
+   return found.sort((a, b) => (shortestTo(a.id)?.path.length ?? 99) -
+    (shortestTo(b.id)?.path.length ?? 99));
+  };
+  const conditionalCase = (key, claim) => {
+   const fixed = (claim.always || []).map(id => ({ id, reach: shortestTo(id) }));
+   if (fixed.some(entry => !entry.reach)) return { key, claim: claim.name, fixedUnreachable: true };
+   const shared = fixed.map(entry => entry.id);
+   for (const carrier of carriers(key, claim.ignore)) {
+    const reach = shortestTo(carrier.id);
+    if (!reach) continue;
+    if (fixed.some(entry => entry.reach.classId !== reach.classId)) continue;
+    const nodes = [...new Set([...reach.path, ...fixed.flatMap(e => e.reach.path)])];
+    const without = build(gear, treeFor(nodes.filter(id => id !== carrier.id), {}, reach.classId));
+    const withStat = build(gear, treeFor(nodes, carrier.masteries, reach.classId));
+    return { key, claim: claim.name, reachable: true, class: reach.classId, mastery: carrier.label,
+     value: carrier.value, nodes: nodes.length, ok: claim.check(without, withStat),
+     unobservable: claim.unobservable || null,
+     before: claim.read(without), after: claim.read(withStat) };
+   }
+   return { key, claim: claim.name, reachable: false };
+  };
+  equipGem('cleave');
+  // The starter helmet carries no Energy Shield of its own, so the helmet the wording names only
+  // exists once a Ward affix sits on it. The affix is gear, not the Passive tree, and every arm
+  // below shares it.
+  const critNode = Object.keys(PASSIVE_NODES).find(id => (PASSIVE_NODES[id].stats || {}).crit);
+  report.gearProbe = (() => {
+   const before = build(gear, tree());
+   gear.helmet.mods.push({ key: 'ward', value: 40, tier: 1, tag: 'probe' });
+   return { esWithoutWard: before.energyShield, esWithWard: build(gear, tree()).energyShield };
+  })();
+  report.conditional = [{
+   key: 'armourWhileLeeching', name: '"increased Armour and Evasion Rating while Leeching" pays',
+   read: b => b.armour, check: (a, b) => b.armour / a.armour > 1.1
+  }, {
+   key: 'hitRecentlyEvasion', name: '"increased Evasion Rating if you have been Hit Recently" pays',
+   read: b => b.evasion, check: (a, b) => b.evasion / a.evasion > 1.08
+  }, {
+   key: 'fullEsDamage', name: '"increased Damage while on Full Energy Shield" pays', ignore: ['es', 'esFlat'],
+   read: b => b.dps, check: (a, b) => b.dps > a.dps && a.power === b.power
+  }, {
+   key: 'fullEsPhys', name: '"less Physical Damage Taken while on Full Energy Shield" pays', ignore: ['es', 'esFlat'],
+   read: b => b.ehp, check: (a, b) => b.ehp > a.ehp
+  }, {
+   key: 'bootsGlovesArmour', name: '"increased Armour from Equipped Boots and Gloves" scales the boots and gloves',
+   read: b => b.armour, check: (a, b) => b.armour > a.armour
+  }, {
+   key: 'helmetES', name: '"increased Energy Shield from Equipped Helmet" scales the helmet', ignore: ['es', 'esFlat'],
+   always: [], read: b => b.energyShield, check: (a, b) => b.energyShield > a.energyShield
+  }, {
+   key: 'intAccuracy', name: '"Gain Accuracy Rating equal to your Intelligence" adds Intelligence to Accuracy',
+   read: b => b.accuracy, check: (a, b) => b.accuracy - a.accuracy >= b.intelligence
+  }, {
+   key: 'uniqueAccuracy', name: '"more Accuracy Rating against Unique Enemies" only lifts the Unique fight',
+   // A level 1 character with a starter weapon already hits everything: hitChance clamps to 1, so
+   // the extra Unique accuracy cannot show a difference yet. The arm still proves the wording is
+   // fenced off - plain Accuracy, Chance to Hit and damage must not move - and the coverage gate
+   // proves build() reads the key. The Unique-only half is pinned on uniqueMulti below, which
+   // multiplies damage rather than an already-saturated chance.
+   unobservable: 'starter Chance to Hit is already 100% in both arms',
+   read: b => [b.uniqueHit, b.hit, b.accuracy, Math.round(b.dps * 1e4)],
+   check: (a, b) => b.uniqueHit === a.uniqueHit && a.hit === b.hit && a.accuracy === b.accuracy &&
+    Math.round(a.dps * 1e6) === Math.round(b.dps * 1e6) && a.power === b.power
+  }, {
+   key: 'uniqueMulti', name: '"Critical Strike Multiplier against Unique Enemies" only lifts the Unique fight',
+   always: critNode ? [critNode] : [],
+   read: b => [Math.round(b.dpsUnique * 100), Math.round(b.dps * 100), Math.round(b.critMulti * 1e4)],
+   check: (a, b) => b.dpsUnique > a.dpsUnique &&
+    Math.round(a.dps * 1e6) === Math.round(b.dps * 1e6) &&
+    Math.round(a.critMulti * 1e6) === Math.round(b.critMulti * 1e6)
+  }, {
+   key: 'costLifePercentAttack', name: '"Attack Skills Cost Life instead of Mana" pays from the Life pool',
+   read: b => [b.recovery, b.manaCost],
+   check: (a, b) => b.recovery < a.recovery && a.manaCost === b.manaCost
+  }].map(claim => conditionalCase(claim.key, claim));
+  // "10% more Maximum Life if you have at least 6 Life Masteries allocated" names the Mastery panel
+  // it counts, and it sits on a Mastery of that very panel. These arms allocate bare Masteries with
+  // no path between them, because build() only reads the summed totals, so the only thing that can
+  // move the character is the threshold itself. Each Life Mastery offers the bonus option, an option
+  // granting no stat at all, and a flat +Life option; that last one makes the multiplier the Life
+  // pool sits under readable from the engine itself instead of from a formula.
+  const mtNamed = name => Object.keys(PASSIVE_NODES).filter(id =>
+   PASSIVE_NODES[id].kind === 'mastery' && PASSIVE_NODES[id].name === name);
+  const mtOption = (id, test) => (PASSIVE_NODES[id].effects.find(e => test(e.stats || {})) || {}).id;
+  const mtBonus = id => mtOption(id, s => s.lifePerAllocated);
+  const mtEmpty = id => mtOption(id, s => !Object.keys(s).length);
+  const mtFlat = id => mtOption(id, s => s.life);
+  const mtPanel = mtNamed('Life Mastery').filter(id => mtBonus(id) && mtEmpty(id) && mtFlat(id));
+  const mtOther = Object.keys(PASSIVE_NODES).filter(id => PASSIVE_NODES[id].kind === 'mastery' &&
+   PASSIVE_NODES[id].name !== 'Life Mastery' && mtEmpty(id))[0];
+  const mtWords = PASSIVE_NODES[mtPanel[0]].effects.find(e => e.stats.lifePerAllocated).stats;
+  const mtNeed = mtWords.lifePerAllocatedCount, mtAmount = mtWords.lifePerAllocated;
+  const mtFlatValue = PASSIVE_NODES[mtPanel[4]].effects.find(e => e.stats.life).stats.life;
+  const mtChoose = (ids, effect) => Object.fromEntries(ids.map(id => [id, effect(id)]));
+  const mtTree = (ids, masteries) => treeFor(ids, masteries, 'marauder');
+  const mtSix = mtPanel.slice(0, mtNeed), mtFive = mtPanel.slice(0, mtNeed - 1);
+  const mtSixChoices = { ...mtChoose(mtFive, mtBonus), [mtSix[mtNeed - 1]]: mtEmpty(mtSix[mtNeed - 1]) };
+  const mtOffChoices = { ...mtChoose(mtFive, mtBonus), [mtOther]: mtEmpty(mtOther) };
+  // Below the threshold: five Life Masteries, every one of them choosing the bonus option.
+  const mtBelow = build(gear, mtTree(mtFive, mtChoose(mtFive, mtBonus)));
+  // The same five Masteries, the last one taking the flat option instead, still below the threshold.
+  // The gap over the five-bonus arm is the flat value times the pool's own multiplier.
+  const mtFlatArm = build(gear, mtTree(mtFive,
+   { ...mtChoose(mtFive.slice(0, mtNeed - 2), mtBonus), [mtFive[mtNeed - 2]]: mtFlat(mtFive[mtNeed - 2]) }));
+  // A sixth Life Mastery allocated, taking the option that grants nothing: the panel now counts six,
+  // so each of the five bonus options pays its 10% more Maximum Life.
+  const mtMet = build(gear, mtTree(mtSix, mtSixChoices));
+  // Six Life Masteries where not one of them chose the bonus option.
+  const mtUnchosen = build(gear, mtTree(mtSix, mtChoose(mtSix, mtEmpty)));
+  // Six Masteries allocated, but only five of them from the panel the wording names: the sixth is
+  // another panel and grants no stat, so counting Masteries in general would pay the bonus here
+  // while the wording says it must not.
+  const mtOff = build(gear, mtTree([...mtFive, mtOther], mtOffChoices));
+  const mtFactor = (mtFlatArm.life - mtBelow.life) / mtFlatValue;
+  const mtBelowTotals = passiveTotals(mtTree(mtFive, mtChoose(mtFive, mtBonus)));
+  const mtSixTotals = passiveTotals(mtTree(mtSix, mtSixChoices));
+  const mtOffTotals = passiveTotals(mtTree([...mtFive, mtOther], mtOffChoices));
+  report.masteryThreshold = {
+   class: 'marauder', need: mtNeed, bonusAmount: mtAmount, flatValue: mtFlatValue,
+   instances: mtFive.length, panelNodes: mtPanel.length, otherPanel: PASSIVE_NODES[mtOther].name,
+   life: { below: mtBelow.life, met: mtMet.life, unchosen: mtUnchosen.life, offPanel: mtOff.life,
+    flat: mtFlatArm.life, poolFactor: mtFactor,
+    expected: mtBelow.life + (mtBelow.life / mtFactor) * (mtFive.length * mtAmount / 100) },
+   panels: { met: mtSixTotals.panels['Life Mastery'], offPanel: mtOffTotals.panels['Life Mastery'],
+    other: mtOffTotals.panels[PASSIVE_NODES[mtOther].name] },
+   bonus: { below: mtBelowTotals.values.lifePerAllocated || 0, met: mtSixTotals.values.lifePerAllocated,
+    offPanel: mtOffTotals.values.lifePerAllocated || 0 }
+  };
+
   // 10. Every generated stat key, Damage Conversion included, renders as tooltip text.
   report.labels = Object.values(PASSIVE_NODES).every(n => {
    try { passiveDescriptions(n.stats || {}); return true; } catch { return false; }
@@ -179,6 +404,8 @@ const results = vm.runInContext(`
   JSON.stringify(report);
 `, context);
 const r = JSON.parse(results);
+// PASSIVE_EFFECTS_DEBUG=1 prints every measured arm before the assertions run.
+if (process.env.PASSIVE_EFFECTS_DEBUG) console.log(JSON.stringify(r, null, 1));
 
 assert.ok(r.life.after - r.life.before >= r.life.value, 'a life node must add at least its life');
 assert.ok(r.life.after - r.life.before < r.life.value * 1.001, 'a life node must not inflate its value');
@@ -221,8 +448,79 @@ assert.equal(r.conversion.dpsPlusFire, r.conversion.dps,
 assert.ok(r.conversion.dpsConvertedPlusFire > r.conversion.dpsConverted,
   'physical damage converted to fire must meet the Fire Damage multiplier');
 
+assert.ok(r.keystones.eternal.es > 0, 'the Energy Shield source must give the character Energy Shield to redirect');
+assert.equal(r.keystones.eternal.note, '', `${r.keystones.eternal.node} is simulated, so it must not say "Not implemented"`);
+assert.ok(r.keystones.eternal.description.includes('Recharge'),
+  'Eternal Youth needs the model wording, not the official lines it only partly reproduces');
+assert.ok(r.keystones.eternal.recoveryWithEternal > r.keystones.eternal.recovery,
+  'Eternal Youth must turn Energy Shield Recharge into recovery of the larger Life pool');
+// Redirected, not added on top: the rise equals recharging the much larger Life pool minus the
+// Energy Shield Recharge that stops, at the model's 12% Recharge uptime and the source's +10%.
+const eternalRise = (r.keystones.eternal.life - r.keystones.eternal.es) / 3 * .12 * 1.10 /
+ (r.keystones.eternal.life + r.keystones.eternal.es);
+assert.ok(Math.abs((r.keystones.eternal.recoveryWithEternal - r.keystones.eternal.recovery) - eternalRise) < 1e-9,
+  'Eternal Youth must redirect the Recharge, not run an Energy Shield Recharge and a Life Recharge at once');
+assert.equal(r.keystones.eternal.lifeWithEternal, r.keystones.eternal.life,
+  'Eternal Youth must not change maximum Life');
+assert.equal(r.keystones.eternal.dpsWithEternal, r.keystones.eternal.dps,
+  'Eternal Youth must not change damage');
+assert.equal(r.keystones.reaver.note, '', `${r.keystones.reaver.node} is simulated, so it must not say "Not implemented"`);
+assert.ok(r.keystones.reaver.recovery > r.keystones.reaver.recoveryWithReaver,
+  `Ghost Reaver must move Leech (${r.keystones.reaver.leechTotal}%) out of Life`);
+// The cost must be larger than simply cancelling the Energy Shield Recharge, otherwise the Leech
+// never really left the Life pool. Both arms below share one Energy Shield pool, so the no-Leech
+// drop is exactly the Recharge cancellation.
+const leechDrop = r.keystones.reaver.recoveryOnEs - r.keystones.reaver.recoveryOnEsReaver;
+assert.ok(leechDrop > 1.5 * r.keystones.reaver.rechargeOnlyDrop,
+  'Ghost Reaver must cost the Life Leech on top of the cancelled Recharge');
+assert.ok(r.keystones.reaver.es < r.keystones.reaver.esPool,
+  'the Energy Shield arm must be the one with the larger Energy Shield pool');
+assert.equal(r.keystones.reaver.lifeWithReaver, r.keystones.reaver.life,
+  'Ghost Reaver must not change maximum Life');
+assert.equal(r.keystones.reaver.dpsWithReaver, r.keystones.reaver.dps,
+  'Ghost Reaver must not change damage');
+
 assert.ok(r.dead.same, `unimplemented node ${r.dead.node} must change nothing: ${JSON.stringify(r.dead.text)}`);
+
+// The conditional and derived-accuracy wordings: each one is allocated on a legal path from the
+// Marauder start, so a Mastery that build() would honour but the game cannot reach also fails.
+assert.equal(r.conditional.length, 10, 'every conditional wording needs a measured arm');
+assert.deepEqual(r.conditional.filter(c => c.reachable !== true).map(c => c.key), [],
+  'each wording must sit on a node or Mastery reachable from the Marauder start');
+assert.deepEqual(r.conditional.filter(c => !c.ok)
+  .map(c => `${c.key} (${c.mastery}: ${JSON.stringify(c.before)} -> ${JSON.stringify(c.after)})`), [],
+  'each conditional wording must change the character the way its own text says');
+// The Mastery threshold counts Masteries of the panel its wording names, and pays its "more Maximum
+// Life" once per allocated Mastery of that panel that chose the option.
+assert.equal(r.masteryThreshold.bonus.below, 0,
+  `${r.masteryThreshold.instances} Masteries, short of the required ${r.masteryThreshold.need}, ` +
+  'must leave the bonus out of the totals build() reads');
+assert.equal(r.masteryThreshold.life.below, r.masteryThreshold.life.unchosen,
+  `choosing the bonus option on ${r.masteryThreshold.instances} Masteries, short of the required ` +
+  `${r.masteryThreshold.need}, must pay nothing`);
+assert.equal(r.masteryThreshold.bonus.offPanel, 0,
+  `a Mastery from ${r.masteryThreshold.otherPanel} must not fill a "Life Masteries" requirement`);
+assert.equal(r.masteryThreshold.life.offPanel, r.masteryThreshold.life.below,
+  `six Masteries with only ${r.masteryThreshold.instances} from the named panel must pay no bonus`);
+assert.equal(r.masteryThreshold.panels.offPanel, r.masteryThreshold.instances,
+  'the panel count must only see Masteries of the panel the wording names');
+assert.equal(r.masteryThreshold.panels.met, r.masteryThreshold.need,
+  'allocating six Life Masteries must count six in their own panel');
+assert.equal(r.masteryThreshold.bonus.met,
+  r.masteryThreshold.instances * r.masteryThreshold.bonusAmount,
+  'each Mastery of that panel that chose the option pays it once');
+// The multiplier the Life pool sits under is read off the engine with a flat +Life option, so
+// `expected` is what "+10% more Maximum Life", five times over, has to produce - no formula of the
+// test's own is involved.
+assert.ok(Math.abs(r.masteryThreshold.life.met - r.masteryThreshold.life.expected) < 1e-9,
+  'the threshold must raise maximum Life by exactly its more Maximum Life per offering Mastery: ' +
+  `${r.masteryThreshold.life.met} vs ${r.masteryThreshold.life.expected}`);
+assert.ok(r.masteryThreshold.life.met > r.masteryThreshold.life.below,
+  'meeting the requirement must raise maximum Life');
 assert.ok(r.labels.includes('Converted to'), 'Damage Conversion needs a readable tooltip line');
 
 console.log('Passive behaviour tests passed.');
+if (process.env.PASSIVE_EFFECTS_DEBUG) {
+ console.log(JSON.stringify({ conditional: r.conditional, masteryThreshold: r.masteryThreshold }, null, 1));
+}
 console.log(JSON.stringify(r, null, 1));

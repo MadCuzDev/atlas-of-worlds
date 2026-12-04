@@ -42,17 +42,31 @@ const PASSIVE_STATS={
  chaosDamage:['increased Chaos Damage',true],projectileDamage:['increased Projectile Damage',true],
  spellCrit:['increased Spell Critical Strike Chance',true],attackCrit:['increased Critical Strike Chance for Attacks',true],
  spellMulti:['to Critical Strike Multiplier for Spell Damage',true],meleeMulti:['to Melee Critical Strike Multiplier',true],
- chaosRes:['to Chaos Resistance',true],leechEffect:['increased total Recovery per second from Life Leech',true],
+ chaosRes:['to Chaos Resistance',true],leechEffect:['increased total Recovery per second from Leech',true],
  recoup:['of Damage taken Recouped as Life',true],
  closeAttackSpeed:['increased Attack Speed per Enemy in Close Range',true],
  extraCritReduction:['reduced Extra Damage from Critical Strikes',true],
  manaRegenFlat:['Mana Regenerated per second',false],manaRecoup:['of Damage taken Recouped as Mana',true],
- lifePerAllocated:['more Maximum Life per Passive Skill allocated',true],
- lifePerAllocatedCount:['required Passive Skills allocated',false],
+ lifePerAllocated:['more Maximum Life with enough Masteries allocated',true],
+ lifePerAllocatedCount:['required Masteries allocated',false],
  fullLifeThreshold:['Full Life threshold',true],
  costLifePercent:['Skills Cost Life instead of this percentage of Mana Cost',true],
+ costLifePercentAttack:['Attack Skills Cost Life instead of this percentage of Mana Cost',true],
  instantLeech:['of Leech is Instant',true],
  armourWhileLeeching:['increased Armour and Evasion Rating while Leeching',true],
+ intAccuracy:['Accuracy Rating equal to Intelligence',false],
+ dexAccuracy:['Accuracy Rating granted per Dexterity',false],
+ accuracyLevel:['to Accuracy Rating per Level',false],
+ uniqueAccuracy:['more Accuracy Rating against Unique Enemies',true],
+ uniqueMulti:['to Critical Strike Multiplier against Unique Enemies',true],
+ helmetES:['increased Energy Shield from the equipped Helmet',true],
+ bootsGlovesArmour:['increased Armour from the equipped Boots and Gloves',true],
+ fullEsPhys:['less Physical Damage Taken while on Full Energy Shield',true],
+ fullEsDamage:['increased Damage while on Full Energy Shield',true],
+ fullEsSuppress:['chance to Suppress Spell Damage while on Full Energy Shield',true],
+ fullLifeSpeed:['increased Attack Speed when on Full Life',true],
+ undamagedMovement:['increased Movement Speed if you have not taken Damage Recently',true],
+ hitRecentlyEvasion:['increased Evasion Rating if you have been Hit Recently',true],
  conversion:['Damage Conversion',false]
 };
 const {keystoneValues}=POE_PASSIVE_REFERENCE;
@@ -141,16 +155,33 @@ function passiveTotals(tree=state.passiveTree){
   values[key]=Array.isArray(value)?[...(Array.isArray(current)?current:[]),...value]:(current||0)+value;
  }};
  const keystones=new Set();
+ // A Mastery node is named after the panel it belongs to ("Life Mastery"), and a threshold wording
+ // such as "at least 6 Life Masteries allocated" sits on a Mastery of the very panel it counts.
+ // Counting panels therefore happens here, where each node's name is known, and not in the damage
+ // formula, which only ever sees summed numbers and cannot tell a Life Mastery from a Flux one.
+ const panels={}, sources=[], thresholds=[];
  for(const id of tree.allocated){
   const n=PASSIVE_NODES[id];
   if(n.kind==='keystone'&&n.keystone)keystones.add(n.keystone);
-  if(n.kind==='mastery')add(passiveMasteryEffect(n,tree.masteries[id]).stats);
+  if(n.kind==='mastery'){
+   let stats=passiveMasteryEffect(n,tree.masteries[id]).stats;
+   panels[n.name]=(panels[n.name]||0)+1;
+   if(stats.lifePerAllocated){
+    thresholds.push({panel:n.name,need:stats.lifePerAllocatedCount,amount:stats.lifePerAllocated});
+    stats={...stats};delete stats.lifePerAllocated;
+   }
+   add(stats);
+  }
   else if(n.kind==='socket'&&tree.socketed[id]){
    const jewel=tree.jewels.find(j=>j.id===tree.socketed[id]);
    add(PASSIVE_JEWELS[jewel.base][1]);
   }else add(n.stats);
  }
- return {values,keystones};
+ // The bonus is paid once per Mastery that offers it, but only when enough Masteries of its own
+ // panel are allocated: other panels and small Passive Skills never fill the requirement.
+ for(const {panel,need,amount} of thresholds)
+  if((panels[panel]||0)>=need)add({lifePerAllocated:amount});
+ return {values,keystones,panels};
 }
 const passiveElementName=element=>String(element).charAt(0).toUpperCase()+String(element).slice(1);
 function passiveDescriptions(stats){

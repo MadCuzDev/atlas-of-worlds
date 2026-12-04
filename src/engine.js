@@ -440,23 +440,37 @@ function build(gear=state.gear,tree=state.passiveTree){
  const ci=keystones.has('ci'), blood=keystones.has('blood'), iron=keystones.has('iron'), acrobatics=keystones.has('acrobatics');
  const resolute=keystones.has('resolute'), precise=keystones.has('precise');
  const magebane=keystones.has('magebane'), unwavering=keystones.has('unwavering'), zealot=keystones.has('zealot');
- // "10% more Maximum Life if you have at least 6 Masteries allocated" family: the export
- // does not say which masteries, so the model pays the bonus for the required count only.
- const lifePerAllocated=mod('lifePerAllocated')?mod('lifePerAllocated')*
-  Math.min(tree.allocated.length,mod('lifePerAllocatedCount')):0;
+ const eternal=keystones.has('eternal'), reaver=keystones.has('reaver');
+ // The "at least 6 Life Masteries allocated" threshold is resolved in passiveTotals: it knows which
+ // Mastery panel each allocated Mastery belongs to and only reports the bonus once the requirement
+ // is met, because the wording counts Masteries of its own panel. Here it is a number on the pool.
+ const lifePerAllocated=mod('lifePerAllocated');
  const life=ci?1:(130+level*22+baseLife+a.life+mod('life')+Math.floor(strength/2)+(bandit==='oak'?40:0))*
   (1+(lifeIncrease+mod('lifePct')+lifePerAllocated)/100)*(blood?1+keystoneValues.bloodLife/100:1);
- const accuracy=Math.max(0,(baseAccuracy+level*4+dexterity*(mod('dexAccuracy')?3:2)+mod('accuracy')+level*mod('accuracyLevel')+intelligence*mod('intAccuracy'))*(1+mod('accuracyPct')/100));
+ const accuracy=Math.max(0,(baseAccuracy+level*4+dexterity*Math.max(2,mod('dexAccuracy'))+mod('accuracy')+level*mod('accuracyLevel')+intelligence*mod('intAccuracy'))*(1+mod('accuracyPct')/100));
  const enemyEvasion=14+level*2.4;
  const hitChance=rating=>resolute?1:clamp(1.25*rating/(rating+(enemyEvasion/5)**.9),.05,1);
+ // The "against Unique Enemies" wordings never touch the plain fight: uniqueAccuracy lifts only
+ // the accuracy used against Unique enemies and uniqueMulti only the crit multiplier inside the
+ // Unique-damage term, so stats.dps and the displayed hit chance stay untouched by both.
  const hit=hitChance(accuracy), uniqueHit=hitChance(accuracy*(1+mod('uniqueAccuracy')/100));
  const power=16+level*4.4+basePower+a.power;
  const attackMore=precise&&accuracy>life?1+keystoneValues.preciseDamage/100:1;
- const lifeCost=blood?7:mod('costLifePercent')&&!casts?life*mod('costLifePercent')/100:0;
- // Mastery wordings that widen the full-life window the model already uses for the
- // conditional suppression and full-life crit bonuses.
+ // Mastery wordings that widen the full-life window the model pays conditional bonuses for.
  const fullLifeWindow=Math.max(.65,mod('fullLifeThreshold')/100);
+ // The other conditionals in the export are averaged over an encounter the same way: part of
+ // a fight is spent with an undamaged Energy Shield pool, part with having been Hit, and most
+ // of it without having taken a Damage since the last dodge or dodge-cooldown.
+ const fullEnergyShieldWindow=.5;
+ const hitRecentlyWindow=.4;
+ const notDamagedRecentlyWindow=.8;
  const stunLoss=unwavering?0:.04*(1-clamp(mod('avoidStun')/100,0,1))/(1+mod('stunThreshold')/100);
+ // The Energy Shield pool is settled before the damage block because the "while on Full Energy
+ // Shield" wordings feed the damage multipliers as well as the defence ones. A character with
+ // no Energy Shield never pays them.
+ const energyShield=(baseES+a.ward+mod('esFlat')+helmetES*mod('helmetES')/100)*
+  (1+(mod('es')+Math.floor(intelligence/5))/100);
+ const fullEnergyShield=energyShield>0?fullEnergyShieldWindow:0;
 
   const gemStats = computeGemStats();
   const gemEhpMult = 1.0;
@@ -468,8 +482,20 @@ function build(gear=state.gear,tree=state.passiveTree){
  const gemTags=gemStats.tags||[];
  const casts=!!gemStats.isSpell;
  const gemSpeedMod=gemStats.speedMod||1;
+ // Blood Magic pays a flat 7 Life per action. The "Cost Life" masteries instead replace part of
+ // the gem's Mana cost, and the unqualified "Skills Cost Life" wording covers spells too; this
+ // sits after casts is known so both branches can see it. The model pays the Life side of the
+ // trade as a permanent drain on the Life pool (it lowers Effective HP through recovery) and
+ // leaves the gem's Mana cost untouched, so the Mana the skill no longer spends is not credited
+ // back. Only the wordings that name a percentage are mapped; the bare "Skills Cost Life instead
+ // of Mana" line on Sanguimancy is deliberately not, because its percentage is not in the export.
+ const lifeCost=blood?7:life*(mod('costLifePercent')+(casts?0:mod('costLifePercentAttack')))/100;
+ // The per-enemy close-range Mastery bonus is paid for a pack of this many enemies, which is
+ // the average the model assumes for a clear.
+ const closeEnemies=2;
  const speed=casts?1.25*gemSpeedMod*(1+mod('castSpeed')/100):
-  attackRate*gemSpeedMod*(1+(a.speed+mod('speed')+mod('twoHandSpeed')+mod('closeAttackSpeed')*2)/100);
+  attackRate*gemSpeedMod*(1+(a.speed+mod('speed')+mod('twoHandSpeed')+
+   mod('closeAttackSpeed')*closeEnemies+mod('fullLifeSpeed')*fullLifeWindow)/100);
  const typed=gemStats.typed||{};
  // A spell gem that publishes no base damage of its own still scales off the weapon, which
  // is what the PoEDB effectiveness and damage-percentage columns describe. That hit is
@@ -483,17 +509,25 @@ function build(gear=state.gear,tree=state.passiveTree){
  for(const [from,to,percent] of (mod('conversion')||[])){
   const share=Math.max(0,Math.min(100,percent))/100;
   const source=typed[from]||{perHit:0,perSecond:0};
-  const hit=Math.min(source.perHit||0,(source.perHit||0)*share);
-  const second=Math.min(source.perSecond||0,(source.perSecond||0)*share);
+  const hit=(source.perHit||0)*share;
+  const second=(source.perSecond||0)*share;
   if(!hit&&!second)continue;
   typed[from]={perHit:(source.perHit||0)-hit,perSecond:(source.perSecond||0)-second};
   const target=typed[to]||(typed[to]={perHit:0,perSecond:0});
   target.perHit+=hit;target.perSecond+=second;
  }
- const sharedIncrease=a.damage+mod('globalDamage')+(casts?mod('spellDamage'):mod('attackDamage')+mod('meleeDamageAll')+Math.floor(strength/5));
+ // "Attacks with Two Handed Melee Weapons deal X% increased Damage with Hits and Ailments": the
+ // Hits half covers every damage type the attack deals, while Ailments are not modelled, so this
+ // joins the attack-wide increase. The separate "increased Physical Damage with Two Handed
+ // Melee Weapons" line stays in the physical branch below.
+ const twoHandedHits=casts?0:mod('twoHandHit');
+ const sharedIncrease=a.damage+mod('globalDamage')+mod('fullEsDamage')*fullEnergyShield+
+  (casts?mod('spellDamage')
+   :mod('attackDamage')+mod('meleeDamageAll')+
+    twoHandedHits+Math.floor(strength/5));
  const projectileDamage=gemTags.includes('Projectile')?mod('projectileDamage'):0;
  const typeIncrease=type=>(type==='physical'?
-   sharedIncrease+mod('damage')+(casts?0:mod('meleeDamage')+mod('twoHandPhys')+mod('twoHandHit'))+projectileDamage:
+   sharedIncrease+mod('damage')+(casts?0:mod('meleeDamage')+mod('twoHandPhys'))+projectileDamage:
   type==='chaos'?sharedIncrease+mod('chaosDamage')+projectileDamage:
    sharedIncrease+mod('elementalDamage')+mod(type+'Damage')+(casts?0:mod('elementalAttack')+mod(type+'Attack'))+projectileDamage)/100;
  const attackBase=Object.keys(typed).reduce((total,type)=>{
@@ -503,18 +537,16 @@ function build(gear=state.gear,tree=state.passiveTree){
  const criticalScale=.05*(1+(mod('crit')+(casts?mod('spellCrit'):mod('attackCrit')))/100)+a.crit/100;
  const crit=resolute||precise?0:clamp(criticalScale,0,1);
  const critMulti=1.5+(a.multi+mod('multi')+(casts?mod('spellMulti'):mod('meleeMulti')))/100;
- const extraFullLifeCrit=crit?Math.min(1-crit,.05*mod('fullLifeCrit')/100):0;
- const dps=attackBase*hit*(1+(crit+extraFullLifeCrit*.15)*(critMulti-1));
- const dpsUnique=attackBase*uniqueHit*(1+(crit+extraFullLifeCrit*.025)*(critMulti+mod('uniqueMulti')/100-1));
+ const dps=attackBase*hit*(1+crit*(critMulti-1));
+ const dpsUnique=attackBase*uniqueHit*(1+crit*(critMulti+mod('uniqueMulti')/100-1));
 
- const energyShield=(baseES+a.ward+mod('esFlat')+helmetES*mod('helmetES'))*(1+(mod('es')+Math.floor(intelligence/5))/100);
  // "while Leeching" masteries are averaged over the encounter like the other
  // conditional bonuses, at the same partial uptime as full-life suppression.
  const leechUptime=.65;
- const evasionRating=(25+level*3)*(1+(mod('evasion')+mod('recentEvasion')*.65+mod('armourWhileLeeching')*leechUptime+(iron||magebane?0:Math.floor(dexterity/5)))/100);
+ const evasionRating=(25+level*3)*(1+(mod('evasion')+mod('hitRecentlyEvasion')*hitRecentlyWindow+mod('armourWhileLeeching')*leechUptime+(iron||magebane?0:Math.floor(dexterity/5)))/100);
  const evasion=iron?0:evasionRating;
  const evade=evasion&&!unwavering?clamp(1-1.25*(25+level*2.5)/(25+level*2.5+(evasion/5)**.9),0,.70):0;
- const armour=(baseArmour+a.armour+mod('armourFlat')+Math.floor(strength*mod('armourPerStr'))+bootGloveArmour*mod('bootsGlovesArmour')+(iron?evasionRating:0))*(1+(mod('armour')+mod('armourWhileLeeching')*leechUptime)/100);
+ const armour=(baseArmour+a.armour+mod('armourFlat')+bootGloveArmour*(1+mod('bootsGlovesArmour')/100)+(iron?evasionRating:0))*(1+(mod('armour')+mod('armourWhileLeeching')*leechUptime)/100);
  const reduction=clamp(armour/(armour+level*21+70),0,.90);
  // Kitava lowers uncapped resistances after each part, leaving caps intact.
  const resistPenalty=(actComplete(4)?30:0)+(actComplete(9)?30:0);
@@ -526,14 +558,19 @@ function build(gear=state.gear,tree=state.passiveTree){
  const resistance=elementalResistances.reduce((sum,value)=>sum+value,0)/elementalResistances.length;
  // Combat is averaged over an encounter. Conditional full-life suppression assumes partial
  // uptime; a Full Life mastery widens the window the model pays it for.
- const suppressionChance=mod('suppress')+mod('fullLifeSuppress')*fullLifeWindow+(magebane?Math.floor(dexterity/keystoneValues.magebaneDexterity):0);
+ const suppressionChance=mod('suppress')+mod('fullLifeSuppress')*fullLifeWindow+
+  mod('fullEsSuppress')*fullEnergyShield+(magebane?Math.floor(dexterity/keystoneValues.magebaneDexterity):0);
  const suppression=acrobatics?0:clamp(suppressionChance/100,0,1);
  const spellDodge=acrobatics?clamp(suppressionChance*keystoneValues.acrobaticsConversion/10000,0,keystoneValues.acrobaticsCap/100):0;
  const regeneration=a.regen+mod('regen')/100*(zealot?energyShield:life);
  const rechargeUptime=.12*(1+mod('esRechargeDelay')/100);
- const recharge=energyShield/3*rechargeUptime*(1+mod('esRecharge')/100);
- const shieldRecovery=energyShield*mod('esRegen')/100+(zealot?regeneration:0)+recharge;
- const physical=.55*(1-reduction)*(1-evade)*(1-(energyShield>0?mod('fullEsPhys')*.0065:0));
+ const rechargeRate=1+mod('esRecharge')/100;
+ // Ghost Reaver forbids Recharge outright. Eternal Youth redirects it to the Life pool, where
+ // it has to scale off Life to be worth anything, so the Energy Shield stops recharging.
+ // Energy Shield recovery is settled below, once Leech is known.
+ const rechargeToShield=reaver||eternal?0:energyShield/3*rechargeUptime*rechargeRate;
+ const rechargeToLife=eternal?life/3*rechargeUptime*rechargeRate:0;
+ const physical=.55*(1-reduction)*(1-evade)*(1-mod('fullEsPhys')/100*fullEnergyShield);
  const elemental=.39*(1-resistance)*(.4*(1-evade)+.6*(1-suppression*.5)*(1-spellDodge));
  const chaosResist=clamp(mod('chaosRes')/100,-.60,.75);
  const chaos=ci?0:.06*(1+resistPenalty/100)*(1-chaosResist)/life;
@@ -543,9 +580,15 @@ function build(gear=state.gear,tree=state.passiveTree){
  // lifts the per-second cap because that share arrives on the hit itself.
  const incoming=damageRate*(life+energyShield);
  const instantShare=clamp(mod('instantLeech'),0,100)/100;
- const lifeLeech=Math.min(life*(.2+.8*instantShare),
-  attackBase*hit*(a.leech/1000+mod('leech')/100)*(1+mod('leechEffect')/100));
- const lifeRecovery=ci?0:(zealot?0:regeneration)+lifeLeech+incoming*clamp(mod('recoup')/100,0,.5);
+ const lifeLeechCap=life*(.2+.8*instantShare)*(eternal?1-keystoneValues.eternalLeechLess/100:1);
+ const leechGain=attackBase*hit*(a.leech/1000+mod('leech')/100)*(1+mod('leechEffect')/100);
+ // Ghost Reaver moves the leech into the Energy Shield pool at a doubled ceiling; Eternal
+ // Youth lowers the Life ceiling. A leech into an empty Energy Shield pool recovers nothing.
+ const lifeLeech=reaver?0:Math.min(lifeLeechCap,leechGain);
+ const shieldLeech=reaver?Math.min(energyShield*(.2+.8*instantShare)*keystoneValues.reaverLeechCapMult,leechGain):0;
+ const lifeRecovery=ci?0:(zealot?0:regeneration*(eternal?1-keystoneValues.eternalRegenLess/100:1))+lifeLeech+
+  incoming*clamp(mod('recoup')/100,0,.5)+rechargeToLife;
+ const shieldRecovery=energyShield*mod('esRegen')/100+(zealot?regeneration:0)+rechargeToShield+shieldLeech;
  const recovery=Math.max(.65,1+(lifeRecovery+shieldRecovery-speed*lifeCost)/(life+energyShield));
  // Mana is reported on the character sheet; the active gem's own cost, the gem's mana
  // column, and the efficiency passives decide whether that cast rate is sustainable.
@@ -556,11 +599,12 @@ function build(gear=state.gear,tree=state.passiveTree){
  const armourMovement=mod('ignoreArmourMovement')||!BASES.body[gear.body.base].armour||gear.body.rarity==='relic'?1:1.035;
  // Area of effect shortens a clear only when the active gem actually covers an area.
  const areaBonus=gemTags.includes('AoE')?mod('areaOfEffect')+mod('aoeSpell')*(casts?1:0)+mod('aoeMelee')*(casts?0:1):0;
- const clearTimeFactor=armourMovement*(1-mod('undamagedMovement')*.004)/
-  ((1+clamp(mod('movementSpeed'),0,300)*.0035)*(1+clamp(areaBonus,0,60)*.002))/(bandit==='kraityn'?1.08:1);
+ const clearTimeFactor=armourMovement/
+  ((1+clamp(mod('movementSpeed')+mod('undamagedMovement')*notDamagedRecentlyWindow,0,300)*.0035)*
+   (1+clamp(areaBonus,0,60)*.002))/(bandit==='kraityn'?1.08:1);
  const ehp=recovery*(1+socketGuard)*gemEhpMult/damageRate;
  return {dps,dpsUnique,ehp,power,speed,crit,critMulti,life,energyShield,armour,reduction,resistance,chaosResist,recovery,support,loot:a.loot/100,
-  strength,dexterity,intelligence,hit,accuracy,evasion,evade,suppression,spellDodge,clearTimeFactor,mana,manaRegen,manaCost:gemManaCost,casts};
+  strength,dexterity,intelligence,hit,uniqueHit,accuracy,evasion,evade,suppression,spellDodge,clearTimeFactor,mana,manaRegen,manaCost:gemManaCost,casts};
 }
 const MAP_MODS={
  hordes:['Monsters have more Life',1.29,1,1.18], fury:['Monsters deal increased Damage',1,1.25,1.20], ward:['Monsters have increased Armour',1.19,1.08,1.19],

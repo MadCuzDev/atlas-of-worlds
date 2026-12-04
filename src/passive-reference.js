@@ -41,7 +41,10 @@ const POE_PASSIVE_REFERENCE={
     "bloodLife": 10,
     "acrobaticsConversion": 50,
     "acrobaticsCap": 75,
-    "magebaneDexterity": 15
+    "magebaneDexterity": 15,
+    "eternalRegenLess": 50,
+    "eternalLeechLess": 50,
+    "reaverLeechCapMult": 2
   },
   "share": {
     "version": "3_30",
