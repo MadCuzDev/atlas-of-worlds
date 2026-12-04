@@ -192,12 +192,24 @@ const socketTest = run(`
   assert.equal(weapon.gems[0].level, 5);
   assert.equal(weapon.gems[0].xp, 1000);
   
-  const fireGem = makeGem('fireball', 1, 0);
-  const err2 = socketGem(weapon, 0, fireGem);
-  assert.notEqual(err2, '');
-  
-  const err3 = socketGem(weapon, 0, makeGem('heavy-strike', 1, 0));
-  assert.notEqual(err3, '');
+  // An occupied socket is still refused (that was err2/err3's real reason).
+  const errOccupied = socketGem(weapon, 0, makeGem('heavy-strike', 1, 0));
+  assert.equal(errOccupied, 'Socket already occupied.');
+
+  // Any gem fits any socket colour (user rule 2026-12-04): the green Tornado
+  // Shot goes into the marauder's red weapon socket and still powers the build.
+  weapon.sockets = 2;
+  weapon.colors = ['R', 'R'];
+  weapon.gems = [weapon.gems[0], null];
+  const ts = makeGem('tornado-shot', 1, 0);
+  assert.ok(ts, 'tornado-shot is in the shipped data');
+  assert.equal(gemMatchesSocket('tornado-shot', 'R'), false, 'colour mismatch is still reported, as advice only');
+  assert.equal(socketGem(weapon, 1, ts), '', 'off-colour socketing must be allowed');
+  assert.equal(socketGem(weapon, 1, makeGem('frostbolt', 1, 0)), 'Socket already occupied.', 'blue gem in a red socket is only blocked by an occupied slot');
+  state.activeGemId = ts.id;
+  const offColour = gemDamage({ gem: ts, item: weapon, socket: 1 });
+  assert.ok(offColour.dmgEff > 0, 'an off-colour gem still deals damage');
+  assert.ok(validSave(state), 'a save with off-colour gems stays valid');
   
   const unsocked = unsocketGem(weapon, 0);
   assert.ok(unsocked);
@@ -289,8 +301,8 @@ run(`
   assert.ok(!validSave(badState));
   
   const badState2 = JSON.parse(JSON.stringify(state));
-  badState2.gear.weapon.gems[0].slug = 'fireball';
-  assert.ok(!validSave(badState2));
+  badState2.gear.weapon.gems[0].slug = 'not-a-real-gem';
+  assert.ok(!validSave(badState2), 'unknown gem slug is invalid (colour mismatch no longer is)');
   
   const badState3 = JSON.parse(JSON.stringify(state));
   delete badState3.gear.weapon.gems[0].id;
@@ -311,6 +323,24 @@ run(`
   assert.equal(state.activeGemId, cleaveGem.id);
 `);
 console.log('Starter gem test passed.');
+
+// --- Test 12b: no matching socket colour still leaves an active gem ---
+// Colour stopped being a rule on 2026-12-04, so the migrate/start-up placement
+// must fall back to any empty socket instead of silently leaving no gem.
+run(`
+  state = starter('Blue','marauder',true);
+  const legacy = JSON.parse(JSON.stringify(state));
+  legacy.gear.weapon.colors = ['B','B'];
+  legacy.gear.weapon.gems = null;
+  legacy.gemVersion = 0;
+  delete legacy.activeGemId;
+  const m = migrate(legacy);
+  assert.ok(m.gear.weapon.gems[0], 'a gem is socketed even when every socket is the wrong colour');
+  assert.ok(m.activeGemId, 'the character keeps an active gem');
+  assert.ok(validSave(m), 'off-colour save is valid');
+  assert.equal(gemColor(m.gear.weapon.gems[0].slug), 'R');
+`);
+console.log('Off-colour fallback placement test passed.');
 
 // --- Test 13: True-legacy save (master-era, no gem fields at all) restores and gem-migrates ---
 // Regression: engine.js evaluates `let state=restore()` BEFORE gems.js loads, so gem

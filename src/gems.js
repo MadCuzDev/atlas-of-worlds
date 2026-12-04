@@ -9,6 +9,9 @@ function gemColor(slug) {
   return g ? GEM_COLOR_MAP[g.c] : 'W';
 }
 
+// Advisory only, never a gate (user rule 2026-12-04: any gem fits any socket
+// colour, e.g. Tornado Shot in a red socket). Socket colour is shown in the UI
+// and used to order the picker, nothing more.
 function gemMatchesSocket(gemSlug, socketColor) {
   if (socketColor === 'W') return true;
   const gc = gemColor(gemSlug);
@@ -142,12 +145,13 @@ function migrateGems(x) {
       const weapon = x.gear.weapon;
       if (weapon && weapon.sockets > 0) {
         weapon.gems = weapon.gems || Array(weapon.sockets).fill(null);
-        for (let i = 0; i < weapon.sockets; i++) {
-          if (!weapon.gems[i] && gemMatchesSocket(slug, weapon.colors[i] || 'R')) {
-            weapon.gems[i] = starterGem;
-            x.activeGemId = starterGem.id;
-            break;
-          }
+        // Prefer a colour-matching socket, but never leave a migrated character
+        // with no active gem: socket colour is advice, not a rule (2026-12-04).
+        let at = weapon.gems.findIndex((g, i) => !g && gemMatchesSocket(slug, weapon.colors[i] || 'R'));
+        if (at < 0) at = weapon.gems.findIndex(g => !g);
+        if (at >= 0) {
+          weapon.gems[at] = starterGem;
+          x.activeGemId = starterGem.id;
         }
       }
     }
@@ -166,7 +170,7 @@ validSave = function(x) {
       if (!Array.isArray(item.gems) || item.gems.length !== item.sockets) return false;
       for (const g of item.gems) {
         if (g && !checkGem(g)) return false;
-        if (g && item.colors && !gemMatchesSocket(g.slug, item.colors[item.gems.indexOf(g)])) return false;
+        // Socket colour is not a save-validity rule: any gem fits any socket.
       }
     }
   }
@@ -175,7 +179,7 @@ validSave = function(x) {
       if (!Array.isArray(item.gems) || item.gems.length !== item.sockets) return false;
       for (const g of item.gems) {
         if (g && !checkGem(g)) return false;
-        if (g && item.colors && !gemMatchesSocket(g.slug, item.colors[item.gems.indexOf(g)])) return false;
+        // Socket colour is not a save-validity rule: any gem fits any socket.
       }
     }
   }
@@ -194,13 +198,12 @@ starter = function(characterName, classId, scionUnlocked) {
     const weapon = s.gear.weapon;
     if (weapon && weapon.sockets > 0) {
       weapon.gems = Array(weapon.sockets).fill(null);
-      for (let i = 0; i < weapon.sockets; i++) {
-        if (gemMatchesSocket('cleave', weapon.colors[i] || 'R')) {
-          weapon.gems[i] = cleaveGem;
-          s.activeGemId = cleaveGem.id;
-          break;
-        }
-      }
+      // Same rule as everywhere else: colour is a hint, any gem fits any socket,
+      // so a class whose weapon has no matching socket still starts active.
+      let at = weapon.gems.findIndex((g, i) => gemMatchesSocket('cleave', weapon.colors[i] || 'R'));
+      if (at < 0) at = 0;
+      weapon.gems[at] = cleaveGem;
+      s.activeGemId = cleaveGem.id;
     }
   }
   return s;
@@ -215,7 +218,7 @@ migrate = function(x) {
 function socketGem(item, socketIndex, gem) {
   if (!item || socketIndex < 0 || socketIndex >= (item.sockets || 0)) return 'Invalid socket.';
   if (!gem || gem.kind !== 'gem') return 'Not a gem.';
-  if (!gemMatchesSocket(gem.slug, item.colors[socketIndex])) return 'Gem color does not match socket.';
+  // No colour gate: every gem sockets into every colour (2026-12-04).
   item.gems = item.gems || Array(item.sockets).fill(null);
   if (item.gems[socketIndex]) return 'Socket already occupied.';
   item.gems[socketIndex] = { ...gem, id: gem.id || id() };

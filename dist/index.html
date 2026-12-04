@@ -3960,7 +3960,7 @@ function gemPanelBody(){
   const d=GEM_DATA[gem.slug];if(!d)return '';
   const icon=gemIcon(gem.slug),active=state.activeGemId===gem.id,next=gemXpForLevel(gem.slug,gem.level+1);
   const desc=gemDescription(gem.slug);
-  return `<div class="gemRow${active?' active':''}">${icon?`<img class="gemicon" src="${icon}" alt="">`:''}<span><strong>${d.n}</strong><small>Lvl ${gem.level} · ${slot} socket ${socket+1} (${GEM_SOCKET_NAMES[item.colors[socket]]||item.colors[socket]}) · ${next?gem.xp+' / '+next+' XP':gem.xp+' XP'}${d.c==='X'?' · colourless':''}</small>${desc?`<small class="gemDesc">${desc}</small>`:''}</span><span class="buttonrow gemActions">${active?'<span class="tag">Active</span>':btn('Set Active','gem-activate','primary',false,gem.id)}${btn('Remove','gem-remove','warn',false,item.id+'#'+socket)}</span></div>`;
+  return `<div class="gemRow${active?' active':''}">${icon?`<img class="gemicon" src="${icon}" alt="">`:''}<span><strong>${d.n}</strong><small>Lvl ${gem.level} · ${slot} socket ${socket+1} (${GEM_SOCKET_NAMES[item.colors[socket]]||item.colors[socket]}) · ${next?gem.xp+' / '+next+' XP':gem.xp+' XP'}${d.c==='X'?' · colourless':(gemMatchesSocket(gem.slug,item.colors[socket])?'':' · off-colour')}</small>${desc?`<small class="gemDesc">${desc}</small>`:''}</span><span class="buttonrow gemActions">${active?'<span class="tag">Active</span>':btn('Set Active','gem-activate','primary',false,gem.id)}${btn('Remove','gem-remove','warn',false,item.id+'#'+socket)}</span></div>`;
  }).join('');
  const empty=[];
  for(const item of [...Object.values(state.gear),...state.bag]){
@@ -3972,26 +3972,27 @@ function gemPanelBody(){
  }
  return `<div class="gemList">${rows||'<p class="notice">No gems socketed yet. Use a socket below to choose any of the '+Object.keys(GEM_DATA).length+' PoEDB skill gems.</p>'}</div>`+
   (empty.length?`<div class="grid2 gemSocketGrid">${empty.join('')}</div>`:'')+
-  '<p class="notice">The active gem powers your damage. Gems gain XP from runs; a gem must match its socket colour, white sockets and colourless gems fit anything. Removing a gem destroys it.</p>'+
+    '<p class="notice">The active gem powers your damage. Any gem fits any socket colour · the colour is only a hint about the stats a gem wants. Gems gain XP from runs. Removing a gem destroys it.</p>'+
   `<p class="notice">Legacy stance skills (kept for save compatibility):</p><div class="grid2">${Object.entries(SKILLS).map(([k,[name,desc]])=>`<button type="button" class="stageBtn ${k===state.skills?'active':''}" data-action="skill" data-value="${k}" aria-pressed="${k===state.skills}"><span><strong>${name}</strong><small>${desc}</small></span></button>`).join('')}</div>`;
 }
 function gemPickerDialog(){
  if(!gemPicker)return '';
  const color=gemPicker.item.colors[gemPicker.socket];
  return panelTitle('Socket a Gem','⚔',btn('Cancel','close-dialog','small'))+
-  `<p class="summaryText">${revealName(gemPicker.item)} · socket ${gemPicker.socket+1} (${GEM_SOCKET_NAMES[color]||color}). ${color==='W'?'White fits any gem.':'Only matching-colour and colourless gems fit.'}</p>`+
+  `<p class="summaryText">${revealName(gemPicker.item)} · socket ${gemPicker.socket+1} (${GEM_SOCKET_NAMES[color]||color}). Any gem fits any socket; colour only marks the stats a gem wants.</p>`+
   `<div class="field"><label for="gemSearchInput">Search gems</label><input id="gemSearchInput" type="search" data-gem-search autocomplete="off" placeholder="Name, slug or tag"></div>`+
   '<div class="gemList" id="gemResults">'+gemPickerResults()+'</div>';
 }
 function gemPickerResults(){
  if(!gemPicker)return '';
  const color=gemPicker.item.colors[gemPicker.socket],query=gemPicker.query.trim().toLowerCase();
- const matches=Object.entries(GEM_DATA).filter(([slug,d])=>gemMatchesSocket(slug,color)&&(!query||(d.n+' '+slug+' '+d.t.join(' ')).toLowerCase().includes(query)));
+   const hits=Object.entries(GEM_DATA).filter(([slug,d])=>!query||(d.n+' '+slug+' '+d.t.join(' ')).toLowerCase().includes(query));
+   const matches=hits.sort((a,b)=>((gemMatchesSocket(a[0],color)?0:1)-(gemMatchesSocket(b[0],color)?0:1))||a[1].n.localeCompare(b[1].n));
  const rows=matches.slice(0,GEM_PICKER_CAP).map(([slug,d])=>{
   const icon=gemIcon(slug),desc=gemDescription(slug);
-  return `<button type="button" class="gemRow gemPick" data-action="gem-socket" data-value="${slug}">${icon?`<img class="gemicon" src="${icon}" alt="">`:''}<span><strong>${d.n}</strong><small>Lvl ${d.l} · ${d.c==='X'?'Colourless':GEM_SOCKET_NAMES[d.c]||d.c} · ${d.t.join(', ')}</small>${desc?`<small class="gemDesc">${desc.length>140?desc.slice(0,140)+'…':desc}</small>`:''}</span></button>`;
+  return `<button type="button" class="gemRow gemPick" data-action="gem-socket" data-value="${slug}">${icon?`<img class="gemicon" src="${icon}" alt="">`:''}<span><strong>${d.n}</strong><small>Lvl ${d.l} · ${d.c==='X'?'Colourless':GEM_SOCKET_NAMES[d.c]||d.c}${gemMatchesSocket(slug,color)?'':' · off-colour'} · ${d.t.join(', ')}</small>${desc?`<small class="gemDesc">${desc.length>140?desc.slice(0,140)+'…':desc}</small>`:''}</span></button>`;
  }).join('');
- return `<p class="notice">${matches.length} matching gem${matches.length===1?'':'s'}${matches.length>GEM_PICKER_CAP?' · showing the first '+GEM_PICKER_CAP:''}</p>`+(rows||'<p class="notice">No gems match this search and socket colour.</p>');
+ return `<p class="notice">${matches.length} matching gem${matches.length===1?'':'s'}${matches.length>GEM_PICKER_CAP?' · showing the first '+GEM_PICKER_CAP:''}</p>`+(rows||'<p class="notice">No gems match this search.</p>');
 }
 
 function afterAction(){save();update();}
@@ -4342,6 +4343,9 @@ function gemColor(slug) {
   return g ? GEM_COLOR_MAP[g.c] : 'W';
 }
 
+// Advisory only, never a gate (user rule 2026-12-04: any gem fits any socket
+// colour, e.g. Tornado Shot in a red socket). Socket colour is shown in the UI
+// and used to order the picker, nothing more.
 function gemMatchesSocket(gemSlug, socketColor) {
   if (socketColor === 'W') return true;
   const gc = gemColor(gemSlug);
@@ -4475,12 +4479,13 @@ function migrateGems(x) {
       const weapon = x.gear.weapon;
       if (weapon && weapon.sockets > 0) {
         weapon.gems = weapon.gems || Array(weapon.sockets).fill(null);
-        for (let i = 0; i < weapon.sockets; i++) {
-          if (!weapon.gems[i] && gemMatchesSocket(slug, weapon.colors[i] || 'R')) {
-            weapon.gems[i] = starterGem;
-            x.activeGemId = starterGem.id;
-            break;
-          }
+        // Prefer a colour-matching socket, but never leave a migrated character
+        // with no active gem: socket colour is advice, not a rule (2026-12-04).
+        let at = weapon.gems.findIndex((g, i) => !g && gemMatchesSocket(slug, weapon.colors[i] || 'R'));
+        if (at < 0) at = weapon.gems.findIndex(g => !g);
+        if (at >= 0) {
+          weapon.gems[at] = starterGem;
+          x.activeGemId = starterGem.id;
         }
       }
     }
@@ -4499,7 +4504,7 @@ validSave = function(x) {
       if (!Array.isArray(item.gems) || item.gems.length !== item.sockets) return false;
       for (const g of item.gems) {
         if (g && !checkGem(g)) return false;
-        if (g && item.colors && !gemMatchesSocket(g.slug, item.colors[item.gems.indexOf(g)])) return false;
+        // Socket colour is not a save-validity rule: any gem fits any socket.
       }
     }
   }
@@ -4508,7 +4513,7 @@ validSave = function(x) {
       if (!Array.isArray(item.gems) || item.gems.length !== item.sockets) return false;
       for (const g of item.gems) {
         if (g && !checkGem(g)) return false;
-        if (g && item.colors && !gemMatchesSocket(g.slug, item.colors[item.gems.indexOf(g)])) return false;
+        // Socket colour is not a save-validity rule: any gem fits any socket.
       }
     }
   }
@@ -4527,13 +4532,12 @@ starter = function(characterName, classId, scionUnlocked) {
     const weapon = s.gear.weapon;
     if (weapon && weapon.sockets > 0) {
       weapon.gems = Array(weapon.sockets).fill(null);
-      for (let i = 0; i < weapon.sockets; i++) {
-        if (gemMatchesSocket('cleave', weapon.colors[i] || 'R')) {
-          weapon.gems[i] = cleaveGem;
-          s.activeGemId = cleaveGem.id;
-          break;
-        }
-      }
+      // Same rule as everywhere else: colour is a hint, any gem fits any socket,
+      // so a class whose weapon has no matching socket still starts active.
+      let at = weapon.gems.findIndex((g, i) => gemMatchesSocket('cleave', weapon.colors[i] || 'R'));
+      if (at < 0) at = 0;
+      weapon.gems[at] = cleaveGem;
+      s.activeGemId = cleaveGem.id;
     }
   }
   return s;
@@ -4548,7 +4552,7 @@ migrate = function(x) {
 function socketGem(item, socketIndex, gem) {
   if (!item || socketIndex < 0 || socketIndex >= (item.sockets || 0)) return 'Invalid socket.';
   if (!gem || gem.kind !== 'gem') return 'Not a gem.';
-  if (!gemMatchesSocket(gem.slug, item.colors[socketIndex])) return 'Gem color does not match socket.';
+  // No colour gate: every gem sockets into every colour (2026-12-04).
   item.gems = item.gems || Array(item.sockets).fill(null);
   if (item.gems[socketIndex]) return 'Socket already occupied.';
   item.gems[socketIndex] = { ...gem, id: gem.id || id() };
