@@ -81,7 +81,53 @@ function makeGem(slug, level = 1, xp = 0) {
   const data = GEM_DATA[slug];
   if (!data) return null;
   const clamped = clamp(level, 1, data.mx);
-  return { kind: 'gem', slug, level: clamped, xp: Math.max(0, xp) };
+  return { kind: 'gem', slug, level: clamped, xp: Math.max(0, xp), quality: 0 };
+}
+
+// Quality comes from Gemcutter's Prisms (official currency, max +20%). Every shipped
+// gem's PoEDB quality line lives in GEM_QUALITY as [kind, ranges, text]; each range
+// spans quality 0..20, so a gem at quality q reads min + (max - min) * q / 20. The
+// engine consumes more/dmg/speed kinds - more multiplies the gem's own damage (the
+// attack/spell/projectile/area variants only when the gem carries that tag), dmg is the
+// skill's plain "increased Damage", speed its attack/cast speed. A line gated on a state
+// the model does not track at all (an enemy's ailments, a Brand, distance, a sub-effect
+// such as Aftershock, a freeze dealt "as though dealing" damage) is classified
+// display-only by the extractor; a line gated on the gem's own resource (charges,
+// stages, trauma, piercing) is applied unconditionally as the documented approximation.
+// gemDamage applies the hooks.
+function gemQualityEffects(gem) {
+  if (typeof GEM_QUALITY !== 'object' || !gem || gem.kind !== 'gem') return null;
+  const rows = GEM_QUALITY[gem.slug];
+  if (!rows || !rows.length) return null;
+  const q = Math.max(0, Math.min(20, Number(gem.quality) || 0));
+  const tags = (GEM_DATA[gem.slug] && GEM_DATA[gem.slug].t) || [];
+  let more = 1, dmg = 1, speed = 1;
+  const byType = {};
+  const lines = [];
+  for (const [kind, ranges, text] of rows) {
+    let next = 0;
+    lines.push(text.replace(/@/g, () => {
+      const [min, max, plus] = ranges[next++];
+      const v = min + (max - min) * q / 20;
+      const r = Math.round(v * 10) / 10;
+      const shown = Number.isInteger(r) ? String(Math.abs(r)) : Math.abs(r).toFixed(1);
+      return (plus && v >= 0 ? '+' : (v < 0 ? '-' : '')) + shown;
+    }));
+    if (ranges.length !== 1) continue;
+    const pct = ranges[0][0] + (ranges[0][1] - ranges[0][0]) * q / 20;
+    if (kind === 'dmg') dmg *= 1 + pct / 100;
+    else if (kind === 'more') more *= 1 + pct / 100;
+    else if (kind === 'speed') speed *= 1 + pct / 100;
+    else if (kind === 'more:attack') { if (tags.includes('Attack')) more *= 1 + pct / 100; }
+    else if (kind === 'more:spell') { if (tags.includes('Spell')) more *= 1 + pct / 100; }
+    else if (kind === 'more:projectile') { if (tags.includes('Projectile')) more *= 1 + pct / 100; }
+    else if (kind === 'more:area') { if (tags.includes('AoE')) more *= 1 + pct / 100; }
+    else if (kind.startsWith('more:')) {
+      const type = kind.slice(5);
+      byType[type] = (byType[type] || 1) * (1 + pct / 100);
+    }
+  }
+  return { more, dmg, speed, byType, lines };
 }
 
 function gemXpForLevel(slug, level) {
@@ -176,15 +222,19 @@ const GEMS_GLOBAL_SCALING = 1.0;
 
 function migrateGems(x) {
   if (!x) return x;
-  if (x.gemVersion === 1) return x;
+  // Version 2 added the gem quality field; older saves gain quality: 0 on every gem.
+  if (x.gemVersion >= 2) return x;
+  const gemPatch = g => g && g.kind === 'gem'
+    ? { ...g, id: g.id || id(), quality: Math.max(0, Math.min(20, Number(g.quality) || 0)) }
+    : null;
   for (const item of Object.values(x.gear || {})) {
     if (item.gems) {
-      item.gems = item.gems.map(g => g && g.kind === 'gem' ? { ...g, id: g.id || id() } : null);
+      item.gems = item.gems.map(gemPatch);
     }
   }
   for (const item of x.bag || []) {
     if (item.gems) {
-      item.gems = item.gems.map(g => g && g.kind === 'gem' ? { ...g, id: g.id || id() } : null);
+      item.gems = item.gems.map(gemPatch);
     }
   }
   const oldSkill = x.skills;
@@ -213,7 +263,7 @@ function migrateGems(x) {
       }
     }
   }
-  x.gemVersion = 1;
+  x.gemVersion = 2;
   return x;
 }
 
@@ -221,7 +271,9 @@ const originalValidSave = validSave;
 validSave = function(x) {
   if (!originalValidSave(x)) return false;
   if (typeof x.gemVersion !== 'number') return false;
-  const checkGem = g => g && typeof g === 'object' && g.kind === 'gem' && GEM_DATA[g.slug] && Number.isInteger(g.level) && g.level >= 1 && g.level <= GEM_DATA[g.slug].mx && Number.isInteger(g.xp) && g.xp >= 0 && typeof g.id === 'string';
+  const checkGem = g => g && typeof g === 'object' && g.kind === 'gem' && GEM_DATA[g.slug] && Number.isInteger(g.level) && g.level >= 1 && g.level <= GEM_DATA[g.slug].mx && Number.isInteger(g.xp) && g.xp >= 0 && typeof g.id === 'string'
+    // Quality is optional (a save predating it simply carries none) but never out of the official 0..20 band.
+    && (g.quality === undefined || (Number.isFinite(g.quality) && g.quality >= 0 && g.quality <= 20));
   for (const item of Object.values(x.gear || {})) {
     if (item.gems) {
       if (!Array.isArray(item.gems) || item.gems.length !== item.sockets) return false;
@@ -247,7 +299,7 @@ validSave = function(x) {
 const originalStarter = starter;
 starter = function(characterName, classId, scionUnlocked) {
   const s = originalStarter(characterName, classId, scionUnlocked);
-  s.gemVersion = 1;
+  s.gemVersion = 2;
   s.activeGemId = null;
   const cleaveGem = makeGem('cleave', 1, 0);
   if (cleaveGem) {
@@ -302,6 +354,25 @@ function setActiveGem(gemId) {
   return '';
 }
 
+// Gemcutter's Prism: the official currency for gem quality ("Improves the quality of a
+// gem ... The maximum quality is 20%."). PoEDB does not state how much one prism adds,
+// so this follows the same pacing as the item quality currencies nearby: a small random
+// step per prism against the 20 point cap. Only gems that actually have quality lines
+// can take one - PoEDB marks Quickstep "Quality has no effect".
+function useGemcutter(gem) {
+  if (!gem || gem.kind !== 'gem') return 'Not a gem.';
+  const data = GEM_DATA[gem.slug];
+  if (!data) return 'Unknown gem.';
+  if (typeof GEM_QUALITY !== 'object' || !(GEM_QUALITY[gem.slug] || []).length) return `${data.n} cannot gain quality.`;
+  const q = Math.max(0, Math.min(20, Number(gem.quality) || 0));
+  if (q >= 20) return `${data.n} is already at 20% quality.`;
+  if (amount('prism') < 1) return "You need a Gemcutter's Prism.";
+  spend('prism', 1);
+  gem.quality = Math.min(20, q + random(1, 2));
+  log(`Gemcutter's Prism · ${data.n} is now +${gem.quality}% quality.`, '✥', 'blue');
+  return '';
+}
+
 function awardGemXpFromKill(monsterLevel) {
   const baseXp = 5 + Math.floor(monsterLevel / 2);
   for (const entry of getSocketedGems()) {
@@ -317,7 +388,7 @@ function gemTooltip(gem) {
   let lines = [];
   const iconData = typeof gemIcon === 'function' ? gemIcon(gem.slug) : null;
   if (iconData) lines.push(`<img src="${iconData}" alt="" style="width:32px;height:32px;image-rendering:pixelated">`);
-  lines.push(`${data.n} (Level ${gem.level})`, `Color: ${data.c}`, `XP: ${gem.xp}/${gemXpForLevel(gem.slug, gem.level + 1) || 'Max'}`);
+  lines.push(`${data.n} (Level ${gem.level})`, `Color: ${data.c}`, `XP: ${gem.xp}/${gemXpForLevel(gem.slug, gem.level + 1) || 'Max'}`, `Quality: +${Math.max(0, Math.min(20, Number(gem.quality) || 0))}%`);
   const desc = gemDescription(gem.slug);
   if (desc) lines.push(desc);
   for (const col of data.cols) {
@@ -332,14 +403,14 @@ function gemItemDescription(gem) {
   if (!gem || gem.kind !== 'gem') return '';
   const data = GEM_DATA[gem.slug];
   if (!data) return '';
-  return `${data.n} · Level ${gem.level} · ${gem.xp} XP`;
+  return `${data.n} · Level ${gem.level} · ${gem.xp} XP${gem.quality ? ` · Quality +${gem.quality}%` : ''}`;
 }
 
 // Build-order fix: engine.js ran `state=restore()` before this module loaded, so a
 // restored save never saw the wrapped migrate above. Gem-migrate the live state now.
 // migrateGems is idempotent (gemVersion guard); fresh visitors have state=null and
 // get gems via the wrapped starter() at character creation instead.
-if (state && state.gemVersion !== 1) {
+if (state && !(state.gemVersion >= 2)) {
   state = migrateGems(state);
   save();
 }

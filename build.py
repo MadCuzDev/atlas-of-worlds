@@ -55,6 +55,10 @@ parts = {
     # Gem descriptions (tools/extract-gem-descs.mjs) sit next to the art: plain data
     # referenced only at call time by gems.js tooltips and the Build-screen picker.
     "GEM_DESC": (source / "gem-descs.js").read_text(encoding="utf-8"),
+    # Gem quality lines (tools/extract-gem-quality.mjs) are pure data too: the
+    # start-up build() reads them through gems.js gemQualityEffects when a save
+    # with socketed gems is restored, so they must sit before the engine as well.
+    "GEM_QUALITY": (source / "gem-quality.js").read_text(encoding="utf-8"),
     "ATLAS_GRAPH": (source / "atlas-graph.js").read_text(encoding="utf-8"),
     "PASSIVES": (source / "passives.js").read_text(encoding="utf-8"),
     "CAMPAIGN": (source / "campaign.js").read_text(encoding="utf-8"),

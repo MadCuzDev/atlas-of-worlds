@@ -322,7 +322,7 @@ const migratedLegacy = run(`
   legacy.skills = 'volley';
   legacy.gemVersion = 0;
   const migrated = migrate(legacy);
-  assert.equal(migrated.gemVersion, 1);
+  assert.equal(migrated.gemVersion, 2);
   assert.ok(migrated.gear.weapon.gems);
   const weaponGem = migrated.gear.weapon.gems.find(g => g && g.slug === 'heavy-strike');
   assert.ok(weaponGem, 'heavy-strike gem should be socketed');
@@ -358,7 +358,7 @@ console.log('ValidSave gem validation tests passed.');
 // --- Test 12: Starter gets cleave gem ---
 run(`
   state = starter('Newbie','duelist',false);
-  assert.equal(state.gemVersion, 1);
+  assert.equal(state.gemVersion, 2);
   assert.ok(state.activeGemId);
   const weapon = state.gear.weapon;
   assert.ok(weapon.gems);
@@ -402,7 +402,7 @@ const trueLegacy = run(`
 run(`
   assert.ok(state, 'restored save must not be lost');
   assert.equal(state.characterName, 'OldTimer');
-  assert.equal(state.gemVersion, 1);
+  assert.equal(state.gemVersion, 2);
   const weapon = state.gear.weapon;
   assert.ok(Array.isArray(weapon.gems), 'weapon.gems must be migrated');
   const cleaveGem = weapon.gems.find(g => g && g.slug === 'cleave');
@@ -444,9 +444,10 @@ console.log('Gem icon and description tests passed.');
 {
   const gameHtml = readFileSync(new URL('../src/game.html', import.meta.url), 'utf8');
   const ord = marker => gameHtml.indexOf(`/* ${marker} */`);
-  for (const marker of ['GEMS_ART', 'GEM_DESC', 'GEMS_REFERENCE', 'ENGINE', 'UI', 'GEMS']) assert.ok(ord(marker) >= 0, `game.html missing marker ${marker}`);
+  for (const marker of ['GEMS_ART', 'GEM_DESC', 'GEM_QUALITY', 'GEMS_REFERENCE', 'ENGINE', 'UI', 'GEMS']) assert.ok(ord(marker) >= 0, `game.html missing marker ${marker}`);
   assert.ok(ord('GEMS_ART') < ord('GEM_DESC'), 'gem art and descriptions load together before the engine');
-  assert.ok(ord('GEM_DESC') < ord('GEMS_REFERENCE'), 'gem data loads after its art/descriptions');
+  assert.ok(ord('GEM_DESC') < ord('GEM_QUALITY'), 'gem quality sits with the other gem data modules');
+  assert.ok(ord('GEM_QUALITY') < ord('GEMS_REFERENCE'), 'quality data loads before gem stats data');
   assert.ok(ord('GEMS_REFERENCE') < ord('ENGINE'), 'gem data MUST load before the engine: hoisted gemDamage runs at ui eval time when a gem save is restored');
   assert.ok(ord('ENGINE') < ord('GEMS'), 'gems.js wraps starter/migrate/validSave and must load after the engine');
   // With the correct order, calling gemDamage at eval time (the ui.js start-up path) works.
@@ -454,5 +455,99 @@ console.log('Gem icon and description tests passed.');
   assert.equal(early.dmgEff, 1.794, 'gemDamage usable immediately after load (179.4% -> 1.794 multiplier)');
 }
 console.log('Build-order contract test passed.');
+
+// --- Test 16: Gem quality (GEM_QUALITY data + Gemcutter's Prism) ---
+// Behavioural differentials for the quality hooks. run() above deliberately omits
+// gem-quality.js (the typeof guards in gems.js/engine keep that harness working);
+// this block injects it the way the real build order does.
+{
+  const gemQualitySrc = readFileSync(new URL('../src/gem-quality.js', import.meta.url), 'utf8');
+  const runQ = code => {
+    const storage = { value: null, getItem() { return this.value; }, setItem(_key, value) { this.value = value; } };
+    const context = vm.createContext({ assert, crypto: { randomUUID }, localStorage: storage });
+    vm.runInContext(`Math.random=()=>0.5;\n${gemsRef}\n${gemQualitySrc}\n${engine}\n${gemsJs}`, context);
+    return vm.runInContext(code, context);
+  };
+  runQ(`
+    state = starter('Quality','marauder',true);
+    const weapon = state.gear.weapon;
+    assert.equal(makeGem('cleave',1,0).quality, 0, 'fresh gems start at zero quality');
+
+    // 'more' hook: molten-strike's quality line is Deals (0-10)% more Damage with Hits to closer targets.
+    const g0 = makeGem('molten-strike',1,0);
+    const g1 = makeGem('molten-strike',1,0); g1.quality = 20;
+    const a = gemDamage({ gem: g0 }), b = gemDamage({ gem: g1 });
+    assert.ok(Math.abs(b.dmgEff/a.dmgEff - 1.10) < 1e-9, 'more line multiplies dmgEff at quality 20');
+    assert.ok(Math.abs(gemDamage({ gem: { ...g1, quality: 10 } }).dmgEff / a.dmgEff - 1.05) < 1e-9, 'quality interpolates half-way');
+
+    // 'speed' hook: lacerate gains (0-20)% increased Attack Speed.
+    const s0 = gemDamage({ gem: makeGem('lacerate',1,0) });
+    const s1 = gemDamage({ gem: { ...makeGem('lacerate',1,0), quality: 20 } });
+    assert.ok(Math.abs(s1.speedMod/s0.speedMod - 1.20) < 1e-9, 'speed line multiplies speedMod at quality 20');
+    assert.equal(s1.mana, s0.mana, 'quality leaves the gem otherwise alone');
+
+    // Display-only lines - gated on a state the model does not track (an ailment, a
+    // freeze "as though", a sub-effect, distance) - change no number but still render.
+    for (const slug of ['burning-arrow', 'glacial-hammer', 'earthquake', 'consecrated-path']) {
+      const bare = gemDamage({ gem: makeGem(slug, 1, 0) });
+      const full = gemDamage({ gem: { ...makeGem(slug, 1, 0), quality: 20 } });
+      assert.ok(Math.abs(full.dmgEff / bare.dmgEff - 1) < 1e-12, slug + ' damage unchanged');
+      assert.ok(Math.abs(full.speedMod / bare.speedMod - 1) < 1e-12, slug + ' speed unchanged');
+      assert.ok(full.qualityLines.length >= 1, slug + ' still shows its quality line');
+    }
+
+    // Tag gate: the attack/spell/projectile/area variants only fire for tagged gems.
+    const projectile = gemQualityEffects({ ...makeGem('siege-ballista-of-trarthus', 1, 0), quality: 20 });
+    assert.ok(Math.abs(projectile.more - 1.20) < 1e-9, 'more:projectile applies to a Projectile gem');
+    const attack = gemQualityEffects({ ...makeGem('vigilant-strike', 1, 0), quality: 20 });
+    assert.ok(Math.abs(attack.more - 1.04) < 1e-9, 'more:attack applies to an Attack gem');
+    const spell = gemQualityEffects({ ...makeGem('flameblast-of-celerity', 1, 0), quality: 20 });
+    assert.ok(spell.more > 1, 'more:spell applies to a Spell gem');
+
+    // Quality 0 is neutral on every gem and lines render at their 0% value.
+    const qe = gemQualityEffects(makeGem('molten-strike',1,0));
+    assert.equal(qe.more, 1); assert.equal(qe.dmg, 1); assert.equal(qe.speed, 1);
+    assert.ok(qe.lines.length >= 1, 'display lines exist even at zero quality');
+    const qeNull = gemQualityEffects(makeGem('quickstep',1,0));
+    assert.equal(qeNull, null, 'Quickstep: Quality has no effect');
+    assert.deepEqual(gemDamage({ gem: makeGem('quickstep',1,0) }).qualityLines, [], 'no quality data -> no lines');
+
+    // Gemcutter's Prism economy: needs the currency, caps at 20, refuses line-free gems.
+    const cleave = weapon.gems[0];
+    assert.equal(cleave.quality, 0);
+    assert.equal(useGemcutter(cleave), "You need a Gemcutter's Prism.");
+    give('prism', 30);
+    const before = amount('prism');
+    assert.equal(useGemcutter(cleave), '');
+    assert.equal(amount('prism'), before - 1, 'one prism spent');
+    assert.equal(cleave.quality, 2, 'prism adds a step (Math.random pinned to 0.5 -> +2)');
+    for (let i = 0; i < 30; i++) useGemcutter(cleave);
+    assert.equal(cleave.quality, 20, 'quality caps at the official 20%');
+    assert.equal(useGemcutter(makeGem('quickstep',1,0)), 'Quickstep cannot gain quality.');
+
+    // Save rules: quality optional but bounded; v1 saves gain quality 0.
+    const bad = JSON.parse(JSON.stringify(state));
+    bad.gear.weapon.gems[0].quality = 25;
+    assert.ok(!validSave(bad), 'quality beyond 20 invalidates the save');
+    const bare = JSON.parse(JSON.stringify(state));
+    delete bare.gear.weapon.gems[0].quality;
+    assert.ok(validSave(bare), 'pre-quality save still validates');
+    const v1 = JSON.parse(JSON.stringify(state));
+    v1.gemVersion = 1;
+    delete v1.gear.weapon.gems[0].quality;
+    const m = migrate(v1);
+    assert.equal(m.gemVersion, 2);
+    assert.equal(m.gear.weapon.gems[0].quality, 0, 'v1 gems gain quality 0 on migrate');
+    assert.ok(validSave(m));
+
+    // build() surfaces the quality a character actually rides on.
+    weapon.gems[0].quality = 12;
+    const panel = build();
+    assert.equal(panel.gemQualityValue, 12, 'build reports the active gem quality');
+    assert.ok(Array.isArray(panel.gemQuality) && panel.gemQuality.length >= 1, 'build carries rendered quality lines');
+    assert.ok(panel.gemQuality[0].includes('metres to radius'), 'cleave quality line rendered from its PoEDB text');
+  `);
+}
+console.log('Gem quality tests passed.');
 
 console.log('All gem tests passed!');

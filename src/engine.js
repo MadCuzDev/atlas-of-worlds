@@ -12,7 +12,7 @@ const CURRENCY = {
  gild:["Orb of Alchemy",'◉','gold',0,2], flux:["Chaos Orb",'✺','red',0,2], chisel:["Blacksmith's Whetstone",'⟐','gray',0,1],
  purge:["Orb of Scouring",'◇','gray',0,2], augment:["Orb of Augmentation",'✚','blue',1,2], chance:["Orb of Chance",'☄','violet',1,2],
  gem:["Jeweller's Orb",'◬','blue',1,2], dye:["Chromatic Orb",'◒','violet',2,2], thread:["Orb of Fusing",'⛓','gray',2,2],
- regal:["Regal Orb",'♜','gold',3,2], 
+ regal:["Regal Orb",'♜','gold',3,2], prism:["Gemcutter's Prism",'✥','blue',12,2], 
 essHatred1:["Whispering Essence of Hatred",'◆','red',1,1],
 essHatred2:["Muttering Essence of Hatred",'◆','red',2,2],
 essHatred3:["Weeping Essence of Hatred",'◆','red',3,3],
@@ -608,7 +608,8 @@ function build(gear=state.gear,tree=state.passiveTree){
  const gemName=gemStats.slug&&GEM_DATA[gemStats.slug]?GEM_DATA[gemStats.slug].n:gemStats.slug||null;
  return {dps,dpsUnique,ehp,power,speed,crit,critMulti,life,energyShield,armour,reduction,resistance,chaosResist,recovery,support,loot:a.loot/100,
   strength,dexterity,intelligence,hit,uniqueHit,accuracy,evasion,evade,suppression,spellDodge,clearTimeFactor,mana,manaRegen,manaCost:gemManaCost,casts,
-  gemName,gemLevel:gemStats.gem?gemStats.gem.level:0,gemBlocked:gemStats.blocked};
+  gemName,gemLevel:gemStats.gem?gemStats.gem.level:0,gemBlocked:gemStats.blocked,
+  gemQuality:gemStats.qualityLines||[],gemQualityValue:gemStats.gem?gemStats.gem.quality||0:0};
 }
 const MAP_MODS={
  hordes:['Monsters have more Life',1.29,1,1.18], fury:['Monsters deal increased Damage',1,1.25,1.20], ward:['Monsters have increased Armour',1.19,1.08,1.19],
@@ -1061,8 +1062,32 @@ function gemDamage(gemEntry) {
     if (perSecond != null) addType(type, 0, perSecond);
   }
 
+  // Gem quality (GEM_QUALITY via gems.js gemQualityEffects): the more/dmg lines
+  // multiply this gem's own contribution only - the weapon hit rides on dmgEff, the
+  // gem's own damage sits in typed - and the speed line multiplies speedMod. Type-
+  // conditioned more lines land on their bucket; conditional effects the model does
+  // not simulate stay display lines. gem.quality is 0..20, so quality 0 changes
+  // nothing on every shipped gem.
+  const qe = typeof gemQualityEffects === 'function' ? gemQualityEffects(gem) : null;
+  if (qe) {
+    dmgEff *= qe.dmg * qe.more;
+    speedMod *= qe.speed;
+    for (const bucket of Object.values(typed)) {
+      const mult = qe.dmg * qe.more;
+      bucket.perHit *= mult;
+      bucket.perSecond *= mult;
+    }
+    for (const [type, mult] of Object.entries(qe.byType)) {
+      const bucket = typed[type];
+      if (bucket) {
+        bucket.perHit *= mult;
+        bucket.perSecond *= mult;
+      }
+    }
+  }
+
   const manaCost = value('mana');
-  return { dmgEff, flatDmg, speedMod, isSpell, tags, typed, mana: manaCost != null ? manaCost : 0 };
+  return { dmgEff, flatDmg, speedMod, isSpell, tags, typed, mana: manaCost != null ? manaCost : 0, qualityLines: qe ? qe.lines : [] };
 }
 
 
