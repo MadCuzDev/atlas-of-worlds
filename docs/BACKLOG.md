@@ -1,6 +1,6 @@
 # Backlog — Atlas of Worlds
 
-Measured against `master` at `d7f9d21` (2026-12-04). Every claim below carries a `file:line` or a count produced by a script; nothing here is a guess. Counts come from walking the shipped data modules (`src/passive-tree.js`, `src/atlas-tree.js`, `src/gems-reference.js`) and the currency table in `src/engine.js`.
+Measured against `master` at `d7f9d21` (2026-12-04); the passive-tree counts in §3 were re-measured by `tools/test-passive-coverage.mjs` after the passive-stat landing on top of it. Every claim below carries a `file:line` or a count produced by a script; nothing here is a guess. Counts come from walking the shipped data modules (`src/passive-tree.js`, `src/atlas-tree.js`, `src/gems-reference.js`) and the currency table in `src/engine.js`.
 
 ## 1. Shipped and verified
 
@@ -9,28 +9,45 @@ Measured against `master` at `d7f9d21` (2026-12-04). Every claim below carries a
 - **Damage model reads sockets and links** — `src/engine.js:423` `support+=Math.max(0,item.links-1)*.095`, colour bonuses at `:425`, folded into DPS at `:465`.
 - **Currencies that work** — transmutation/alteration/alchemy/chaos/scouring/augmentation/chance/Jeweller's/Chromatic/Fusing/Regal/Whetstone, Vaal Orb (`:122`), Fracturing Orb (`:125`, read by `locked()` `:341` and `fractured()` `:771`), influence/awakener/eldritch, Veiled Exalted and the Unveil recipe (`:864-865`), scarabs (`:182-190`, `:514`, `:658`), Orb of Unmaking (`src/atlas-graph.js:164-170`), pantheon guardians (`:3-7`).
 - **Campaign, bandits, Kitava, maps T1-T17 with repeats, Atlas and passive trees rendered with search, PoB import, save migration.**
-- **Gates** — `tools/test-gems.mjs`, `tools/test-essences.mjs`, `tools/test-campaign.mjs`, `tools/test-gems-data.mjs --offline`, `py build.py` (twice, byte parity), `tools/check-dist-script.mjs` (`syntaxErrors:0`). No skipped or commented-out tests in `tools/`.
+- **The passive tree moves the character** — 80 rule families in `tools/read-passive-export.mjs` map official wordings onto 82 stat keys that `build()` consumes: cast-versus-attack action rate from the active gem's tags, per-element damage buckets so a typed multiplier only meets damage of its type, Damage Conversion applied after the weapon hit, spell/attack crit, mana pool / regen / cost, leech and recoup, chaos resistance in EHP, Area of Effect and Movement Speed in clear time. 981 of 2357 passives and 204 of 1837 Mastery effects change the model.
+- **Gates** — `tools/test-gems.mjs`, `tools/test-essences.mjs`, `tools/test-campaign.mjs`, `tools/test-gems-data.mjs --offline`, `tools/test-passive-coverage.mjs` (rules → tree → labels → `build()` lockstep plus coverage floors), `tools/test-passive-effects.mjs` (allocating a node must change the character exactly as its wording says; an unimplemented node must change nothing), `py build.py` (twice, byte parity), `tools/check-dist-script.mjs` (`syntaxErrors:0`). No skipped or commented-out tests in `tools/`.
 
 ## 2. Do next — small, high-feel work
 
 1. **Gem inventory: unsocketing destroys the gem.** `unsocketGem` (`src/gems.js:225`) returns the gem and nothing stores it; there is no gem field in the save outside items (`state.gem*` appears nowhere in `engine.js`). Needs a `gemVersion` bump plus `starter()`/`validSave`/`migrate` support and a place to keep and re-socket gems.
 2. **Gem level-up is silent.** XP is awarded in `awardGemXpFromKill` (`src/gems.js`) with no Activity Log line and no visible next-level threshold beyond raw `x / y XP`.
 3. **Gem panel belongs on the Inventory screen**, next to the gear it targets, and should compare against the currently active gem.
-4. **Orb of Regret is dead currency** — `src/engine.js:131` is its only occurrence in the whole of `src/`. It should refund passive points, which the passive screen already supports undoing.
+4. **Orb of Regret works, but is invisible where it is earned.** Correction after re-checking: `refundPassive` (`src/passives.js:263`) spends it (`spend('regret')` `:268`) behind the gate at `:260`, and the tree footer says so (`src/passive-ui.js:405`). What is missing is a way to *get* one beyond the currency table (`src/engine.js:131`) — no vendor, quest or recipe grants it.
 
-## 3. Do next — the largest real gap: allocated points that do nothing
+## 3. The passive tree now moves the character — and what still does not
 
-The game already admits this in its own copy ("Not implemented", `src/passives.js:148-157`, `src/atlas-graph.js:107-111`, badge at `src/passive-ui.js:201`). The numbers:
+The game labels what it does not simulate ("Not implemented", `src/passives.js:183-193`, badge at `src/passive-ui.js:312`). Those labels are now backed by numbers, and `tools/test-passive-coverage.mjs` fails if a stat key is generated without a label or without a consumer in `build()`, so the badge cannot drift out of date. Measured on this branch by that gate:
 
-| System | Total | Doing nothing today |
-|---|---|---|
-| Passive nodes | 2357 | 1670 report `implemented = 0` (932 small, 311 notable, 315 mastery, 48 keystone) |
-| Passive stat lines | 3181 | 869 implemented (27%) |
-| Mastery effects | 1837 | 26 implemented (1%) |
-| Atlas nodes | 1118 | 935 nodes carry unimplemented modifiers; 1084 of 1112 modifier lines unimplemented |
-| Atlas keystones / gateways | 18 / 4 | none wired beyond the 15 keys in `ATLAS_STATS` (`src/atlas-graph.js:1-16`) |
+| System | Total | Was | Now |
+|---|---|---|---|
+| Passive nodes that change the character | 2357 | 687 | 981 |
+| Official stat lines mapped (node stats **and** Mastery effect text) | 5227 | 1295 node lines only | 1500 |
+| Mastery effects that change the character | 1837 | 26 | 204 |
+| Stat keys the model carries | — | 30 | 82 (80 generator rules) |
 
-Work shape: (a) enumerate the missing stat keys, (b) wire the highest-traffic ones into the engine's stat application, (c) keep the "Not implemented" label for the genuinely impossible ones (Atlas Masteries have no effects in the official export). Keystone work is the biggest single win for build identity: 48 keystones, 0 wired except the few already special-cased (`magebane`, `acrobatics` in `src/engine.js:485-487`).
+The remaining unmapped lines are grouped by why they cannot be mapped honestly, and are deliberately left to the "Not implemented" badge rather than faked by a broad regex:
+
+- **No mechanic in the game yet** — minions and minion scaling, totems, traps, mines, belts, flasks, aurases/reservation, block/shield, chance to impale, bleed/poison support mechanics, guard skills, Rage, the "low life" condition.
+- **Weapon-base wordings** — bow/staff/claw/wand/sword base damage and range, which the item model does not carry.
+- **Conditional wordings** — most Mastery effects ("… while you have no Enemies nearby", "… per Equipped Claw"). Where the game already averages an uptime (full-life suppression, leech) the same partial-uptime treatment is used; anything else stays unmapped instead of pretending to be always on.
+- **Keystones** — 48 shipped keystone nodes; the export's own 56 minus 8 that have no `group` in the 3.30 data and are therefore filtered out at generation time.
+
+Keystone work is still the biggest single win for build identity: of the 48, 9 are simulated as named exceptions (`src/engine.js` `keystoneValues`) and 2 more are ready to fold in (`Eternal Youth` → life regeneration rate, `Ghost Reaver` → leech applies to Energy Shield). The rest need mechanics that do not exist yet (reserved mana, on-cast triggers, ward, Charm).
+
+### Atlas is the next gap of the same kind
+
+| System | Total | Before | Now |
+|---|---|---|---|
+| Atlas nodes | 1118 | 935 carry unimplemented modifiers | unchanged |
+| Atlas modifier lines | 1112 | 1084 unimplemented | unchanged |
+| Atlas keystones / gateways | 18 / 4 | none wired beyond the 15 keys in `ATLAS_STATS` (`src/atlas-graph.js:1-16`) | unchanged |
+
+Work shape is the same three levers that closed the passive gap: enumerate the missing keys, wire the highest-traffic ones into the map-effect application, and keep the label for what genuinely has no effect in the official export.
 
 ## 4. Defined but never usable
 
@@ -58,6 +75,8 @@ node tools/test-gems.mjs
 node tools/test-essences.mjs
 node tools/test-campaign.mjs
 node tools/test-gems-data.mjs --offline
+node tools/test-passive-coverage.mjs
+node tools/test-passive-effects.mjs
 py build.py
 py build.py
 node tools/check-dist-script.mjs dist/index.html

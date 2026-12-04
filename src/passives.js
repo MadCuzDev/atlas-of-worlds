@@ -27,7 +27,33 @@ const PASSIVE_STATS={
  fireCap:['to maximum Fire Resistance',true],coldCap:['to maximum Cold Resistance',true],lightningCap:['to maximum Lightning Resistance',true],
  coldRes:['to Cold Resistance',true],lightningRes:['to Lightning Resistance',true],
  avoidStun:['chance to Avoid being Stunned',true],stunThreshold:['increased Stun Threshold',true],
- ignoreArmourMovement:['ignore movement penalties from Armour',false]
+ ignoreArmourMovement:['ignore movement penalties from Armour',false],
+ manaFlat:['to maximum Mana',false],manaPct:['increased maximum Mana',true],
+ manaRegen:['increased Mana Regeneration Rate',true],manaPerHit:['Mana gained per Enemy Hit with Attacks',false],
+ manaCostEff:['increased Mana Cost Efficiency',true],manaCostEffSpells:['increased Mana Cost Efficiency of Spells',true],
+ manaLeech:['of Attack Damage Leeched as Mana',true],
+ castSpeed:['increased Cast Speed',true],areaOfEffect:['increased Area of Effect',true], aoeSpell:['increased Area of Effect of Spell Skills',true],aoeMelee:['increased Area of Effect of Melee Skills',true],
+ movementSpeed:['increased Movement Speed',true],spellDamage:['increased Spell Damage',true],
+ attackDamage:['increased Attack Damage',true],meleeDamageAll:['increased Melee Damage',true],
+ elementalDamage:['increased Elemental Damage',true],elementalAttack:['increased Elemental Damage with Attack Skills',true],
+ fireAttack:['increased Fire Damage with Attack Skills',true],coldAttack:['increased Cold Damage with Attack Skills',true],
+ lightningAttack:['increased Lightning Damage with Attack Skills',true],fireDamage:['increased Fire Damage',true],
+ coldDamage:['increased Cold Damage',true],lightningDamage:['increased Lightning Damage',true],
+ chaosDamage:['increased Chaos Damage',true],projectileDamage:['increased Projectile Damage',true],
+ spellCrit:['increased Spell Critical Strike Chance',true],attackCrit:['increased Critical Strike Chance for Attacks',true],
+ spellMulti:['to Critical Strike Multiplier for Spell Damage',true],meleeMulti:['to Melee Critical Strike Multiplier',true],
+ chaosRes:['to Chaos Resistance',true],leechEffect:['increased total Recovery per second from Life Leech',true],
+ recoup:['of Damage taken Recouped as Life',true],
+ closeAttackSpeed:['increased Attack Speed per Enemy in Close Range',true],
+ extraCritReduction:['reduced Extra Damage from Critical Strikes',true],
+ manaRegenFlat:['Mana Regenerated per second',false],manaRecoup:['of Damage taken Recouped as Mana',true],
+ lifePerAllocated:['more Maximum Life per Passive Skill allocated',true],
+ lifePerAllocatedCount:['required Passive Skills allocated',false],
+ fullLifeThreshold:['Full Life threshold',true],
+ costLifePercent:['Skills Cost Life instead of this percentage of Mana Cost',true],
+ instantLeech:['of Leech is Instant',true],
+ armourWhileLeeching:['increased Armour and Evasion Rating while Leeching',true],
+ conversion:['Damage Conversion',false]
 };
 const {keystoneValues}=POE_PASSIVE_REFERENCE;
 const PASSIVE_JEWELS={
@@ -108,7 +134,12 @@ function validPassiveTree(tree,save){
 }
 function passiveTotals(tree=state.passiveTree){
  const cls=PASSIVE_CLASSES[tree.classId], values={str:cls.str,dex:cls.dex,int:cls.int};
- const add=stats=>{for(const [key,value] of Object.entries(stats))values[key]=(values[key]||0)+value;};
+ // Numeric stat keys simply add up; Damage Conversion is a list of [from, to, percent]
+ // entries, so it accumulates as a list instead of a number.
+ const add=stats=>{for(const [key,value] of Object.entries(stats)){
+  const current=values[key];
+  values[key]=Array.isArray(value)?[...(Array.isArray(current)?current:[]),...value]:(current||0)+value;
+ }};
  const keystones=new Set();
  for(const id of tree.allocated){
   const n=PASSIVE_NODES[id];
@@ -121,8 +152,12 @@ function passiveTotals(tree=state.passiveTree){
  }
  return {values,keystones};
 }
+const passiveElementName=element=>String(element).charAt(0).toUpperCase()+String(element).slice(1);
 function passiveDescriptions(stats){
  return Object.entries(stats).map(([key,value])=>{
+  // Damage Conversion carries [from, to, percent] entries rather than a number.
+  if(key==='conversion')return value.map(([from,to,ratio])=>
+   ratio+'% of '+passiveElementName(from)+' Damage Converted to '+passiveElementName(to)+' Damage').join('; ');
   const [label,percent]=PASSIVE_STATS[key];
   const prefix=['str','dex','int'].includes(key)||label.startsWith('to ')?'+':'';
   return prefix+value+(percent?'%':'')+' '+label;

@@ -67,11 +67,58 @@ const rules = [
   [/^(\d+)% increased Melee Physical Damage$/, 'meleeDamage'],
   [/^(\d+)% increased Physical Damage with Two Handed Melee Weapons$/, 'twoHandPhys'],
   [/^Attacks with Two Handed Melee Weapons deal (\d+)% increased Damage with Hits and Ailments$/, 'twoHandHit'],
-  [/^(\d+)% increased Attack(?: and Cast)? Speed$/, 'speed'],
+  [/^(\d+)% increased Attack Speed$/, 'speed'],
   [/^(\d+)% increased Attack Speed with Two Handed Melee Weapons$/, 'twoHandSpeed'],
   [/^(\d+)% increased Critical Strike Chance$/, 'crit'],
   [/^(\d+)% increased Global Critical Strike Chance$/, 'crit'],
   [/^\+(\d+)% to (?:Global )?Critical Strike Multiplier$/, 'multi'],
+  // Mana, cast speed, area, movement and the damage-type families. Each key here
+  // is consumed by build() in src/engine.js and labelled in PASSIVE_STATS.
+  [/^(\d+)% increased maximum Mana$/, 'manaPct'],
+  [/^\+(\d+) to maximum Mana$/, 'manaFlat'],
+  [/^(\d+)% increased Mana Regeneration Rate$/, 'manaRegen'],
+  [/^Gain (\d+) Mana per Enemy Hit with Attacks$/, 'manaPerHit'],
+  [/^(\d+)% increased Mana Cost Efficiency$/, 'manaCostEff'],
+  [/^(\d+)% increased Mana Cost Efficiency of Spells$/, 'manaCostEffSpells'],
+  [/^(\d+)% of Attack Damage Leeched as Mana$/, 'manaLeech'],
+  [/^(\d+)% increased Attack and Cast Speed$/, 'bothSpeed'],
+  [/^(\d+)% increased Cast Speed$/, 'castSpeed'],
+  [/^(\d+)% increased Area of Effect$/, 'areaOfEffect'],
+  [/^Spell Skills have (\d+)% increased Area of Effect$/, 'aoeSpell'],
+  [/^Melee Skills have (\d+)% increased Area of Effect$/, 'aoeMelee'],
+  [/^(\d+)% increased Movement Speed$/, 'movementSpeed'],
+  [/^(\d+)% increased Spell Damage$/, 'spellDamage'],
+  [/^(\d+)% increased Attack Damage$/, 'attackDamage'],
+  [/^(\d+)% increased Melee Damage$/, 'meleeDamageAll'],
+  [/^(\d+)% increased Elemental Damage$/, 'elementalDamage'],
+  [/^(\d+)% increased Elemental Damage with Attack Skills$/, 'elementalAttack'],
+  [/^(\d+)% increased (Fire|Cold|Lightning) Damage with Attack Skills$/, 'typedAttack'],
+  [/^(\d+)% increased (Fire|Cold|Lightning|Chaos) Damage$/, 'typedDamage'],
+  [/^(\d+)% increased Attack Physical Damage$/, 'damage'],
+  [/^(\d+)% increased Projectile Damage$/, 'projectileDamage'],
+  [/^(\d+)% increased Spell Critical Strike Chance$/, 'spellCrit'],
+  [/^(\d+)% increased Critical Strike Chance for Attacks$/, 'attackCrit'],
+  [/^\+(\d+)% to Critical Strike Multiplier for Spell Damage$/, 'spellMulti'],
+  [/^\+(\d+)% to Melee Critical Strike Multiplier$/, 'meleeMulti'],
+  [/^\+(\d+)% to Chaos Resistance$/, 'chaosRes'],
+  [/^(\d+)% of Attack Damage Leeched as Life$/, 'leech'],
+  [/^(\d+)% increased total Recovery per second from Life Leech$/, 'leechEffect'],
+  [/^(\d+)% of Damage taken Recouped as Life$/, 'recoup'],
+  // Mastery families whose condition build() already models: the per-enemy close-range
+  // attack-speed assumption, and unconditional crit extra damage reduction.
+  [/^(\d+)% increased Attack Speed per Enemy in Close Range$/, 'closeAttackSpeed'],
+  [/^You take (\d+)% reduced Extra Damage from Critical Strikes$/, 'extraCritReduction'],
+  [/^Regenerate (\d+) Mana per second$/, 'manaRegenFlat'],
+  [/^(\d+)% of Damage taken Recouped as Mana$/, 'manaRecoup'],
+  [/^(\d+)% more Maximum Life if you have at least (\d+) (\w+) Masteries allocated$/, 'lifePerAllocated'],
+  [/^You count as on Full Life while at (\d+)% of maximum Life or above$/, 'fullLifeThreshold'],
+  [/^(?:Skills|Attack Skills) Cost Life instead of (\d+)% of Mana Cost$/, 'costLifePercent'],
+  [/^(\d+)% of Leech is Instant$/, 'instantLeech'],
+  [/^(\d+)% increased (?:Armour and Evasion Rating|Evasion Rating and Armour) while Leeching$/, 'armourWhileLeeching'],
+  [/^(\d+)% increased Maximum total Life, Mana and Energy Shield Recovery per second from Leech$/, 'leechEffect'],
+  [/^(\d+)% increased total Recovery per second from Life, Mana, or Energy Shield Leech$/, 'leechEffect'],
+  [/^\+(\d+)% to all maximum Elemental Resistances if you have Reserved Life and Mana$/, 'maxRes'],
+  [/^(\d+)% of (Physical|Fire|Cold|Lightning|Chaos) Damage Converted to (Physical|Fire|Cold|Lightning|Chaos) Damage$/, 'conversion'],
   [/^(\d+)% increased (?:Evasion Rating and Armour|Armour and Evasion Rating)$/, 'armourEvasion'],
   [/^(\d+)% increased Armour$/, 'armour'],
   [/^\+(\d+) to Armour$/, 'armourFlat'],
@@ -108,8 +155,18 @@ function simulatorStats(lines) {
       } else if (key === 'armourEvasion') {
         stats.armour = Number(value);
         stats.evasion = Number(value);
+      } else if (key === 'bothSpeed') {
+        stats.speed = Number(value);
+        stats.castSpeed = Number(value);
+      } else if (key === 'typedDamage' || key === 'typedAttack') {
+        stats[first.toLowerCase() + (key === 'typedDamage' ? 'Damage' : 'Attack')] = Number(value);
       } else if (key === 'elementCap' || key === 'elementResistance') {
         stats[first.toLowerCase() + (key === 'elementCap' ? 'Cap' : 'Res')] = Number(value);
+      } else if (key === 'conversion') {
+        stats.conversion = (stats.conversion || []).concat([[first.toLowerCase(), second.toLowerCase(), Number(value)]]);
+      } else if (key === 'lifePerAllocated') {
+        stats.lifePerAllocated = Number(value);
+        stats.lifePerAllocatedCount = Number(first);
       } else {
         stats[key] = value === undefined ? 1 : Number(value);
       }
