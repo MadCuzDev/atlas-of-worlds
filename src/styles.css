@@ -166,12 +166,12 @@ button.gemRow:hover:enabled{border-color:#a47c52;background:#2b2923}.gemRow.acti
 /* Stash tab bars (equipment shelves and currency sections): square glyph tabs, each with a
 short printed label under the glyph and a count badge, like the PoE stash */
 .stashTabs{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 14px}
-.stashTab{position:relative;width:62px;height:58px;display:grid;place-content:center;justify-items:center;gap:2px;border:1px solid #343a39;border-radius:6px;background:linear-gradient(180deg,#222627,#1a1e1f);color:#a9aca7;font-size:26px;line-height:1;transition:border-color .12s,background .12s}
+.stashTab{position:relative;width:66px;height:58px;display:grid;place-content:center;justify-items:center;gap:3px;border:1px solid #343a39;border-radius:6px;background:linear-gradient(180deg,#222627,#1a1e1f);color:#a9aca7;font-size:26px;line-height:1;transition:border-color .12s,background .12s}
 .stashTab:hover{border-color:#846347;background:#2b2923;color:#e6e1d6}
 .stashTab.active{border-color:#a47c52;background:linear-gradient(180deg,#33291f,#272019);color:#edbe7f;box-shadow:0 0 0 1px #6b4c2f inset}
-.stashTab .tabLabel{max-width:58px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:600 8.5px/1 var(--mono);letter-spacing:.03em;text-transform:uppercase;font-style:normal;opacity:.78}
+.stashTab .tabLabel{max-width:62px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:600 10px/1 var(--mono);letter-spacing:.01em;text-transform:uppercase;font-style:normal;opacity:.82}
 .stashTab.active .tabLabel,.stashTab:hover .tabLabel{opacity:1}
 .stashTab .tabCount{position:absolute;top:3px;right:4px;font:700 10px/1 var(--mono);font-style:normal;color:#cdd2ce;text-shadow:0 1px 2px #000}
 .stashTab.active .tabCount{color:#edbe7f}
 .stashTab:hover .tabCount{color:#f0cd82}
-@media(max-width:625px){.stashTab{width:52px;height:50px;font-size:22px}.stashTab .tabLabel{max-width:48px;font-size:7.5px}.stashTab .tabCount{font-size:9px}}
+@media(max-width:625px){.stashTab{width:56px;height:52px;font-size:22px}.stashTab .tabLabel{max-width:52px;font-size:9px}.stashTab .tabCount{font-size:9px}}

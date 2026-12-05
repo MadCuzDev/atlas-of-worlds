@@ -272,7 +272,7 @@ function stash(){
  const currencyTypes=sections.reduce((n,[,,ks])=>n+ks.length,0);
  // Full names stay in the tooltip and the accessible label; the printed line under the
  // glyph is shortened so a long section name still fits its square.
- const shortName=n=>({'All sections':'All','All equipment':'All','Fossils & Resonators':'Fossils','Influence & Eldritch':'Influence','Enchantments':'Enchant','Veiled Crafting':'Veiled','Body Armour':'Body'}[n]||n);
+ const shortName=n=>({'All sections':'All','All equipment':'All','Fossils & Resonators':'Fossils','Influence & Eldritch':'Influence','Enchantments':'Enchant','Veiled Crafting':'Veiled','Body Armour':'Body','Invitations':'Invites'}[n]||n);
  const stashTabButton=(label,symbol,key,count,unit)=>{
   const on=stashTab===key;
   return `<button type="button" class="stashTab${on?' active':''}" data-action="stash-tab" data-value="${key}" aria-pressed="${on}" title="${label}" aria-label="${label}${count?', '+count+' '+unit:''}"><span aria-hidden="true">${symbol}</span><i class="tabLabel" aria-hidden="true">${shortName(label)}</i>${count?`<i class="tabCount" aria-hidden="true">${count}</i>`:''}</button>`;

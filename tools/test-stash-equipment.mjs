@@ -249,11 +249,12 @@ const labelsOf = (html, action) => Object.fromEntries(
 const masterLabels = labelsOf(render.filled, 'stash-tab');
 for (const name of ['all', ...meta.sections, 'Equipment', 'Gems']) {
   assert.ok(masterLabels[name], `the ${name} tab prints a label under its glyph`);
-  assert.ok(masterLabels[name].length <= 11, `the ${name} label "${masterLabels[name]}" is short enough to fit its square`);
+  assert.ok(masterLabels[name].length <= 10, `the ${name} label "${masterLabels[name]}" is short enough to fit its square`);
 }
 assert.equal(masterLabels.all, 'All', 'the All tab is labelled plainly');
 assert.equal(masterLabels['Fossils & Resonators'], 'Fossils', 'a long section name is shortened for print');
 assert.equal(masterLabels['Influence & Eldritch'], 'Influence', 'so is a compound one');
+assert.equal(masterLabels.Invitations, 'Invites', 'and one too long to print at the label size');
 assert.ok(render.filled.includes('title="Fossils & Resonators"'), 'the tooltip keeps the full section name');
 assert.ok(render.filled.includes('aria-label="Fossils & Resonators, 2 types"'), 'the accessible name stays full');
 const subLabels = labelsOf(render.equipView, 'stash-equip-tab');
