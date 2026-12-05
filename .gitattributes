@@ -1,0 +1,4 @@
+# The built page is a tracked artifact: store and check it out byte-for-byte, with no end-of-line
+# normalization, so "the committed dist equals the build output" is a literal statement. build.py
+# pins LF output, so on every machine a rebuild matches what git holds.
+dist/index.html -text

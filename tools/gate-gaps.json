@@ -1,0 +1,12 @@
+{
+  "$comment": "Documented gaps: known unwired areas that are backlog scope, not regressions. tools/gates.mjs prints this count and never fails on these. docs/BACKLOG.md holds the detail behind each id; add an entry only next to a BACKLOG section that measures it.",
+  "gaps": [
+    { "id": "atlas-mod-wiring", "oneLine": "1084 of 1112 Atlas modifier lines change nothing" },
+    { "id": "essence-crafting", "oneLine": "105 essence currencies can never be spent" },
+    { "id": "support-quality", "oneLine": "support gem quality is display-only; no way to spend quality on supports" },
+    { "id": "ascendancies", "oneLine": "no ascendancy choice or nodes" },
+    { "id": "trading", "oneLine": "no sell or trade" },
+    { "id": "gem-xp-economy", "oneLine": "a fresh gem needs ~342M xp (212k maps) to reach Lvl 20 at current kill grants - product decision open" },
+    { "id": "vaal-mechanic", "oneLine": "Vaal gems behave as their normal version; no souls or burst" }
+  ]
+}

@@ -89,4 +89,9 @@ for name, content in parts.items():
 
 output = root / "dist" / "index.html"
 output.parent.mkdir(parents=True, exist_ok=True)
-output.write_text(html, encoding="utf-8")
+# Pinned LF line endings so the built bytes are identical on Windows and Linux: the read_text calls
+# above already normalize every source to \n in memory, and without this pin write_text would emit
+# CRLF on Windows. CI rebuilds dist and diffs it against the committed copy, so the build has to be
+# byte-reproducible across machines, not just twice on one machine.
+with output.open("w", encoding="utf-8", newline="\n") as handle:
+    handle.write(html)

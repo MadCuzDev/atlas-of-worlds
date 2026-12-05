@@ -3,3 +3,6 @@
 
 opencode.json
 
+# Gate run records (evidence per run, judged after the fact, never shipped)
+.atlas-runs/
+
