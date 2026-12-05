@@ -22,7 +22,12 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: python build.py
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      # Gate before deploy: every check plus two build.py runs compared byte for
+      # byte. A failing gate leaves the live site on its last passing version.
+      - run: node tools/gates.mjs
       - uses: actions/configure-pages@v4
       - uses: actions/upload-pages-artifact@v3
         with:
