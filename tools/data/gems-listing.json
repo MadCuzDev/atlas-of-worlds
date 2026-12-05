@@ -1,0 +1,3950 @@
+[
+ {
+  "name": "Cleave",
+  "href": "Cleave",
+  "cls": "red",
+  "req": "1",
+  "tags": "Attack, AoE, Melee"
+ },
+ {
+  "name": "Cleave of Rage",
+  "href": "Cleave_of_Rage",
+  "cls": "red",
+  "req": "1",
+  "tags": "Attack, AoE, Melee"
+ },
+ {
+  "name": "Glacial Hammer",
+  "href": "Glacial_Hammer",
+  "cls": "red",
+  "req": "1",
+  "tags": "Attack, Melee, Strike, Cold"
+ },
+ {
+  "name": "Glacial Hammer of Shattering",
+  "href": "Glacial_Hammer_of_Shattering",
+  "cls": "red",
+  "req": "1",
+  "tags": "Critical, Attack, Melee, Strike, Cold"
+ },
+ {
+  "name": "Ground Slam",
+  "href": "Ground_Slam",
+  "cls": "red",
+  "req": "1",
+  "tags": "Attack, AoE, Melee, Slam"
+ },
+ {
+  "name": "Ground Slam of Earthshaking",
+  "href": "Ground_Slam_of_Earthshaking",
+  "cls": "red",
+  "req": "1",
+  "tags": "Attack, AoE, Melee, Slam"
+ },
+ {
+  "name": "Heavy Strike",
+  "href": "Heavy_Strike",
+  "cls": "red",
+  "req": "1",
+  "tags": "Attack, Melee, Strike"
+ },
+ {
+  "name": "Heavy Strike of Trarthus",
+  "href": "Heavy_Strike_of_Trarthus",
+  "cls": "red",
+  "req": "1",
+  "tags": "Attack, Melee, Strike"
+ },
+ {
+  "name": "Holy Strike",
+  "href": "Holy_Strike",
+  "cls": "red",
+  "req": "1",
+  "tags": "Minion, Attack, Melee, Strike, Lightning, Duration"
+ },
+ {
+  "name": "Molten Strike",
+  "href": "Molten_Strike",
+  "cls": "red",
+  "req": "1",
+  "tags": "Attack, Projectile, AoE, Melee, Strike, Fire"
+ },
+ {
+  "name": "Molten Strike of the Zenith",
+  "href": "Molten_Strike_of_the_Zenith",
+  "cls": "red",
+  "req": "1",
+  "tags": "Attack, Projectile, AoE, Melee, Strike, Fire"
+ },
+ {
+  "name": "Perforate",
+  "href": "Perforate",
+  "cls": "red",
+  "req": "1",
+  "tags": "Attack, AoE, Melee, Slam"
+ },
+ {
+  "name": "Perforate of Duality",
+  "href": "Perforate_of_Duality",
+  "cls": "red",
+  "req": "1",
+  "tags": "Attack, AoE, Melee, Slam"
+ },
+ {
+  "name": "Perforate of Bloodshed",
+  "href": "Perforate_of_Bloodshed",
+  "cls": "red",
+  "req": "1",
+  "tags": "Physical, Attack, AoE, Melee, Slam"
+ },
+ {
+  "name": "Shield Crush",
+  "href": "Shield_Crush",
+  "cls": "red",
+  "req": "1",
+  "tags": "Attack, Melee, AoE, Physical"
+ },
+ {
+  "name": "Shield Crush of the Chieftain",
+  "href": "Shield_Crush_of_the_Chieftain",
+  "cls": "red",
+  "req": "1",
+  "tags": "Attack, Melee, AoE, Fire"
+ },
+ {
+  "name": "Smite",
+  "href": "Smite",
+  "cls": "red",
+  "req": "1",
+  "tags": "Lightning, Melee, Attack, AoE, Duration, Strike, Aura"
+ },
+ {
+  "name": "Smite of Divine Judgement",
+  "href": "Smite_of_Divine_Judgement",
+  "cls": "red",
+  "req": "1",
+  "tags": "Lightning, Melee, Attack, AoE, Strike"
+ },
+ {
+  "name": "Vaal Cleave",
+  "href": "Vaal_Cleave",
+  "cls": "red",
+  "req": "1",
+  "tags": "Attack, AoE, Melee, Vaal, Duration"
+ },
+ {
+  "name": "Vaal Glacial Hammer",
+  "href": "Vaal_Glacial_Hammer",
+  "cls": "red",
+  "req": "1",
+  "tags": "Attack, Melee, Strike, Duration, AoE, Vaal, Cold"
+ },
+ {
+  "name": "Vaal Ground Slam",
+  "href": "Vaal_Ground_Slam",
+  "cls": "red",
+  "req": "1",
+  "tags": "Attack, AoE, Melee, Vaal, Slam"
+ },
+ {
+  "name": "Vaal Molten Strike",
+  "href": "Vaal_Molten_Strike",
+  "cls": "red",
+  "req": "1",
+  "tags": "Attack, Projectile, AoE, Melee, Strike, Fire, Chaining, Vaal"
+ },
+ {
+  "name": "Vaal Smite",
+  "href": "Vaal_Smite",
+  "cls": "red",
+  "req": "1",
+  "tags": "Lightning, Melee, Attack, AoE, Duration, Strike, Aura, Vaal"
+ },
+ {
+  "name": "Ancestral Protector",
+  "href": "Ancestral_Protector",
+  "cls": "red",
+  "req": "4",
+  "tags": "Attack, Totem, Melee, Strike"
+ },
+ {
+  "name": "Blood and Sand",
+  "href": "Blood_and_Sand",
+  "cls": "red",
+  "req": "4",
+  "tags": "Spell, Stance"
+ },
+ {
+  "name": "Crushing Fist",
+  "href": "Crushing_Fist",
+  "cls": "red",
+  "req": "4",
+  "tags": "Attack, Melee, Slam, AoE, Retaliation"
+ },
+ {
+  "name": "Decoy Totem",
+  "href": "Decoy_Totem",
+  "cls": "red",
+  "req": "4",
+  "tags": "Totem, Spell, AoE"
+ },
+ {
+  "name": "Devouring Totem",
+  "href": "Devouring_Totem",
+  "cls": "red",
+  "req": "4",
+  "tags": "Totem, Spell"
+ },
+ {
+  "name": "Holy Flame Totem",
+  "href": "Holy_Flame_Totem",
+  "cls": "red",
+  "req": "4",
+  "tags": "Totem, Spell, Projectile, Fire, Channelling, Physical, AoE"
+ },
+ {
+  "name": "Holy Flame Totem of Ire",
+  "href": "Holy_Flame_Totem_of_Ire",
+  "cls": "red",
+  "req": "4",
+  "tags": "Totem, Spell, Projectile, Fire, Channelling, Physical, AoE"
+ },
+ {
+  "name": "Steelskin",
+  "href": "Steelskin",
+  "cls": "red",
+  "req": "4",
+  "tags": "Spell, Duration, Guard"
+ },
+ {
+  "name": "Rejuvenation Totem",
+  "href": "Rejuvenation_Totem",
+  "cls": "red",
+  "req": "4",
+  "tags": "Totem, Aura, Spell, AoE"
+ },
+ {
+  "name": "Shield Charge",
+  "href": "Shield_Charge",
+  "cls": "red",
+  "req": "4",
+  "tags": "Attack, Melee, AoE, Movement, Travel, Physical"
+ },
+ {
+  "name": "Vaal Rejuvenation Totem",
+  "href": "Vaal_Rejuvenation_Totem",
+  "cls": "red",
+  "req": "4",
+  "tags": "Totem, Aura, Spell, AoE, Vaal"
+ },
+ {
+  "name": "Vigilant Strike",
+  "href": "Vigilant_Strike",
+  "cls": "red",
+  "req": "4",
+  "tags": "Attack, Melee, Strike"
+ },
+ {
+  "name": "War Banner",
+  "href": "War_Banner",
+  "cls": "red",
+  "req": "4",
+  "tags": "AoE, Spell, Duration, Aura, Physical"
+ },
+ {
+  "name": "Enduring Cry",
+  "href": "Enduring_Cry",
+  "cls": "red",
+  "req": "10",
+  "tags": "Warcry, AoE, Duration"
+ },
+ {
+  "name": "Intimidating Cry",
+  "href": "Intimidating_Cry",
+  "cls": "red",
+  "req": "10",
+  "tags": "Warcry, AoE, Duration, Physical"
+ },
+ {
+  "name": "Leap Slam",
+  "href": "Leap_Slam",
+  "cls": "red",
+  "req": "10",
+  "tags": "Attack, AoE, Melee, Movement, Travel, Slam"
+ },
+ {
+  "name": "Leap Slam of Groundbreaking",
+  "href": "Leap_Slam_of_Groundbreaking",
+  "cls": "red",
+  "req": "10",
+  "tags": "Attack, AoE, Melee, Movement, Travel, Slam"
+ },
+ {
+  "name": "Vitality",
+  "href": "Vitality",
+  "cls": "red",
+  "req": "10",
+  "tags": "Aura, Spell, AoE"
+ },
+ {
+  "name": "Absolution",
+  "href": "Absolution",
+  "cls": "red",
+  "req": "12",
+  "tags": "Spell, Minion, Duration, Physical, Lightning, AoE"
+ },
+ {
+  "name": "Absolution of Inspiring",
+  "href": "Absolution_of_Inspiring",
+  "cls": "red",
+  "req": "12",
+  "tags": "Spell, Minion, Duration, Physical, Lightning, AoE"
+ },
+ {
+  "name": "Chain Hook",
+  "href": "Chain_Hook",
+  "cls": "red",
+  "req": "12",
+  "tags": "Attack, AoE, Movement, Melee"
+ },
+ {
+  "name": "Chain Hook of Angling",
+  "href": "Chain_Hook_of_Angling",
+  "cls": "red",
+  "req": "12",
+  "tags": "Attack, Melee"
+ },
+ {
+  "name": "Chain Hook of Trarthus",
+  "href": "Chain_Hook_of_Trarthus",
+  "cls": "red",
+  "req": "12",
+  "tags": "Attack, AoE, Melee"
+ },
+ {
+  "name": "Earthshatter",
+  "href": "Earthshatter",
+  "cls": "red",
+  "req": "12",
+  "tags": "Attack, AoE, Melee, Slam, Duration"
+ },
+ {
+  "name": "Earthshatter of Fragility",
+  "href": "Earthshatter_of_Fragility",
+  "cls": "red",
+  "req": "12",
+  "tags": "Attack, AoE, Melee, Slam, Duration"
+ },
+ {
+  "name": "Earthshatter of Prominence",
+  "href": "Earthshatter_of_Prominence",
+  "cls": "red",
+  "req": "12",
+  "tags": "Attack, AoE, Melee, Slam, Duration"
+ },
+ {
+  "name": "Exsanguinate",
+  "href": "Exsanguinate",
+  "cls": "red",
+  "req": "12",
+  "tags": "Spell, Chaining, Physical, Duration"
+ },
+ {
+  "name": "Exsanguinate of Transmission",
+  "href": "Exsanguinate_of_Transmission",
+  "cls": "red",
+  "req": "12",
+  "tags": "Spell, Chaining, Physical, Duration"
+ },
+ {
+  "name": "Infernal Blow",
+  "href": "Infernal_Blow",
+  "cls": "red",
+  "req": "12",
+  "tags": "Attack, AoE, Melee, Strike, Fire, Duration"
+ },
+ {
+  "name": "Infernal Blow of Immolation",
+  "href": "Infernal_Blow_of_Immolation",
+  "cls": "red",
+  "req": "12",
+  "tags": "Attack, AoE, Melee, Strike, Fire, Duration"
+ },
+ {
+  "name": "Searing Bond",
+  "href": "Searing_Bond",
+  "cls": "red",
+  "req": "12",
+  "tags": "Spell, Totem, Fire"
+ },
+ {
+  "name": "Searing Bond of Detonation",
+  "href": "Searing_Bond_of_Detonation",
+  "cls": "red",
+  "req": "12",
+  "tags": "Spell, Totem, Fire, AoE, Duration"
+ },
+ {
+  "name": "Static Strike",
+  "href": "Static_Strike",
+  "cls": "red",
+  "req": "12",
+  "tags": "Attack, Melee, Strike, AoE, Duration, Lightning, Chaining"
+ },
+ {
+  "name": "Static Strike of Gathering Lightning",
+  "href": "Static_Strike_of_Gathering_Lightning",
+  "cls": "red",
+  "req": "12",
+  "tags": "Attack, Melee, Strike, Duration, Lightning, Chaining"
+ },
+ {
+  "name": "Sunder",
+  "href": "Sunder",
+  "cls": "red",
+  "req": "12",
+  "tags": "Attack, AoE, Melee, Slam"
+ },
+ {
+  "name": "Sunder of Earthbreaking",
+  "href": "Sunder_of_Earthbreaking",
+  "cls": "red",
+  "req": "12",
+  "tags": "Attack, AoE, Melee, Slam"
+ },
+ {
+  "name": "Sunder of Trarthus",
+  "href": "Sunder_of_Trarthus",
+  "cls": "red",
+  "req": "12",
+  "tags": "Attack, AoE, Melee, Slam"
+ },
+ {
+  "name": "Holy Sweep",
+  "href": "Holy_Sweep",
+  "cls": "red",
+  "req": "12",
+  "tags": "Attack, AoE, Melee, Lightning"
+ },
+ {
+  "name": "Holy Sweep of Hammerfalls",
+  "href": "Holy_Sweep_of_Hammerfalls",
+  "cls": "red",
+  "req": "12",
+  "tags": "Attack, AoE, Melee, Lightning, Duration"
+ },
+ {
+  "name": "Vaal Absolution",
+  "href": "Vaal_Absolution",
+  "cls": "red",
+  "req": "12",
+  "tags": "Spell, Minion, Duration, Physical, Lightning, Vaal, AoE"
+ },
+ {
+  "name": "Vaal Volcanic Fissure",
+  "href": "Vaal_Volcanic_Fissure",
+  "cls": "red",
+  "req": "12",
+  "tags": "Melee, Attack, Projectile, AoE, Slam, Fire, Vaal"
+ },
+ {
+  "name": "Volcanic Fissure",
+  "href": "Volcanic_Fissure",
+  "cls": "red",
+  "req": "12",
+  "tags": "Melee, Attack, Projectile, AoE, Slam, Fire"
+ },
+ {
+  "name": "Volcanic Fissure of Snaking",
+  "href": "Volcanic_Fissure_of_Snaking",
+  "cls": "red",
+  "req": "12",
+  "tags": "Melee, Attack, AoE, Slam, Fire"
+ },
+ {
+  "name": "Ancestral Cry",
+  "href": "Ancestral_Cry",
+  "cls": "red",
+  "req": "16",
+  "tags": "Warcry, AoE, Duration"
+ },
+ {
+  "name": "Corrupting Fever",
+  "href": "Corrupting_Fever",
+  "cls": "red",
+  "req": "16",
+  "tags": "Spell, Duration, Physical"
+ },
+ {
+  "name": "Defiance Banner",
+  "href": "Defiance_Banner",
+  "cls": "red",
+  "req": "16",
+  "tags": "AoE, Spell, Duration, Aura"
+ },
+ {
+  "name": "Eviscerate",
+  "href": "Eviscerate",
+  "cls": "red",
+  "req": "16",
+  "tags": "Attack, Melee, AoE, Retaliation, Physical"
+ },
+ {
+  "name": "Flesh and Stone",
+  "href": "Flesh_and_Stone",
+  "cls": "red",
+  "req": "16",
+  "tags": "Spell, Aura, AoE, Stance, Physical"
+ },
+ {
+  "name": "Herald of Ash",
+  "href": "Herald_of_Ash",
+  "cls": "red",
+  "req": "16",
+  "tags": "Spell, AoE, Fire, Herald, Duration"
+ },
+ {
+  "name": "Herald of Purity",
+  "href": "Herald_of_Purity",
+  "cls": "red",
+  "req": "16",
+  "tags": "Spell, Herald, Minion, Duration, Physical"
+ },
+ {
+  "name": "Molten Shell",
+  "href": "Molten_Shell",
+  "cls": "red",
+  "req": "16",
+  "tags": "Spell, AoE, Duration, Fire, Physical, Guard"
+ },
+ {
+  "name": "Seismic Cry",
+  "href": "Seismic_Cry",
+  "cls": "red",
+  "req": "16",
+  "tags": "Warcry, AoE, Duration"
+ },
+ {
+  "name": "Shield of Light",
+  "href": "Shield_of_Light",
+  "cls": "red",
+  "req": "16",
+  "tags": "Attack, Melee, AoE, Lightning, Physical, Retaliation"
+ },
+ {
+  "name": "Swordstorm",
+  "href": "Swordstorm",
+  "cls": "red",
+  "req": "16",
+  "tags": "Attack, Melee, AoE, Retaliation"
+ },
+ {
+  "name": "Vaal Molten Shell",
+  "href": "Vaal_Molten_Shell",
+  "cls": "red",
+  "req": "16",
+  "tags": "Spell, AoE, Duration, Fire, Physical, Vaal, Guard"
+ },
+ {
+  "name": "Warlord's Mark",
+  "href": "Warlords_Mark",
+  "cls": "red",
+  "req": "16",
+  "tags": "Spell, Curse, Mark"
+ },
+ {
+  "name": "Anger",
+  "href": "Anger",
+  "cls": "red",
+  "req": "24",
+  "tags": "Aura, Spell, AoE, Fire"
+ },
+ {
+  "name": "Autoexertion",
+  "href": "Autoexertion",
+  "cls": "red",
+  "req": "24",
+  "tags": "Warcry, Trigger, Spell"
+ },
+ {
+  "name": "Battlemage's Cry",
+  "href": "Battlemages_Cry",
+  "cls": "red",
+  "req": "24",
+  "tags": "Warcry, Critical, Trigger, AoE, Duration"
+ },
+ {
+  "name": "Determination",
+  "href": "Determination",
+  "cls": "red",
+  "req": "24",
+  "tags": "Aura, Spell, AoE, Physical"
+ },
+ {
+  "name": "Dread Banner",
+  "href": "Dread_Banner",
+  "cls": "red",
+  "req": "24",
+  "tags": "AoE, Spell, Duration, Aura"
+ },
+ {
+  "name": "General's Cry",
+  "href": "Generals_Cry",
+  "cls": "red",
+  "req": "24",
+  "tags": "Warcry, AoE, Duration"
+ },
+ {
+  "name": "Infernal Cry",
+  "href": "Infernal_Cry",
+  "cls": "red",
+  "req": "24",
+  "tags": "Warcry, AoE, Duration, Fire, Attack, Melee, Trigger"
+ },
+ {
+  "name": "Petrified Blood",
+  "href": "Petrified_Blood",
+  "cls": "red",
+  "req": "24",
+  "tags": "Spell"
+ },
+ {
+  "name": "Pride",
+  "href": "Pride",
+  "cls": "red",
+  "req": "24",
+  "tags": "Spell, AoE, Aura, Physical"
+ },
+ {
+  "name": "Punishment",
+  "href": "Punishment",
+  "cls": "red",
+  "req": "24",
+  "tags": "Spell, AoE, Duration, Curse, Hex"
+ },
+ {
+  "name": "Purity of Fire",
+  "href": "Purity_of_Fire",
+  "cls": "red",
+  "req": "24",
+  "tags": "Aura, Spell, AoE, Fire"
+ },
+ {
+  "name": "Rallying Cry",
+  "href": "Rallying_Cry",
+  "cls": "red",
+  "req": "24",
+  "tags": "Warcry, AoE, Duration"
+ },
+ {
+  "name": "Vaal Impurity of Fire",
+  "href": "Vaal_Impurity_of_Fire",
+  "cls": "red",
+  "req": "24",
+  "tags": "Aura, Spell, AoE, Duration, Vaal, Fire"
+ },
+ {
+  "name": "Vengeful Cry",
+  "href": "Vengeful_Cry",
+  "cls": "red",
+  "req": "24",
+  "tags": "Warcry, AoE, Duration, Retaliation"
+ },
+ {
+  "name": "Vulnerability",
+  "href": "Vulnerability",
+  "cls": "red",
+  "req": "24",
+  "tags": "Spell, AoE, Duration, Curse, Physical, Hex"
+ },
+ {
+  "name": "Ancestral Warchief",
+  "href": "Ancestral_Warchief",
+  "cls": "red",
+  "req": "28",
+  "tags": "Attack, Totem, Melee, AoE, Slam"
+ },
+ {
+  "name": "Animate Guardian",
+  "href": "Animate_Guardian",
+  "cls": "red",
+  "req": "28",
+  "tags": "Spell, Minion"
+ },
+ {
+  "name": "Animate Guardian of Smiting",
+  "href": "Animate_Guardian_of_Smiting",
+  "cls": "red",
+  "req": "28",
+  "tags": "Spell, Minion, Lightning"
+ },
+ {
+  "name": "Bladestorm",
+  "href": "Bladestorm",
+  "cls": "red",
+  "req": "28",
+  "tags": "Attack, Melee, AoE, Duration"
+ },
+ {
+  "name": "Bladestorm of Uncertainty",
+  "href": "Bladestorm_of_Uncertainty",
+  "cls": "red",
+  "req": "28",
+  "tags": "Attack, Melee, AoE, Duration"
+ },
+ {
+  "name": "Boneshatter",
+  "href": "Boneshatter",
+  "cls": "red",
+  "req": "28",
+  "tags": "Attack, Melee, Strike, AoE, Duration, Physical"
+ },
+ {
+  "name": "Boneshatter of Complex Trauma",
+  "href": "Boneshatter_of_Complex_Trauma",
+  "cls": "red",
+  "req": "28",
+  "tags": "Attack, Melee, Strike, AoE, Duration, Physical"
+ },
+ {
+  "name": "Boneshatter of Carnage",
+  "href": "Boneshatter_of_Carnage",
+  "cls": "red",
+  "req": "28",
+  "tags": "Attack, Melee, Strike, AoE"
+ },
+ {
+  "name": "Consecrated Path",
+  "href": "Consecrated_Path",
+  "cls": "red",
+  "req": "28",
+  "tags": "Fire, Melee, Attack, AoE, Movement, Duration, Slam"
+ },
+ {
+  "name": "Consecrated Path of Endurance",
+  "href": "Consecrated_Path_of_Endurance",
+  "cls": "red",
+  "req": "28",
+  "tags": "Fire, Melee, Attack, AoE, Movement, Duration, Slam"
+ },
+ {
+  "name": "Divine Blast",
+  "href": "Divine_Blast",
+  "cls": "red",
+  "req": "28",
+  "tags": "AoE, Attack, Physical, Duration, Fire"
+ },
+ {
+  "name": "Divine Blast of Radiance",
+  "href": "Divine_Blast_of_Radiance",
+  "cls": "red",
+  "req": "28",
+  "tags": "AoE, Attack, Physical, Duration, Fire, Orb"
+ },
+ {
+  "name": "Dominating Blow",
+  "href": "Dominating_Blow",
+  "cls": "red",
+  "req": "28",
+  "tags": "Attack, Minion, Duration, Melee, Strike"
+ },
+ {
+  "name": "Dominating Blow of Inspiring",
+  "href": "Dominating_Blow_of_Inspiring",
+  "cls": "red",
+  "req": "28",
+  "tags": "Attack, Minion, Duration, Melee, Strike"
+ },
+ {
+  "name": "Earthquake",
+  "href": "Earthquake",
+  "cls": "red",
+  "req": "28",
+  "tags": "Attack, AoE, Melee, Duration, Slam"
+ },
+ {
+  "name": "Earthquake of Amplification",
+  "href": "Earthquake_of_Amplification",
+  "cls": "red",
+  "req": "28",
+  "tags": "Attack, AoE, Melee, Duration, Slam"
+ },
+ {
+  "name": "Holy Hammers",
+  "href": "Holy_Hammers",
+  "cls": "red",
+  "req": "28",
+  "tags": "Attack, Slam, Melee, AoE, Lightning"
+ },
+ {
+  "name": "Holy Hammers of Spirals",
+  "href": "Holy_Hammers_of_Spirals",
+  "cls": "red",
+  "req": "28",
+  "tags": "Attack, Slam, Melee, AoE, Lightning"
+ },
+ {
+  "name": "Ice Crash",
+  "href": "Ice_Crash",
+  "cls": "red",
+  "req": "28",
+  "tags": "Attack, AoE, Melee, Cold, Slam"
+ },
+ {
+  "name": "Ice Crash of Cadence",
+  "href": "Ice_Crash_of_Cadence",
+  "cls": "red",
+  "req": "28",
+  "tags": "Attack, AoE, Melee, Cold, Slam"
+ },
+ {
+  "name": "Rage Vortex",
+  "href": "Rage_Vortex",
+  "cls": "red",
+  "req": "28",
+  "tags": "Attack, Melee, AoE, Duration"
+ },
+ {
+  "name": "Rage Vortex of Berserking",
+  "href": "Rage_Vortex_of_Berserking",
+  "cls": "red",
+  "req": "28",
+  "tags": "Attack, Melee, AoE"
+ },
+ {
+  "name": "Reap",
+  "href": "Reap",
+  "cls": "red",
+  "req": "28",
+  "tags": "Spell, Physical, AoE, Duration"
+ },
+ {
+  "name": "Reap of Butchery",
+  "href": "Reap_of_Butchery",
+  "cls": "red",
+  "req": "28",
+  "tags": "Spell, Physical, AoE, Duration"
+ },
+ {
+  "name": "Shockwave Totem",
+  "href": "Shockwave_Totem",
+  "cls": "red",
+  "req": "28",
+  "tags": "Totem, Spell, AoE, Physical, Nova"
+ },
+ {
+  "name": "Shockwave Totem of Authority",
+  "href": "Shockwave_Totem_of_Authority",
+  "cls": "red",
+  "req": "28",
+  "tags": "Totem, Spell, AoE, Physical, Nova"
+ },
+ {
+  "name": "Tectonic Slam",
+  "href": "Tectonic_Slam",
+  "cls": "red",
+  "req": "28",
+  "tags": "Fire, Attack, AoE, Melee, Slam"
+ },
+ {
+  "name": "Tectonic Slam of Cataclysm",
+  "href": "Tectonic_Slam_of_Cataclysm",
+  "cls": "red",
+  "req": "28",
+  "tags": "Fire, Attack, AoE, Melee, Slam"
+ },
+ {
+  "name": "Vaal Ancestral Warchief",
+  "href": "Vaal_Ancestral_Warchief",
+  "cls": "red",
+  "req": "28",
+  "tags": "Attack, Totem, Melee, AoE, Vaal, Slam"
+ },
+ {
+  "name": "Vaal Domination",
+  "href": "Vaal_Domination",
+  "cls": "red",
+  "req": "28",
+  "tags": "Spell, Minion, Duration, Vaal, Attack, Melee, Strike"
+ },
+ {
+  "name": "Vaal Earthquake",
+  "href": "Vaal_Earthquake",
+  "cls": "red",
+  "req": "28",
+  "tags": "Attack, AoE, Melee, Duration, Vaal, Slam"
+ },
+ {
+  "name": "Vaal Reap",
+  "href": "Vaal_Reap",
+  "cls": "red",
+  "req": "28",
+  "tags": "Spell, Physical, AoE, Duration, Vaal"
+ },
+ {
+  "name": "Berserk",
+  "href": "Berserk",
+  "cls": "red",
+  "req": "34",
+  "tags": "Spell"
+ },
+ {
+  "name": "Flame Link",
+  "href": "Flame_Link",
+  "cls": "red",
+  "req": "34",
+  "tags": "Spell, Duration, Link, Fire"
+ },
+ {
+  "name": "Frozen Legion",
+  "href": "Frozen_Legion",
+  "cls": "red",
+  "req": "34",
+  "tags": "Spell, Cold, Attack, Melee, AoE"
+ },
+ {
+  "name": "Frozen Legion of Rallying",
+  "href": "Frozen_Legion_of_Rallying",
+  "cls": "red",
+  "req": "34",
+  "tags": "Spell, Cold, Attack, Melee, AoE"
+ },
+ {
+  "name": "Immortal Call",
+  "href": "Immortal_Call",
+  "cls": "red",
+  "req": "34",
+  "tags": "Spell, Duration, Guard"
+ },
+ {
+  "name": "Protective Link",
+  "href": "Protective_Link",
+  "cls": "red",
+  "req": "34",
+  "tags": "Spell, Duration, Link"
+ },
+ {
+  "name": "Summon Flame Golem",
+  "href": "Summon_Flame_Golem",
+  "cls": "red",
+  "req": "34",
+  "tags": "Fire, Minion, Spell, Golem"
+ },
+ {
+  "name": "Summon Flame Golem of Hordes",
+  "href": "Summon_Flame_Golem_of_Hordes",
+  "cls": "red",
+  "req": "34",
+  "tags": "Fire, Minion, Spell, Golem"
+ },
+ {
+  "name": "Summon Flame Golem of the Meteor",
+  "href": "Summon_Flame_Golem_of_the_Meteor",
+  "cls": "red",
+  "req": "34",
+  "tags": "Fire, Minion, Spell, Golem"
+ },
+ {
+  "name": "Summon Stone Golem",
+  "href": "Summon_Stone_Golem",
+  "cls": "red",
+  "req": "34",
+  "tags": "Minion, Spell, Golem, Physical"
+ },
+ {
+  "name": "Summon Stone Golem of Hordes",
+  "href": "Summon_Stone_Golem_of_Hordes",
+  "cls": "red",
+  "req": "34",
+  "tags": "Minion, Spell, Golem, Physical"
+ },
+ {
+  "name": "Summon Stone Golem of Safeguarding",
+  "href": "Summon_Stone_Golem_of_Safeguarding",
+  "cls": "red",
+  "req": "34",
+  "tags": "Minion, Spell, Golem, Physical"
+ },
+ {
+  "name": "Vaal Immortal Call",
+  "href": "Vaal_Immortal_Call",
+  "cls": "red",
+  "req": "34",
+  "tags": "Spell, Duration, Vaal, Guard"
+ },
+ {
+  "name": "Burning Arrow",
+  "href": "Burning_Arrow",
+  "cls": "green",
+  "req": "1",
+  "tags": "Attack, Projectile, Fire, Bow"
+ },
+ {
+  "name": "Burning Arrow of Vigour",
+  "href": "Burning_Arrow_of_Vigour",
+  "cls": "green",
+  "req": "1",
+  "tags": "Attack, Projectile, Fire, Bow"
+ },
+ {
+  "name": "Caustic Arrow",
+  "href": "Caustic_Arrow",
+  "cls": "green",
+  "req": "1",
+  "tags": "Attack, Projectile, AoE, Duration, Chaos, Bow"
+ },
+ {
+  "name": "Caustic Arrow of Poison",
+  "href": "Caustic_Arrow_of_Poison",
+  "cls": "green",
+  "req": "1",
+  "tags": "Attack, Projectile, AoE, Chaos, Bow"
+ },
+ {
+  "name": "Cobra Lash",
+  "href": "Cobra_Lash",
+  "cls": "green",
+  "req": "1",
+  "tags": "Attack, Projectile, Chaos"
+ },
+ {
+  "name": "Double Strike",
+  "href": "Double_Strike",
+  "cls": "green",
+  "req": "1",
+  "tags": "Attack, Melee, Strike, Physical"
+ },
+ {
+  "name": "Double Strike of Impaling",
+  "href": "Double_Strike_of_Impaling",
+  "cls": "green",
+  "req": "1",
+  "tags": "Attack, Melee, Strike, Physical"
+ },
+ {
+  "name": "Double Strike of Momentum",
+  "href": "Double_Strike_of_Momentum",
+  "cls": "green",
+  "req": "1",
+  "tags": "Attack, Melee, Strike"
+ },
+ {
+  "name": "Dual Strike",
+  "href": "Dual_Strike",
+  "cls": "green",
+  "req": "1",
+  "tags": "Critical, Attack, Melee, Strike"
+ },
+ {
+  "name": "Dual Strike of Ambidexterity",
+  "href": "Dual_Strike_of_Ambidexterity",
+  "cls": "green",
+  "req": "1",
+  "tags": "Attack, Melee, Strike"
+ },
+ {
+  "name": "Ethereal Knives",
+  "href": "Ethereal_Knives",
+  "cls": "green",
+  "req": "1",
+  "tags": "Spell, Projectile, Physical"
+ },
+ {
+  "name": "Ethereal Knives of Lingering Blades",
+  "href": "Ethereal_Knives_of_Lingering_Blades",
+  "cls": "green",
+  "req": "1",
+  "tags": "Spell, Projectile, Physical, Duration"
+ },
+ {
+  "name": "Ethereal Knives of the Massacre",
+  "href": "Ethereal_Knives_of_the_Massacre",
+  "cls": "green",
+  "req": "1",
+  "tags": "Spell, Projectile, Physical"
+ },
+ {
+  "name": "Explosive Trap",
+  "href": "Explosive_Trap",
+  "cls": "green",
+  "req": "1",
+  "tags": "Trap, Spell, AoE, Fire, Physical"
+ },
+ {
+  "name": "Explosive Trap of Shrapnel",
+  "href": "Explosive_Trap_of_Shrapnel",
+  "cls": "green",
+  "req": "1",
+  "tags": "Trap, Spell, AoE, Fire, Physical"
+ },
+ {
+  "name": "Explosive Trap of Magnitude",
+  "href": "Explosive_Trap_of_Magnitude",
+  "cls": "green",
+  "req": "1",
+  "tags": "Trap, Spell, AoE, Physical"
+ },
+ {
+  "name": "Frost Blades",
+  "href": "Frost_Blades",
+  "cls": "green",
+  "req": "1",
+  "tags": "Attack, Projectile, Melee, Strike, Cold"
+ },
+ {
+  "name": "Frost Blades of Katabasis",
+  "href": "Frost_Blades_of_Katabasis",
+  "cls": "green",
+  "req": "1",
+  "tags": "Attack, Melee, Strike, Cold, AoE, Duration"
+ },
+ {
+  "name": "Galvanic Arrow",
+  "href": "Galvanic_Arrow",
+  "cls": "green",
+  "req": "1",
+  "tags": "Lightning, Attack, Projectile, AoE, Bow"
+ },
+ {
+  "name": "Galvanic Arrow of Energy",
+  "href": "Galvanic_Arrow_of_Energy",
+  "cls": "green",
+  "req": "1",
+  "tags": "Lightning, Attack, AoE, Bow"
+ },
+ {
+  "name": "Galvanic Arrow of Surging",
+  "href": "Galvanic_Arrow_of_Surging",
+  "cls": "green",
+  "req": "1",
+  "tags": "Lightning, Attack, Projectile, AoE, Bow"
+ },
+ {
+  "name": "Ice Shot",
+  "href": "Ice_Shot",
+  "cls": "green",
+  "req": "1",
+  "tags": "Attack, Projectile, AoE, Cold, Bow"
+ },
+ {
+  "name": "Ice Shot of Penetration",
+  "href": "Ice_Shot_of_Penetration",
+  "cls": "green",
+  "req": "1",
+  "tags": "Attack, Projectile, AoE, Cold, Bow"
+ },
+ {
+  "name": "Spectral Throw",
+  "href": "Spectral_Throw",
+  "cls": "green",
+  "req": "1",
+  "tags": "Attack, Projectile"
+ },
+ {
+  "name": "Spectral Throw of Materialising",
+  "href": "Spectral_Throw_of_Materialising",
+  "cls": "green",
+  "req": "1",
+  "tags": "Attack, Projectile"
+ },
+ {
+  "name": "Spectral Throw of Trarthus",
+  "href": "Spectral_Throw_of_Trarthus",
+  "cls": "green",
+  "req": "1",
+  "tags": "Trap, Attack, Projectile"
+ },
+ {
+  "name": "Split Arrow",
+  "href": "Split_Arrow",
+  "cls": "green",
+  "req": "1",
+  "tags": "Attack, Projectile, Bow"
+ },
+ {
+  "name": "Split Arrow of Splitting",
+  "href": "Split_Arrow_of_Splitting",
+  "cls": "green",
+  "req": "1",
+  "tags": "Attack, Projectile, Bow"
+ },
+ {
+  "name": "Splitting Steel",
+  "href": "Splitting_Steel",
+  "cls": "green",
+  "req": "1",
+  "tags": "Attack, Projectile, AoE, Physical"
+ },
+ {
+  "name": "Splitting Steel of Ammunition",
+  "href": "Splitting_Steel_of_Ammunition",
+  "cls": "green",
+  "req": "1",
+  "tags": "Attack, Projectile, AoE, Physical"
+ },
+ {
+  "name": "Vaal Burning Arrow",
+  "href": "Vaal_Burning_Arrow",
+  "cls": "green",
+  "req": "1",
+  "tags": "Attack, Projectile, AoE, Vaal, Fire, Bow"
+ },
+ {
+  "name": "Vaal Caustic Arrow",
+  "href": "Vaal_Caustic_Arrow",
+  "cls": "green",
+  "req": "1",
+  "tags": "Attack, Projectile, AoE, Duration, Chaos, Vaal, Bow"
+ },
+ {
+  "name": "Vaal Double Strike",
+  "href": "Vaal_Double_Strike",
+  "cls": "green",
+  "req": "1",
+  "tags": "Attack, Melee, Strike, Duration, Vaal, Physical"
+ },
+ {
+  "name": "Vaal Ice Shot",
+  "href": "Vaal_Ice_Shot",
+  "cls": "green",
+  "req": "1",
+  "tags": "Attack, Projectile, AoE, Cold, Vaal, Duration, Bow"
+ },
+ {
+  "name": "Vaal Spectral Throw",
+  "href": "Vaal_Spectral_Throw",
+  "cls": "green",
+  "req": "1",
+  "tags": "Attack, Projectile, Vaal"
+ },
+ {
+  "name": "Viper Strike",
+  "href": "Viper_Strike",
+  "cls": "green",
+  "req": "1",
+  "tags": "Attack, Duration, Melee, Strike, Chaos"
+ },
+ {
+  "name": "Viper Strike of the Mamba",
+  "href": "Viper_Strike_of_the_Mamba",
+  "cls": "green",
+  "req": "1",
+  "tags": "Attack, Duration, Melee, Strike, Chaos"
+ },
+ {
+  "name": "Animate Weapon",
+  "href": "Animate_Weapon",
+  "cls": "green",
+  "req": "4",
+  "tags": "Duration, Minion, Spell, Physical"
+ },
+ {
+  "name": "Animate Weapon of Self Reflection",
+  "href": "Animate_Weapon_of_Self_Reflection",
+  "cls": "green",
+  "req": "4",
+  "tags": "Duration, Minion, Spell"
+ },
+ {
+  "name": "Animate Weapon of Ranged Arms",
+  "href": "Animate_Weapon_of_Ranged_Arms",
+  "cls": "green",
+  "req": "4",
+  "tags": "Duration, Minion, Spell, Physical"
+ },
+ {
+  "name": "Bear Trap",
+  "href": "Bear_Trap",
+  "cls": "green",
+  "req": "4",
+  "tags": "Trap, Spell, Duration, Physical"
+ },
+ {
+  "name": "Bear Trap of Skewers",
+  "href": "Bear_Trap_of_Skewers",
+  "cls": "green",
+  "req": "4",
+  "tags": "Trap, Spell, Duration, Physical"
+ },
+ {
+  "name": "Dash",
+  "href": "Dash",
+  "cls": "green",
+  "req": "4",
+  "tags": "Spell, Movement, Travel, Blink"
+ },
+ {
+  "name": "Detonate Dead",
+  "href": "Detonate_Dead",
+  "cls": "green",
+  "req": "4",
+  "tags": "Spell, AoE, Fire"
+ },
+ {
+  "name": "Detonate Dead of Scavenging",
+  "href": "Detonate_Dead_of_Scavenging",
+  "cls": "green",
+  "req": "4",
+  "tags": "Spell, AoE, Fire"
+ },
+ {
+  "name": "Detonate Dead of Chain Reaction",
+  "href": "Detonate_Dead_of_Chain_Reaction",
+  "cls": "green",
+  "req": "4",
+  "tags": "Spell, AoE, Fire"
+ },
+ {
+  "name": "Puncture",
+  "href": "Puncture",
+  "cls": "green",
+  "req": "4",
+  "tags": "Attack, Projectile, Duration, Physical, Bow"
+ },
+ {
+  "name": "Puncture of Shanking",
+  "href": "Puncture_of_Shanking",
+  "cls": "green",
+  "req": "4",
+  "tags": "Attack, Melee, Strike, Duration, Physical"
+ },
+ {
+  "name": "Shrapnel Ballista",
+  "href": "Shrapnel_Ballista",
+  "cls": "green",
+  "req": "4",
+  "tags": "Attack, Projectile, Totem, Bow"
+ },
+ {
+  "name": "Shrapnel Ballista of Steel",
+  "href": "Shrapnel_Ballista_of_Steel",
+  "cls": "green",
+  "req": "4",
+  "tags": "Attack, Projectile, Totem, Physical, Bow"
+ },
+ {
+  "name": "Sniper's Mark",
+  "href": "Snipers_Mark",
+  "cls": "green",
+  "req": "4",
+  "tags": "Spell, Curse, Mark"
+ },
+ {
+  "name": "Vaal Animate Weapon",
+  "href": "Vaal_Animate_Weapon",
+  "cls": "green",
+  "req": "4",
+  "tags": "Duration, Minion, Spell, Vaal, Physical"
+ },
+ {
+  "name": "Vaal Detonate Dead",
+  "href": "Vaal_Detonate_Dead",
+  "cls": "green",
+  "req": "4",
+  "tags": "Spell, AoE, Vaal, Fire"
+ },
+ {
+  "name": "Blink Arrow",
+  "href": "Blink_Arrow",
+  "cls": "green",
+  "req": "10",
+  "tags": "Attack, Minion, Duration, Movement, Travel, Bow"
+ },
+ {
+  "name": "Blink Arrow of Bombarding Clones",
+  "href": "Blink_Arrow_of_Bombarding_Clones",
+  "cls": "green",
+  "req": "10",
+  "tags": "Attack, Minion, Duration, Movement, Travel, Bow"
+ },
+ {
+  "name": "Blink Arrow of Prismatic Clones",
+  "href": "Blink_Arrow_of_Prismatic_Clones",
+  "cls": "green",
+  "req": "10",
+  "tags": "Attack, Minion, Duration, Movement, Travel, Prismatic, Bow"
+ },
+ {
+  "name": "Flicker Strike",
+  "href": "Flicker_Strike",
+  "cls": "green",
+  "req": "10",
+  "tags": "Attack, Melee, Strike, Movement, Duration"
+ },
+ {
+  "name": "Flicker Strike of Power",
+  "href": "Flicker_Strike_of_Power",
+  "cls": "green",
+  "req": "10",
+  "tags": "Critical, Attack, Melee, Strike, Movement, Duration"
+ },
+ {
+  "name": "Mirror Arrow",
+  "href": "Mirror_Arrow",
+  "cls": "green",
+  "req": "10",
+  "tags": "Attack, Minion, Duration, Movement, Travel, Bow"
+ },
+ {
+  "name": "Mirror Arrow of Bombarding Clones",
+  "href": "Mirror_Arrow_of_Bombarding_Clones",
+  "cls": "green",
+  "req": "10",
+  "tags": "Attack, Minion, Duration, Movement, Travel, Bow"
+ },
+ {
+  "name": "Mirror Arrow of Prismatic Clones",
+  "href": "Mirror_Arrow_of_Prismatic_Clones",
+  "cls": "green",
+  "req": "10",
+  "tags": "Attack, Minion, Duration, Movement, Travel, Prismatic, Bow"
+ },
+ {
+  "name": "Precision",
+  "href": "Precision",
+  "cls": "green",
+  "req": "10",
+  "tags": "Aura, Critical, Spell, AoE"
+ },
+ {
+  "name": "Smoke Mine",
+  "href": "Smoke_Mine",
+  "cls": "green",
+  "req": "10",
+  "tags": "Mine, Spell, AoE, Duration, Movement, Travel, Blink"
+ },
+ {
+  "name": "Unearth",
+  "href": "Unearth",
+  "cls": "green",
+  "req": "10",
+  "tags": "Spell, Projectile, AoE, Physical"
+ },
+ {
+  "name": "Vaal Flicker Strike",
+  "href": "Vaal_Flicker_Strike",
+  "cls": "green",
+  "req": "10",
+  "tags": "Attack, Melee, Strike, Movement, Vaal, Duration"
+ },
+ {
+  "name": "Whirling Blades",
+  "href": "Whirling_Blades",
+  "cls": "green",
+  "req": "10",
+  "tags": "Attack, Melee, Movement, Travel"
+ },
+ {
+  "name": "Withering Step",
+  "href": "Withering_Step",
+  "cls": "green",
+  "req": "10",
+  "tags": "Travel, AoE, Chaos, Movement, Blink, Spell, Duration"
+ },
+ {
+  "name": "Barrage",
+  "href": "Barrage",
+  "cls": "green",
+  "req": "12",
+  "tags": "Attack, Projectile, Bow"
+ },
+ {
+  "name": "Barrage of Volley Fire",
+  "href": "Barrage_of_Volley_Fire",
+  "cls": "green",
+  "req": "12",
+  "tags": "Attack, Projectile, Bow"
+ },
+ {
+  "name": "Blade Trap",
+  "href": "Blade_Trap",
+  "cls": "green",
+  "req": "12",
+  "tags": "Trap, Attack, AoE"
+ },
+ {
+  "name": "Blade Trap of Greatswords",
+  "href": "Blade_Trap_of_Greatswords",
+  "cls": "green",
+  "req": "12",
+  "tags": "Trap, Attack, AoE, Duration"
+ },
+ {
+  "name": "Blade Trap of Laceration",
+  "href": "Blade_Trap_of_Laceration",
+  "cls": "green",
+  "req": "12",
+  "tags": "Trap, Attack, AoE, Physical"
+ },
+ {
+  "name": "Blade Vortex",
+  "href": "Blade_Vortex",
+  "cls": "green",
+  "req": "12",
+  "tags": "Spell, AoE, Duration, Physical"
+ },
+ {
+  "name": "Blade Vortex of the Scythe",
+  "href": "Blade_Vortex_of_the_Scythe",
+  "cls": "green",
+  "req": "12",
+  "tags": "Spell, AoE, Duration, Physical"
+ },
+ {
+  "name": "Elemental Hit",
+  "href": "Elemental_Hit",
+  "cls": "green",
+  "req": "12",
+  "tags": "Attack, Melee, Strike, Fire, Cold, Lightning, AoE, Prismatic"
+ },
+ {
+  "name": "Elemental Hit of the Spectrum",
+  "href": "Elemental_Hit_of_the_Spectrum",
+  "cls": "green",
+  "req": "12",
+  "tags": "Attack, Projectile, Fire, Cold, Lightning, AoE, Bow"
+ },
+ {
+  "name": "Fire Trap",
+  "href": "Fire_Trap",
+  "cls": "green",
+  "req": "12",
+  "tags": "Trap, Spell, Duration, AoE, Fire"
+ },
+ {
+  "name": "Fire Trap of Blasting",
+  "href": "Fire_Trap_of_Blasting",
+  "cls": "green",
+  "req": "12",
+  "tags": "Trap, Spell, Duration, AoE, Fire"
+ },
+ {
+  "name": "Lacerate",
+  "href": "Lacerate",
+  "cls": "green",
+  "req": "12",
+  "tags": "Attack, AoE, Melee, Physical"
+ },
+ {
+  "name": "Lacerate of Butchering",
+  "href": "Lacerate_of_Butchering",
+  "cls": "green",
+  "req": "12",
+  "tags": "Attack, AoE, Melee"
+ },
+ {
+  "name": "Lacerate of Haemorrhage",
+  "href": "Lacerate_of_Haemorrhage",
+  "cls": "green",
+  "req": "12",
+  "tags": "Attack, AoE, Melee, Physical"
+ },
+ {
+  "name": "Lightning Arrow",
+  "href": "Lightning_Arrow",
+  "cls": "green",
+  "req": "12",
+  "tags": "Attack, AoE, Projectile, Lightning, Bow"
+ },
+ {
+  "name": "Lightning Arrow of Electrocution",
+  "href": "Lightning_Arrow_of_Electrocution",
+  "cls": "green",
+  "req": "12",
+  "tags": "Attack, Projectile, Lightning, Bow"
+ },
+ {
+  "name": "Lightning Strike",
+  "href": "Lightning_Strike",
+  "cls": "green",
+  "req": "12",
+  "tags": "Attack, Projectile, Melee, Strike, Lightning"
+ },
+ {
+  "name": "Lightning Strike of Arcing",
+  "href": "Lightning_Strike_of_Arcing",
+  "cls": "green",
+  "req": "12",
+  "tags": "Attack, Projectile, Melee, Strike, Lightning, Chaining"
+ },
+ {
+  "name": "Poisonous Concoction",
+  "href": "Poisonous_Concoction",
+  "cls": "green",
+  "req": "12",
+  "tags": "Attack, AoE, Chaos, Projectile"
+ },
+ {
+  "name": "Poisonous Concoction of Bouncing",
+  "href": "Poisonous_Concoction_of_Bouncing",
+  "cls": "green",
+  "req": "12",
+  "tags": "Attack, AoE, Chaos, Projectile, Chaining"
+ },
+ {
+  "name": "Rain of Arrows",
+  "href": "Rain_of_Arrows",
+  "cls": "green",
+  "req": "12",
+  "tags": "Attack, AoE, Projectile, Bow"
+ },
+ {
+  "name": "Rain of Arrows of Artillery",
+  "href": "Rain_of_Arrows_of_Artillery",
+  "cls": "green",
+  "req": "12",
+  "tags": "Attack, AoE, Projectile, Bow"
+ },
+ {
+  "name": "Rain of Arrows of Saturation",
+  "href": "Rain_of_Arrows_of_Saturation",
+  "cls": "green",
+  "req": "12",
+  "tags": "Attack, AoE, Projectile, Bow"
+ },
+ {
+  "name": "Reave",
+  "href": "Reave",
+  "cls": "green",
+  "req": "12",
+  "tags": "Attack, AoE, Melee"
+ },
+ {
+  "name": "Reave of Refraction",
+  "href": "Reave_of_Refraction",
+  "cls": "green",
+  "req": "12",
+  "tags": "Attack, AoE, Melee"
+ },
+ {
+  "name": "Shattering Steel",
+  "href": "Shattering_Steel",
+  "cls": "green",
+  "req": "12",
+  "tags": "Attack, Projectile, AoE, Physical"
+ },
+ {
+  "name": "Shattering Steel of Ammunition",
+  "href": "Shattering_Steel_of_Ammunition",
+  "cls": "green",
+  "req": "12",
+  "tags": "Attack, Projectile, AoE, Physical, Duration"
+ },
+ {
+  "name": "Siege Ballista",
+  "href": "Siege_Ballista",
+  "cls": "green",
+  "req": "12",
+  "tags": "Attack, Projectile, Totem, Bow"
+ },
+ {
+  "name": "Siege Ballista of Splintering",
+  "href": "Siege_Ballista_of_Splintering",
+  "cls": "green",
+  "req": "12",
+  "tags": "Attack, Projectile, Totem, Bow"
+ },
+ {
+  "name": "Siege Ballista of Trarthus",
+  "href": "Siege_Ballista_of_Trarthus",
+  "cls": "green",
+  "req": "12",
+  "tags": "Attack, Projectile, Totem, Bow"
+ },
+ {
+  "name": "Spectral Helix",
+  "href": "Spectral_Helix",
+  "cls": "green",
+  "req": "12",
+  "tags": "Attack, Projectile"
+ },
+ {
+  "name": "Spectral Helix of Trarthus",
+  "href": "Spectral_Helix_of_Trarthus",
+  "cls": "green",
+  "req": "12",
+  "tags": "Trap, Attack, Projectile"
+ },
+ {
+  "name": "Toxic Rain",
+  "href": "Toxic_Rain",
+  "cls": "green",
+  "req": "12",
+  "tags": "Attack, AoE, Chaos, Duration, Projectile, Bow"
+ },
+ {
+  "name": "Toxic Rain of Sporeburst",
+  "href": "Toxic_Rain_of_Sporeburst",
+  "cls": "green",
+  "req": "12",
+  "tags": "Attack, AoE, Chaos, Duration, Projectile, Bow"
+ },
+ {
+  "name": "Toxic Rain of Withering",
+  "href": "Toxic_Rain_of_Withering",
+  "cls": "green",
+  "req": "12",
+  "tags": "Attack, AoE, Chaos, Duration, Projectile, Bow"
+ },
+ {
+  "name": "Vaal Blade Vortex",
+  "href": "Vaal_Blade_Vortex",
+  "cls": "green",
+  "req": "12",
+  "tags": "Critical, Spell, AoE, Duration, Vaal, Physical"
+ },
+ {
+  "name": "Vaal Lightning Arrow",
+  "href": "Vaal_Lightning_Arrow",
+  "cls": "green",
+  "req": "12",
+  "tags": "Attack, AoE, Projectile, Lightning, Vaal, Bow"
+ },
+ {
+  "name": "Vaal Lightning Strike",
+  "href": "Vaal_Lightning_Strike",
+  "cls": "green",
+  "req": "12",
+  "tags": "Attack, Melee, Strike, Duration, Vaal, Lightning, Projectile"
+ },
+ {
+  "name": "Vaal Rain of Arrows",
+  "href": "Vaal_Rain_of_Arrows",
+  "cls": "green",
+  "req": "12",
+  "tags": "Attack, AoE, Projectile, Vaal, Bow"
+ },
+ {
+  "name": "Vaal Reave",
+  "href": "Vaal_Reave",
+  "cls": "green",
+  "req": "12",
+  "tags": "Attack, AoE, Melee, Vaal"
+ },
+ {
+  "name": "Vaal Venom Gyre",
+  "href": "Vaal_Venom_Gyre",
+  "cls": "green",
+  "req": "12",
+  "tags": "Attack, Projectile, Chaos, Duration, Vaal"
+ },
+ {
+  "name": "Venom Gyre",
+  "href": "Venom_Gyre",
+  "cls": "green",
+  "req": "12",
+  "tags": "Attack, Projectile, Chaos, Duration"
+ },
+ {
+  "name": "Volatile Dead",
+  "href": "Volatile_Dead",
+  "cls": "green",
+  "req": "12",
+  "tags": "Spell, AoE, Fire"
+ },
+ {
+  "name": "Volatile Dead of Confinement",
+  "href": "Volatile_Dead_of_Confinement",
+  "cls": "green",
+  "req": "12",
+  "tags": "Spell, AoE, Fire, Duration"
+ },
+ {
+  "name": "Volatile Dead of Seething",
+  "href": "Volatile_Dead_of_Seething",
+  "cls": "green",
+  "req": "12",
+  "tags": "Spell, AoE, Fire"
+ },
+ {
+  "name": "Arctic Armour",
+  "href": "Old_Arctic_Armour",
+  "cls": "green",
+  "req": "16",
+  "tags": "Spell, Duration, Cold"
+ },
+ {
+  "name": "Blade Blast",
+  "href": "Blade_Blast",
+  "cls": "green",
+  "req": "16",
+  "tags": "Spell, AoE, Physical"
+ },
+ {
+  "name": "Blade Blast of Unloading",
+  "href": "Blade_Blast_of_Unloading",
+  "cls": "green",
+  "req": "16",
+  "tags": "Spell, AoE, Physical, Nova"
+ },
+ {
+  "name": "Blade Blast of Dagger Detonation",
+  "href": "Blade_Blast_of_Dagger_Detonation",
+  "cls": "green",
+  "req": "16",
+  "tags": "Spell, AoE, Physical, Nova"
+ },
+ {
+  "name": "Blood Rage",
+  "href": "Blood_Rage",
+  "cls": "green",
+  "req": "16",
+  "tags": "Spell, Duration, Physical"
+ },
+ {
+  "name": "Desecrate",
+  "href": "Desecrate",
+  "cls": "green",
+  "req": "16",
+  "tags": "Spell, AoE, Duration, Chaos"
+ },
+ {
+  "name": "Ensnaring Arrow",
+  "href": "Ensnaring_Arrow",
+  "cls": "green",
+  "req": "16",
+  "tags": "Attack, Projectile, AoE, Bow"
+ },
+ {
+  "name": "Frenzy",
+  "href": "Frenzy",
+  "cls": "green",
+  "req": "16",
+  "tags": "Attack, Projectile, Bow"
+ },
+ {
+  "name": "Frenzy of Onslaught",
+  "href": "Frenzy_of_Onslaught",
+  "cls": "green",
+  "req": "16",
+  "tags": "Attack, Melee, Strike"
+ },
+ {
+  "name": "Glacial Shield Swipe",
+  "href": "Glacial_Shield_Swipe",
+  "cls": "green",
+  "req": "16",
+  "tags": "Attack, Melee, AoE, Cold, Physical, Retaliation"
+ },
+ {
+  "name": "Herald of Agony",
+  "href": "Herald_of_Agony",
+  "cls": "green",
+  "req": "16",
+  "tags": "Spell, Herald, Minion, Chaos, Physical"
+ },
+ {
+  "name": "Herald of Ice",
+  "href": "Herald_of_Ice",
+  "cls": "green",
+  "req": "16",
+  "tags": "Spell, AoE, Cold, Herald"
+ },
+ {
+  "name": "Poacher's Mark",
+  "href": "Poachers_Mark",
+  "cls": "green",
+  "req": "16",
+  "tags": "Physical, Spell, Curse, Mark"
+ },
+ {
+  "name": "Vaal Arctic Armour",
+  "href": "Vaal_Arctic_Armour",
+  "cls": "green",
+  "req": "16",
+  "tags": "Spell, Duration, Cold, Vaal"
+ },
+ {
+  "name": "Alchemist's Mark",
+  "href": "Alchemists_Mark",
+  "cls": "green",
+  "req": "24",
+  "tags": "Spell, Curse, Mark, AoE, Duration, Fire, Chaos"
+ },
+ {
+  "name": "Grace",
+  "href": "Grace",
+  "cls": "green",
+  "req": "24",
+  "tags": "Aura, Spell, AoE"
+ },
+ {
+  "name": "Haste",
+  "href": "Haste",
+  "cls": "green",
+  "req": "24",
+  "tags": "Aura, Spell, AoE"
+ },
+ {
+  "name": "Hatred",
+  "href": "Hatred",
+  "cls": "green",
+  "req": "24",
+  "tags": "Aura, Spell, AoE, Cold"
+ },
+ {
+  "name": "Plague Bearer",
+  "href": "Plague_Bearer",
+  "cls": "green",
+  "req": "24",
+  "tags": "Spell, Chaos, AoE"
+ },
+ {
+  "name": "Purity of Ice",
+  "href": "Purity_of_Ice",
+  "cls": "green",
+  "req": "24",
+  "tags": "Aura, Spell, AoE, Cold"
+ },
+ {
+  "name": "Temporal Chains",
+  "href": "Temporal_Chains",
+  "cls": "green",
+  "req": "24",
+  "tags": "Spell, AoE, Duration, Curse, Hex"
+ },
+ {
+  "name": "Vaal Grace",
+  "href": "Vaal_Grace",
+  "cls": "green",
+  "req": "24",
+  "tags": "Aura, Spell, AoE, Duration, Vaal"
+ },
+ {
+  "name": "Vaal Haste",
+  "href": "Vaal_Haste",
+  "cls": "green",
+  "req": "24",
+  "tags": "Aura, Spell, AoE, Duration, Vaal"
+ },
+ {
+  "name": "Vaal Impurity of Ice",
+  "href": "Vaal_Impurity_of_Ice",
+  "cls": "green",
+  "req": "24",
+  "tags": "Aura, Spell, AoE, Duration, Vaal, Cold"
+ },
+ {
+  "name": "Artillery Ballista",
+  "href": "Artillery_Ballista",
+  "cls": "green",
+  "req": "28",
+  "tags": "Attack, Totem, AoE, Fire, Projectile, Bow"
+ },
+ {
+  "name": "Artillery Ballista of Cross Strafe",
+  "href": "Artillery_Ballista_of_Cross_Strafe",
+  "cls": "green",
+  "req": "28",
+  "tags": "Attack, Totem, AoE, Fire, Projectile, Bow"
+ },
+ {
+  "name": "Artillery Ballista of Focus Fire",
+  "href": "Artillery_Ballista_of_Focus_Fire",
+  "cls": "green",
+  "req": "28",
+  "tags": "Attack, Totem, AoE, Fire, Projectile, Bow"
+ },
+ {
+  "name": "Blade Flurry",
+  "href": "Blade_Flurry",
+  "cls": "green",
+  "req": "28",
+  "tags": "Attack, AoE, Channelling, Melee"
+ },
+ {
+  "name": "Blade Flurry of Incision",
+  "href": "Blade_Flurry_of_Incision",
+  "cls": "green",
+  "req": "28",
+  "tags": "Critical, Attack, AoE, Channelling, Melee"
+ },
+ {
+  "name": "Bladefall",
+  "href": "Bladefall",
+  "cls": "green",
+  "req": "28",
+  "tags": "Spell, AoE, Physical, Duration"
+ },
+ {
+  "name": "Bladefall of Volleys",
+  "href": "Bladefall_of_Volleys",
+  "cls": "green",
+  "req": "28",
+  "tags": "Critical, Spell, AoE, Physical"
+ },
+ {
+  "name": "Bladefall of Impaling",
+  "href": "Bladefall_of_Impaling",
+  "cls": "green",
+  "req": "28",
+  "tags": "Critical, Spell, AoE, Physical"
+ },
+ {
+  "name": "Bladefall of Trarthus",
+  "href": "Bladefall_of_Trarthus",
+  "cls": "green",
+  "req": "28",
+  "tags": "Spell, AoE, Physical, Arcane, Duration"
+ },
+ {
+  "name": "Blast Rain",
+  "href": "Blast_Rain",
+  "cls": "green",
+  "req": "28",
+  "tags": "Fire, Attack, AoE, Projectile, Bow"
+ },
+ {
+  "name": "Blast Rain of Trarthus",
+  "href": "Blast_Rain_of_Trarthus",
+  "cls": "green",
+  "req": "28",
+  "tags": "Fire, Attack, AoE, Projectile, Duration, Bow"
+ },
+ {
+  "name": "Charged Dash",
+  "href": "Charged_Dash",
+  "cls": "green",
+  "req": "28",
+  "tags": "Movement, AoE, Channelling, Attack, Melee, Lightning"
+ },
+ {
+  "name": "Charged Dash of Projection",
+  "href": "Charged_Dash_of_Projection",
+  "cls": "green",
+  "req": "28",
+  "tags": "AoE, Channelling, Attack, Melee, Lightning"
+ },
+ {
+  "name": "Conflagration",
+  "href": "Conflagration",
+  "cls": "green",
+  "req": "28",
+  "tags": "Attack, Fire, AoE, Projectile, Duration, Bow"
+ },
+ {
+  "name": "Cremation",
+  "href": "Cremation",
+  "cls": "green",
+  "req": "28",
+  "tags": "Spell, AoE, Fire, Duration, Projectile, Orb"
+ },
+ {
+  "name": "Cremation of Exhuming",
+  "href": "Cremation_of_Exhuming",
+  "cls": "green",
+  "req": "28",
+  "tags": "Spell, AoE, Fire, Duration, Projectile, Orb"
+ },
+ {
+  "name": "Cremation of the Volcano",
+  "href": "Cremation_of_the_Volcano",
+  "cls": "green",
+  "req": "28",
+  "tags": "Spell, AoE, Fire, Duration, Projectile, Orb"
+ },
+ {
+  "name": "Cyclone",
+  "href": "Cyclone",
+  "cls": "green",
+  "req": "28",
+  "tags": "Attack, AoE, Melee, Movement, Channelling"
+ },
+ {
+  "name": "Cyclone of Tumult",
+  "href": "Cyclone_of_Tumult",
+  "cls": "green",
+  "req": "28",
+  "tags": "Attack, AoE, Melee, Movement, Channelling"
+ },
+ {
+  "name": "Explosive Arrow",
+  "href": "Explosive_Arrow",
+  "cls": "green",
+  "req": "28",
+  "tags": "Attack, Projectile, AoE, Duration, Fire, Bow"
+ },
+ {
+  "name": "Explosive Concoction",
+  "href": "Explosive_Concoction",
+  "cls": "green",
+  "req": "28",
+  "tags": "Attack, AoE, Fire, Cold, Lightning, Projectile"
+ },
+ {
+  "name": "Explosive Concoction of Destruction",
+  "href": "Explosive_Concoction_of_Destruction",
+  "cls": "green",
+  "req": "28",
+  "tags": "Critical, Attack, AoE, Fire, Cold, Lightning, Projectile"
+ },
+ {
+  "name": "Flamethrower Trap",
+  "href": "Flamethrower_Trap",
+  "cls": "green",
+  "req": "28",
+  "tags": "Trap, Spell, Duration, AoE, Fire"
+ },
+ {
+  "name": "Flamethrower Trap of Stability",
+  "href": "Flamethrower_Trap_of_Stability",
+  "cls": "green",
+  "req": "28",
+  "tags": "Trap, Spell, Duration, AoE, Fire"
+ },
+ {
+  "name": "Ice Trap",
+  "href": "Ice_Trap",
+  "cls": "green",
+  "req": "28",
+  "tags": "Trap, Spell, AoE, Cold"
+ },
+ {
+  "name": "Ice Trap of Hollowness",
+  "href": "Ice_Trap_of_Hollowness",
+  "cls": "green",
+  "req": "28",
+  "tags": "Trap, Spell, AoE, Cold"
+ },
+ {
+  "name": "Lancing Steel",
+  "href": "Lancing_Steel",
+  "cls": "green",
+  "req": "28",
+  "tags": "Attack, Projectile, Physical"
+ },
+ {
+  "name": "Lancing Steel of Spraying",
+  "href": "Lancing_Steel_of_Spraying",
+  "cls": "green",
+  "req": "28",
+  "tags": "Attack, Projectile"
+ },
+ {
+  "name": "Pestilent Strike",
+  "href": "Pestilent_Strike",
+  "cls": "green",
+  "req": "28",
+  "tags": "Attack, Melee, Strike, AoE, Duration, Chaos"
+ },
+ {
+  "name": "Scourge Arrow",
+  "href": "Scourge_Arrow",
+  "cls": "green",
+  "req": "28",
+  "tags": "Attack, Projectile, Channelling, Chaos, Bow"
+ },
+ {
+  "name": "Scourge Arrow of Menace",
+  "href": "Scourge_Arrow_of_Menace",
+  "cls": "green",
+  "req": "28",
+  "tags": "Attack, Projectile, Chaos, Bow"
+ },
+ {
+  "name": "Seismic Trap",
+  "href": "Seismic_Trap",
+  "cls": "green",
+  "req": "28",
+  "tags": "Trap, Spell, Duration, AoE, Physical"
+ },
+ {
+  "name": "Seismic Trap of Swells",
+  "href": "Seismic_Trap_of_Swells",
+  "cls": "green",
+  "req": "28",
+  "tags": "Trap, Spell, AoE, Physical"
+ },
+ {
+  "name": "Spectral Shield Throw",
+  "href": "Spectral_Shield_Throw",
+  "cls": "green",
+  "req": "28",
+  "tags": "Attack, Projectile, Physical"
+ },
+ {
+  "name": "Spectral Shield Throw of Shattering",
+  "href": "Spectral_Shield_Throw_of_Shattering",
+  "cls": "green",
+  "req": "28",
+  "tags": "Attack, Projectile, Cold"
+ },
+ {
+  "name": "Spectral Shield Throw of Trarthus",
+  "href": "Spectral_Shield_Throw_of_Trarthus",
+  "cls": "green",
+  "req": "28",
+  "tags": "Attack, Projectile, Physical"
+ },
+ {
+  "name": "Storm Rain",
+  "href": "Storm_Rain",
+  "cls": "green",
+  "req": "28",
+  "tags": "Attack, AoE, Lightning, Projectile, Bow"
+ },
+ {
+  "name": "Storm Rain of the Conduit",
+  "href": "Storm_Rain_of_the_Conduit",
+  "cls": "green",
+  "req": "28",
+  "tags": "Attack, AoE, Lightning, Projectile, Bow"
+ },
+ {
+  "name": "Storm Rain of the Fence",
+  "href": "Storm_Rain_of_the_Fence",
+  "cls": "green",
+  "req": "28",
+  "tags": "Attack, AoE, Lightning, Projectile, Bow"
+ },
+ {
+  "name": "Thunderstorm",
+  "href": "Thunderstorm",
+  "cls": "green",
+  "req": "28",
+  "tags": "Attack, AoE, Duration, Lightning, Bow, Projectile, Trigger"
+ },
+ {
+  "name": "Tornado Shot",
+  "href": "Tornado_Shot",
+  "cls": "green",
+  "req": "28",
+  "tags": "Attack, Projectile, Bow"
+ },
+ {
+  "name": "Tornado Shot of Cloudburst",
+  "href": "Tornado_Shot_of_Cloudburst",
+  "cls": "green",
+  "req": "28",
+  "tags": "Attack, Projectile, Bow"
+ },
+ {
+  "name": "Vaal Blade Flurry",
+  "href": "Vaal_Blade_Flurry",
+  "cls": "green",
+  "req": "28",
+  "tags": "Attack, AoE, Channelling, Melee, Vaal"
+ },
+ {
+  "name": "Vaal Cyclone",
+  "href": "Vaal_Cyclone",
+  "cls": "green",
+  "req": "28",
+  "tags": "Attack, AoE, Melee, Duration, Vaal, Movement, Channelling"
+ },
+ {
+  "name": "Wild Strike",
+  "href": "Wild_Strike",
+  "cls": "green",
+  "req": "28",
+  "tags": "Attack, Melee, Strike, Lightning, Cold, Fire, Projectile, AoE, Chaining, Prismatic"
+ },
+ {
+  "name": "Wild Strike of Extremes",
+  "href": "Wild_Strike_of_Extremes",
+  "cls": "green",
+  "req": "28",
+  "tags": "Attack, Melee, Strike, Lightning, Cold, Fire, Projectile, AoE, Chaining, Prismatic"
+ },
+ {
+  "name": "Ambush",
+  "href": "Ambush",
+  "cls": "green",
+  "req": "34",
+  "tags": "Critical, Spell, Movement, Duration, Travel"
+ },
+ {
+  "name": "Intuitive Link",
+  "href": "Intuitive_Link",
+  "cls": "green",
+  "req": "34",
+  "tags": "Trigger, Spell, Duration, Link"
+ },
+ {
+  "name": "Phase Run",
+  "href": "Old_Phase_Run",
+  "cls": "green",
+  "req": "34",
+  "tags": "Spell, Duration, Movement, Physical, Travel"
+ },
+ {
+  "name": "Snipe",
+  "href": "Snipe",
+  "cls": "green",
+  "req": "34",
+  "tags": "Attack, Projectile, Channelling, Physical, Bow"
+ },
+ {
+  "name": "Summon Ice Golem",
+  "href": "Summon_Ice_Golem",
+  "cls": "green",
+  "req": "34",
+  "tags": "Critical, Cold, Minion, Spell, Golem"
+ },
+ {
+  "name": "Summon Ice Golem of Hordes",
+  "href": "Summon_Ice_Golem_of_Hordes",
+  "cls": "green",
+  "req": "34",
+  "tags": "Cold, Minion, Spell, Golem"
+ },
+ {
+  "name": "Summon Ice Golem of Shattering",
+  "href": "Summon_Ice_Golem_of_Shattering",
+  "cls": "green",
+  "req": "34",
+  "tags": "Cold, Minion, Spell, Golem"
+ },
+ {
+  "name": "Temporal Rift",
+  "href": "Temporal_Rift",
+  "cls": "green",
+  "req": "34",
+  "tags": "Spell"
+ },
+ {
+  "name": "Tornado",
+  "href": "Tornado",
+  "cls": "green",
+  "req": "34",
+  "tags": "Spell, Duration, Physical, AoE, Orb"
+ },
+ {
+  "name": "Tornado of Elemental Turbulence",
+  "href": "Tornado_of_Elemental_Turbulence",
+  "cls": "green",
+  "req": "34",
+  "tags": "Spell, Duration, Physical, AoE, Orb, Fire, Cold, Lightning, Prismatic"
+ },
+ {
+  "name": "Vampiric Link",
+  "href": "Vampiric_Link",
+  "cls": "green",
+  "req": "34",
+  "tags": "Spell, Duration, Link"
+ },
+ {
+  "name": "Blight",
+  "href": "Blight",
+  "cls": "blue",
+  "req": "1",
+  "tags": "Spell, Chaos, AoE, Channelling, Duration"
+ },
+ {
+  "name": "Blight of Contagion",
+  "href": "Blight_of_Contagion",
+  "cls": "blue",
+  "req": "1",
+  "tags": "Spell, Chaos, AoE, Channelling, Duration"
+ },
+ {
+  "name": "Blight of Atrophy",
+  "href": "Blight_of_Atrophy",
+  "cls": "blue",
+  "req": "1",
+  "tags": "Spell, Chaos, AoE, Channelling, Duration"
+ },
+ {
+  "name": "Fireball",
+  "href": "Fireball",
+  "cls": "blue",
+  "req": "1",
+  "tags": "Projectile, Spell, AoE, Fire"
+ },
+ {
+  "name": "Fireball of Radiation",
+  "href": "Fireball_of_Radiation",
+  "cls": "blue",
+  "req": "1",
+  "tags": "Projectile, Spell, AoE, Duration, Fire"
+ },
+ {
+  "name": "Freezing Pulse",
+  "href": "Freezing_Pulse",
+  "cls": "blue",
+  "req": "1",
+  "tags": "Spell, Projectile, Cold"
+ },
+ {
+  "name": "Frostbolt",
+  "href": "Frostbolt",
+  "cls": "blue",
+  "req": "1",
+  "tags": "Spell, Projectile, Cold"
+ },
+ {
+  "name": "Kinetic Bolt",
+  "href": "Kinetic_Bolt",
+  "cls": "blue",
+  "req": "1",
+  "tags": "Attack, Projectile"
+ },
+ {
+  "name": "Kinetic Bolt of Fragmentation",
+  "href": "Kinetic_Bolt_of_Fragmentation",
+  "cls": "blue",
+  "req": "1",
+  "tags": "Attack, Projectile"
+ },
+ {
+  "name": "Lightning Tendrils",
+  "href": "Lightning_Tendrils",
+  "cls": "blue",
+  "req": "1",
+  "tags": "Critical, Spell, AoE, Lightning, Channelling"
+ },
+ {
+  "name": "Lightning Tendrils of Eccentricity",
+  "href": "Lightning_Tendrils_of_Eccentricity",
+  "cls": "blue",
+  "req": "1",
+  "tags": "Critical, Spell, AoE, Lightning, Channelling"
+ },
+ {
+  "name": "Lightning Tendrils of Escalation",
+  "href": "Lightning_Tendrils_of_Escalation",
+  "cls": "blue",
+  "req": "1",
+  "tags": "Spell, AoE, Lightning, Channelling"
+ },
+ {
+  "name": "Purifying Flame",
+  "href": "Purifying_Flame",
+  "cls": "blue",
+  "req": "1",
+  "tags": "Fire, Spell, AoE, Duration, Physical"
+ },
+ {
+  "name": "Purifying Flame of Revelations",
+  "href": "Purifying_Flame_of_Revelations",
+  "cls": "blue",
+  "req": "1",
+  "tags": "Fire, Spell, AoE, Duration, Physical"
+ },
+ {
+  "name": "Raise Zombie",
+  "href": "Raise_Zombie",
+  "cls": "blue",
+  "req": "1",
+  "tags": "Spell, Minion"
+ },
+ {
+  "name": "Raise Zombie of Slamming",
+  "href": "Raise_Zombie_of_Slamming",
+  "cls": "blue",
+  "req": "1",
+  "tags": "Spell, Minion"
+ },
+ {
+  "name": "Raise Zombie of Falling",
+  "href": "Raise_Zombie_of_Falling",
+  "cls": "blue",
+  "req": "1",
+  "tags": "Spell, Minion"
+ },
+ {
+  "name": "Rolling Magma",
+  "href": "Rolling_Magma",
+  "cls": "blue",
+  "req": "1",
+  "tags": "Spell, AoE, Fire, Projectile, Chaining"
+ },
+ {
+  "name": "Spark",
+  "href": "Spark",
+  "cls": "blue",
+  "req": "1",
+  "tags": "Spell, Projectile, Duration, Lightning"
+ },
+ {
+  "name": "Spark of the Nova",
+  "href": "Spark_of_the_Nova",
+  "cls": "blue",
+  "req": "1",
+  "tags": "Spell, Projectile, Duration, Lightning"
+ },
+ {
+  "name": "Spark of Unpredictability",
+  "href": "Spark_of_Unpredictability",
+  "cls": "blue",
+  "req": "1",
+  "tags": "Spell, Projectile, Duration, Lightning"
+ },
+ {
+  "name": "Stormblast Mine",
+  "href": "Stormblast_Mine",
+  "cls": "blue",
+  "req": "1",
+  "tags": "Mine, Spell, AoE, Lightning, Aura, Nova"
+ },
+ {
+  "name": "Vaal Blight",
+  "href": "Vaal_Blight",
+  "cls": "blue",
+  "req": "1",
+  "tags": "Spell, Chaos, AoE, Duration, Vaal, Nova, Channelling"
+ },
+ {
+  "name": "Vaal Fireball",
+  "href": "Vaal_Fireball",
+  "cls": "blue",
+  "req": "1",
+  "tags": "Projectile, Spell, AoE, Vaal, Fire"
+ },
+ {
+  "name": "Vaal Spark",
+  "href": "Vaal_Spark",
+  "cls": "blue",
+  "req": "1",
+  "tags": "Spell, Projectile, Duration, Vaal, Lightning"
+ },
+ {
+  "name": "Contagion",
+  "href": "Contagion",
+  "cls": "blue",
+  "req": "4",
+  "tags": "Spell, AoE, Duration, Chaos"
+ },
+ {
+  "name": "Contagion of Subsiding",
+  "href": "Contagion_of_Subsiding",
+  "cls": "blue",
+  "req": "4",
+  "tags": "Spell, AoE, Duration, Chaos"
+ },
+ {
+  "name": "Contagion of Transference",
+  "href": "Contagion_of_Transference",
+  "cls": "blue",
+  "req": "4",
+  "tags": "Spell, AoE, Duration, Chaos"
+ },
+ {
+  "name": "Conversion Trap",
+  "href": "Conversion_Trap",
+  "cls": "blue",
+  "req": "4",
+  "tags": "Trap, Spell, Duration"
+ },
+ {
+  "name": "Flame Wall",
+  "href": "Flame_Wall",
+  "cls": "blue",
+  "req": "4",
+  "tags": "Spell, AoE, Duration, Fire"
+ },
+ {
+  "name": "Frost Bomb",
+  "href": "Frost_Bomb",
+  "cls": "blue",
+  "req": "4",
+  "tags": "Spell, AoE, Duration, Cold, Orb"
+ },
+ {
+  "name": "Frost Bomb of Instability",
+  "href": "Frost_Bomb_of_Instability",
+  "cls": "blue",
+  "req": "4",
+  "tags": "Spell, AoE, Duration, Cold"
+ },
+ {
+  "name": "Frost Bomb of Forthcoming",
+  "href": "Frost_Bomb_of_Forthcoming",
+  "cls": "blue",
+  "req": "4",
+  "tags": "Spell, AoE, Duration, Cold"
+ },
+ {
+  "name": "Frost Wall",
+  "href": "Frost_Wall",
+  "cls": "blue",
+  "req": "4",
+  "tags": "Spell, Duration, Cold"
+ },
+ {
+  "name": "Frost Wall of Encroachment",
+  "href": "Frost_Wall_of_Encroachment",
+  "cls": "blue",
+  "req": "4",
+  "tags": "Spell, Duration, Cold"
+ },
+ {
+  "name": "Frostblink",
+  "href": "Frostblink",
+  "cls": "blue",
+  "req": "4",
+  "tags": "Spell, Movement, Duration, Cold, Travel, Blink, AoE"
+ },
+ {
+  "name": "Frostblink of Wintry Blast",
+  "href": "Frostblink_of_Wintry_Blast",
+  "cls": "blue",
+  "req": "4",
+  "tags": "Spell, Movement, Cold, Travel, AoE"
+ },
+ {
+  "name": "Orb of Storms",
+  "href": "Orb_of_Storms",
+  "cls": "blue",
+  "req": "4",
+  "tags": "Lightning, Spell, AoE, Chaining, Orb"
+ },
+ {
+  "name": "Orb of Storms of Squalls",
+  "href": "Orb_of_Storms_of_Squalls",
+  "cls": "blue",
+  "req": "4",
+  "tags": "Lightning, Spell, AoE, Chaining, Orb"
+ },
+ {
+  "name": "Summon Holy Relic",
+  "href": "Summon_Holy_Relic",
+  "cls": "blue",
+  "req": "4",
+  "tags": "Minion, Spell"
+ },
+ {
+  "name": "Summon Holy Relic of Conviction",
+  "href": "Summon_Holy_Relic_of_Conviction",
+  "cls": "blue",
+  "req": "4",
+  "tags": "Minion, Spell"
+ },
+ {
+  "name": "Summon Raging Spirit",
+  "href": "Summon_Raging_Spirit",
+  "cls": "blue",
+  "req": "4",
+  "tags": "Spell, Minion, Duration, Fire"
+ },
+ {
+  "name": "Summon Raging Spirit of Enormity",
+  "href": "Summon_Raging_Spirit_of_Enormity",
+  "cls": "blue",
+  "req": "4",
+  "tags": "Spell, Minion, Duration, Fire"
+ },
+ {
+  "name": "Bodyswap",
+  "href": "Bodyswap",
+  "cls": "blue",
+  "req": "10",
+  "tags": "Movement, Spell, AoE, Fire, Travel"
+ },
+ {
+  "name": "Bodyswap of Sacrifice",
+  "href": "Bodyswap_of_Sacrifice",
+  "cls": "blue",
+  "req": "10",
+  "tags": "Movement, Spell, AoE, Fire, Travel, Minion"
+ },
+ {
+  "name": "Clarity",
+  "href": "Clarity",
+  "cls": "blue",
+  "req": "10",
+  "tags": "Aura, Spell, AoE"
+ },
+ {
+  "name": "Flame Dash",
+  "href": "Flame_Dash",
+  "cls": "blue",
+  "req": "10",
+  "tags": "Spell, Movement, Duration, Fire, Travel, Blink"
+ },
+ {
+  "name": "Flame Dash of Return",
+  "href": "Flame_Dash_of_Return",
+  "cls": "blue",
+  "req": "10",
+  "tags": "Spell, Movement, Duration, Fire"
+ },
+ {
+  "name": "Lightning Warp",
+  "href": "Lightning_Warp",
+  "cls": "blue",
+  "req": "10",
+  "tags": "Spell, AoE, Duration, Movement, Lightning, Travel"
+ },
+ {
+  "name": "Siphoning Trap",
+  "href": "Siphoning_Trap",
+  "cls": "blue",
+  "req": "10",
+  "tags": "Trap, Spell, Duration, AoE, Cold"
+ },
+ {
+  "name": "Siphoning Trap of Pain",
+  "href": "Siphoning_Trap_of_Pain",
+  "cls": "blue",
+  "req": "10",
+  "tags": "Trap, Spell, Duration, AoE, Cold"
+ },
+ {
+  "name": "Summon Skeletons",
+  "href": "Summon_Skeletons",
+  "cls": "blue",
+  "req": "10",
+  "tags": "Spell, Minion, Duration"
+ },
+ {
+  "name": "Summon Skeletons of Archers",
+  "href": "Summon_Skeletons_of_Archers",
+  "cls": "blue",
+  "req": "10",
+  "tags": "Spell, Minion, Duration"
+ },
+ {
+  "name": "Summon Skeletons of Mages",
+  "href": "Summon_Skeletons_of_Mages",
+  "cls": "blue",
+  "req": "10",
+  "tags": "Spell, Minion, Duration, Prismatic"
+ },
+ {
+  "name": "Vaal Clarity",
+  "href": "Vaal_Clarity",
+  "cls": "blue",
+  "req": "10",
+  "tags": "Aura, Spell, AoE, Duration, Vaal"
+ },
+ {
+  "name": "Vaal Lightning Warp",
+  "href": "Vaal_Lightning_Warp",
+  "cls": "blue",
+  "req": "10",
+  "tags": "Spell, AoE, Duration, Vaal, Lightning, Movement, Travel"
+ },
+ {
+  "name": "Vaal Summon Skeletons",
+  "href": "Vaal_Summon_Skeletons",
+  "cls": "blue",
+  "req": "10",
+  "tags": "Spell, Minion, Duration, Vaal"
+ },
+ {
+  "name": "Wither",
+  "href": "Wither",
+  "cls": "blue",
+  "req": "10",
+  "tags": "Spell, AoE, Duration, Chaos, Channelling"
+ },
+ {
+  "name": "Arc",
+  "href": "Arc",
+  "cls": "blue",
+  "req": "12",
+  "tags": "Spell, Chaining, Lightning"
+ },
+ {
+  "name": "Arc of Surging",
+  "href": "Arc_of_Surging",
+  "cls": "blue",
+  "req": "12",
+  "tags": "Spell, Lightning"
+ },
+ {
+  "name": "Arc of Oscillating",
+  "href": "Arc_of_Oscillating",
+  "cls": "blue",
+  "req": "12",
+  "tags": "Spell, Chaining, Lightning"
+ },
+ {
+  "name": "Blazing Salvo",
+  "href": "Blazing_Salvo",
+  "cls": "blue",
+  "req": "12",
+  "tags": "Spell, AoE, Fire, Projectile"
+ },
+ {
+  "name": "Bone Offering",
+  "href": "Bone_Offering",
+  "cls": "blue",
+  "req": "12",
+  "tags": "Minion, Spell, Duration"
+ },
+ {
+  "name": "Creeping Frost",
+  "href": "Creeping_Frost",
+  "cls": "blue",
+  "req": "12",
+  "tags": "Spell, Projectile, Duration, AoE, Cold"
+ },
+ {
+  "name": "Creeping Frost of Floes",
+  "href": "Creeping_Frost_of_Floes",
+  "cls": "blue",
+  "req": "12",
+  "tags": "Spell, Projectile, Duration, AoE, Cold"
+ },
+ {
+  "name": "Essence Drain",
+  "href": "Essence_Drain",
+  "cls": "blue",
+  "req": "12",
+  "tags": "Spell, Projectile, Duration, Chaos, AoE"
+ },
+ {
+  "name": "Essence Drain of Desperation",
+  "href": "Essence_Drain_of_Desperation",
+  "cls": "blue",
+  "req": "12",
+  "tags": "Spell, Projectile, Duration, Chaos, AoE"
+ },
+ {
+  "name": "Essence Drain of Wickedness",
+  "href": "Essence_Drain_of_Wickedness",
+  "cls": "blue",
+  "req": "12",
+  "tags": "Spell, Projectile, Duration, Chaos, AoE"
+ },
+ {
+  "name": "Flame Surge",
+  "href": "Flame_Surge",
+  "cls": "blue",
+  "req": "12",
+  "tags": "Spell, AoE, Fire, Duration"
+ },
+ {
+  "name": "Flame Surge of Combusting",
+  "href": "Flame_Surge_of_Combusting",
+  "cls": "blue",
+  "req": "12",
+  "tags": "Spell, AoE, Fire, Duration"
+ },
+ {
+  "name": "Flesh Offering",
+  "href": "Flesh_Offering",
+  "cls": "blue",
+  "req": "12",
+  "tags": "Minion, Spell, Duration"
+ },
+ {
+  "name": "Ice Nova",
+  "href": "Ice_Nova",
+  "cls": "blue",
+  "req": "12",
+  "tags": "Spell, AoE, Cold, Nova"
+ },
+ {
+  "name": "Ice Nova of Frostbolts",
+  "href": "Ice_Nova_of_Frostbolts",
+  "cls": "blue",
+  "req": "12",
+  "tags": "Spell, AoE, Cold, Nova"
+ },
+ {
+  "name": "Ice Nova of Deep Freeze",
+  "href": "Ice_Nova_of_Deep_Freeze",
+  "cls": "blue",
+  "req": "12",
+  "tags": "Spell, AoE, Cold, Nova"
+ },
+ {
+  "name": "Ice Spear",
+  "href": "Ice_Spear",
+  "cls": "blue",
+  "req": "12",
+  "tags": "Critical, Spell, Projectile, Cold"
+ },
+ {
+  "name": "Ice Spear of Splitting",
+  "href": "Ice_Spear_of_Splitting",
+  "cls": "blue",
+  "req": "12",
+  "tags": "Spell, Projectile, Cold"
+ },
+ {
+  "name": "Icicle Mine",
+  "href": "Icicle_Mine",
+  "cls": "blue",
+  "req": "12",
+  "tags": "Mine, Critical, Spell, Projectile, Cold, Aura, AoE"
+ },
+ {
+  "name": "Icicle Mine of Fanning",
+  "href": "Icicle_Mine_of_Fanning",
+  "cls": "blue",
+  "req": "12",
+  "tags": "Mine, Critical, Spell, Projectile, Cold, Aura, AoE"
+ },
+ {
+  "name": "Icicle Mine of Sabotage",
+  "href": "Icicle_Mine_of_Sabotage",
+  "cls": "blue",
+  "req": "12",
+  "tags": "Mine, Critical, Spell, Projectile, Cold, Aura, AoE"
+ },
+ {
+  "name": "Incinerate",
+  "href": "Incinerate",
+  "cls": "blue",
+  "req": "12",
+  "tags": "Spell, Fire, Channelling, AoE"
+ },
+ {
+  "name": "Incinerate of Expanse",
+  "href": "Incinerate_of_Expanse",
+  "cls": "blue",
+  "req": "12",
+  "tags": "Spell, Fire, Channelling, AoE"
+ },
+ {
+  "name": "Incinerate of Venting",
+  "href": "Incinerate_of_Venting",
+  "cls": "blue",
+  "req": "12",
+  "tags": "Spell, Fire, Channelling, AoE"
+ },
+ {
+  "name": "Kinetic Fusillade",
+  "href": "Kinetic_Fusillade",
+  "cls": "blue",
+  "req": "12",
+  "tags": "Attack, Projectile, Duration, AoE"
+ },
+ {
+  "name": "Kinetic Fusillade of Detonation",
+  "href": "Kinetic_Fusillade_of_Detonation",
+  "cls": "blue",
+  "req": "12",
+  "tags": "Attack, Projectile, Duration, AoE"
+ },
+ {
+  "name": "Lightning Trap",
+  "href": "Lightning_Trap",
+  "cls": "blue",
+  "req": "12",
+  "tags": "Trap, Critical, Spell, Projectile, Lightning"
+ },
+ {
+  "name": "Lightning Trap of Sparking",
+  "href": "Lightning_Trap_of_Sparking",
+  "cls": "blue",
+  "req": "12",
+  "tags": "Trap, Critical, Spell, Projectile, Lightning"
+ },
+ {
+  "name": "Manabond",
+  "href": "Manabond",
+  "cls": "blue",
+  "req": "12",
+  "tags": "Spell, AoE, Lightning, Arcane"
+ },
+ {
+  "name": "Power Siphon",
+  "href": "Power_Siphon",
+  "cls": "blue",
+  "req": "12",
+  "tags": "Critical, Attack, Projectile"
+ },
+ {
+  "name": "Power Siphon of the Archmage",
+  "href": "Power_Siphon_of_the_Archmage",
+  "cls": "blue",
+  "req": "12",
+  "tags": "Attack, Projectile, Lightning"
+ },
+ {
+  "name": "Scorching Ray",
+  "href": "Scorching_Ray",
+  "cls": "blue",
+  "req": "12",
+  "tags": "Spell, Fire, Duration, Channelling"
+ },
+ {
+  "name": "Scorching Ray of Immolation",
+  "href": "Scorching_Ray_of_Immolation",
+  "cls": "blue",
+  "req": "12",
+  "tags": "Spell, Fire, Duration, Channelling"
+ },
+ {
+  "name": "Spirit Offering",
+  "href": "Spirit_Offering",
+  "cls": "blue",
+  "req": "12",
+  "tags": "Minion, Spell, Duration"
+ },
+ {
+  "name": "Storm Brand",
+  "href": "Storm_Brand",
+  "cls": "blue",
+  "req": "12",
+  "tags": "Lightning, Spell, AoE, Chaining, Duration, Brand"
+ },
+ {
+  "name": "Storm Brand of Indecision",
+  "href": "Storm_Brand_of_Indecision",
+  "cls": "blue",
+  "req": "12",
+  "tags": "Lightning, Spell, AoE, Chaining, Duration, Brand"
+ },
+ {
+  "name": "Storm Burst",
+  "href": "Storm_Burst",
+  "cls": "blue",
+  "req": "12",
+  "tags": "AoE, Spell, Lightning, Channelling, Duration, Physical"
+ },
+ {
+  "name": "Storm Burst of Repulsion",
+  "href": "Storm_Burst_of_Repulsion",
+  "cls": "blue",
+  "req": "12",
+  "tags": "AoE, Spell, Lightning, Channelling, Duration, Physical"
+ },
+ {
+  "name": "Storm Call",
+  "href": "Storm_Call",
+  "cls": "blue",
+  "req": "12",
+  "tags": "Spell, AoE, Duration, Lightning"
+ },
+ {
+  "name": "Storm Call of Trarthus",
+  "href": "Storm_Call_of_Trarthus",
+  "cls": "blue",
+  "req": "12",
+  "tags": "Spell, AoE, Duration, Physical"
+ },
+ {
+  "name": "Vaal Arc",
+  "href": "Vaal_Arc",
+  "cls": "blue",
+  "req": "12",
+  "tags": "Spell, Chaining, Vaal, Lightning, Duration"
+ },
+ {
+  "name": "Vaal Ice Nova",
+  "href": "Vaal_Ice_Nova",
+  "cls": "blue",
+  "req": "12",
+  "tags": "Spell, AoE, Vaal, Cold, Nova"
+ },
+ {
+  "name": "Vaal Lightning Trap",
+  "href": "Vaal_Lightning_Trap",
+  "cls": "blue",
+  "req": "12",
+  "tags": "Trap, Critical, Spell, Projectile, Duration, Vaal, Lightning"
+ },
+ {
+  "name": "Vaal Power Siphon",
+  "href": "Vaal_Power_Siphon",
+  "cls": "blue",
+  "req": "12",
+  "tags": "Critical, Attack, Projectile, Vaal"
+ },
+ {
+  "name": "Vaal Storm Call",
+  "href": "Vaal_Storm_Call",
+  "cls": "blue",
+  "req": "12",
+  "tags": "Spell, AoE, Duration, Vaal, Lightning"
+ },
+ {
+  "name": "Voltaxic Burst",
+  "href": "Voltaxic_Burst",
+  "cls": "blue",
+  "req": "12",
+  "tags": "Spell, AoE, Chaos, Lightning, Nova, Duration"
+ },
+ {
+  "name": "Wintertide Brand",
+  "href": "Wintertide_Brand",
+  "cls": "blue",
+  "req": "12",
+  "tags": "Spell, AoE, Cold, Duration, Brand"
+ },
+ {
+  "name": "Arcane Cloak",
+  "href": "Arcane_Cloak",
+  "cls": "blue",
+  "req": "16",
+  "tags": "Spell, Duration, Guard, Lightning, Arcane"
+ },
+ {
+  "name": "Assassin's Mark",
+  "href": "Assassins_Mark",
+  "cls": "blue",
+  "req": "16",
+  "tags": "Critical, Spell, Curse, Mark"
+ },
+ {
+  "name": "Brand Recall",
+  "href": "Brand_Recall",
+  "cls": "blue",
+  "req": "16",
+  "tags": "Brand, Spell"
+ },
+ {
+  "name": "Cold Snap",
+  "href": "Cold_Snap",
+  "cls": "blue",
+  "req": "16",
+  "tags": "Spell, AoE, Cold, Duration"
+ },
+ {
+  "name": "Cold Snap of Power",
+  "href": "Cold_Snap_of_Power",
+  "cls": "blue",
+  "req": "16",
+  "tags": "Critical, Spell, AoE, Cold"
+ },
+ {
+  "name": "Divine Retribution",
+  "href": "Divine_Retribution",
+  "cls": "blue",
+  "req": "16",
+  "tags": "Spell, AoE, Lightning, Physical, Retaliation"
+ },
+ {
+  "name": "Forbidden Rite",
+  "href": "Forbidden_Rite",
+  "cls": "blue",
+  "req": "16",
+  "tags": "Spell, AoE, Chaos, Projectile"
+ },
+ {
+  "name": "Forbidden Rite of Soul Sacrifice",
+  "href": "Forbidden_Rite_of_Soul_Sacrifice",
+  "cls": "blue",
+  "req": "16",
+  "tags": "Spell, AoE, Chaos, Projectile"
+ },
+ {
+  "name": "Galvanic Field",
+  "href": "Galvanic_Field",
+  "cls": "blue",
+  "req": "16",
+  "tags": "Spell, AoE, Duration, Lightning, Chaining, Orb"
+ },
+ {
+  "name": "Galvanic Field of Intensity",
+  "href": "Galvanic_Field_of_Intensity",
+  "cls": "blue",
+  "req": "16",
+  "tags": "Spell, AoE, Duration, Lightning, Chaining, Orb"
+ },
+ {
+  "name": "Herald of Thunder",
+  "href": "Herald_of_Thunder",
+  "cls": "blue",
+  "req": "16",
+  "tags": "Spell, AoE, Duration, Lightning, Herald"
+ },
+ {
+  "name": "Mana-Infused Staff",
+  "href": "Mana-Infused_Staff",
+  "cls": "blue",
+  "req": "16",
+  "tags": "Arcane, Spell, AoE, Duration, Lightning"
+ },
+ {
+  "name": "Righteous Fire",
+  "href": "Righteous_Fire",
+  "cls": "blue",
+  "req": "16",
+  "tags": "Spell, AoE, Fire"
+ },
+ {
+  "name": "Righteous Fire of Arcane Devotion",
+  "href": "Righteous_Fire_of_Arcane_Devotion",
+  "cls": "blue",
+  "req": "16",
+  "tags": "Spell, AoE, Fire"
+ },
+ {
+  "name": "Summon Skitterbots",
+  "href": "Summon_Skitterbots",
+  "cls": "blue",
+  "req": "16",
+  "tags": "Trap, Mine, Spell, Minion, Cold, Lightning, AoE, Aura"
+ },
+ {
+  "name": "Tempest Shield",
+  "href": "Tempest_Shield",
+  "cls": "blue",
+  "req": "16",
+  "tags": "Spell, Lightning, Chaining"
+ },
+ {
+  "name": "Vaal Cold Snap",
+  "href": "Vaal_Cold_Snap",
+  "cls": "blue",
+  "req": "16",
+  "tags": "Spell, AoE, Duration, Vaal, Cold"
+ },
+ {
+  "name": "Vaal Righteous Fire",
+  "href": "Vaal_Righteous_Fire",
+  "cls": "blue",
+  "req": "16",
+  "tags": "Spell, AoE, Fire, Vaal, Duration"
+ },
+ {
+  "name": "Wall of Force",
+  "href": "Wall_of_Force",
+  "cls": "blue",
+  "req": "16",
+  "tags": "Spell, Duration"
+ },
+ {
+  "name": "Wave of Conviction",
+  "href": "Wave_of_Conviction",
+  "cls": "blue",
+  "req": "16",
+  "tags": "Spell, AoE, Duration, Fire, Lightning, Physical"
+ },
+ {
+  "name": "Wave of Conviction of Trarthus",
+  "href": "Wave_of_Conviction_of_Trarthus",
+  "cls": "blue",
+  "req": "16",
+  "tags": "Spell, AoE, Duration, Physical, Fire, Nova"
+ },
+ {
+  "name": "Automation",
+  "href": "Automation",
+  "cls": "blue",
+  "req": "24",
+  "tags": "Trigger, Spell"
+ },
+ {
+  "name": "Bane",
+  "href": "Bane",
+  "cls": "blue",
+  "req": "24",
+  "tags": "Chaos, Trigger, Spell, AoE, Duration, Hex"
+ },
+ {
+  "name": "Bane of Condemnation",
+  "href": "Bane_of_Condemnation",
+  "cls": "blue",
+  "req": "24",
+  "tags": "Chaos, Trigger, Spell, AoE, Duration, Hex"
+ },
+ {
+  "name": "Conductivity",
+  "href": "Conductivity",
+  "cls": "blue",
+  "req": "24",
+  "tags": "Spell, AoE, Duration, Lightning, Curse, Hex"
+ },
+ {
+  "name": "Despair",
+  "href": "Despair",
+  "cls": "blue",
+  "req": "24",
+  "tags": "Spell, AoE, Duration, Chaos, Curse, Hex"
+ },
+ {
+  "name": "Discipline",
+  "href": "Discipline",
+  "cls": "blue",
+  "req": "24",
+  "tags": "Aura, Spell, AoE"
+ },
+ {
+  "name": "Elemental Weakness",
+  "href": "Elemental_Weakness",
+  "cls": "blue",
+  "req": "24",
+  "tags": "Spell, AoE, Duration, Curse, Hex"
+ },
+ {
+  "name": "Energy Blade",
+  "href": "Energy_Blade",
+  "cls": "blue",
+  "req": "24",
+  "tags": "Spell, Lightning"
+ },
+ {
+  "name": "Enfeeble",
+  "href": "Enfeeble",
+  "cls": "blue",
+  "req": "24",
+  "tags": "Spell, AoE, Duration, Curse, Hex"
+ },
+ {
+  "name": "Flammability",
+  "href": "Flammability",
+  "cls": "blue",
+  "req": "24",
+  "tags": "Spell, AoE, Duration, Fire, Curse, Hex"
+ },
+ {
+  "name": "Frostbite",
+  "href": "Frostbite",
+  "cls": "blue",
+  "req": "24",
+  "tags": "Spell, AoE, Duration, Cold, Curse, Hex"
+ },
+ {
+  "name": "Malevolence",
+  "href": "Malevolence",
+  "cls": "blue",
+  "req": "24",
+  "tags": "Aura, Spell, AoE"
+ },
+ {
+  "name": "Purity of Elements",
+  "href": "Purity_of_Elements",
+  "cls": "blue",
+  "req": "24",
+  "tags": "Aura, Spell, AoE"
+ },
+ {
+  "name": "Purity of Lightning",
+  "href": "Purity_of_Lightning",
+  "cls": "blue",
+  "req": "24",
+  "tags": "Aura, Spell, AoE, Lightning"
+ },
+ {
+  "name": "Spellslinger",
+  "href": "Spellslinger",
+  "cls": "blue",
+  "req": "24",
+  "tags": "Trigger, Spell"
+ },
+ {
+  "name": "Vaal Discipline",
+  "href": "Vaal_Discipline",
+  "cls": "blue",
+  "req": "24",
+  "tags": "Aura, Spell, AoE, Duration, Vaal"
+ },
+ {
+  "name": "Vaal Impurity of Lightning",
+  "href": "Vaal_Impurity_of_Lightning",
+  "cls": "blue",
+  "req": "24",
+  "tags": "Aura, Spell, AoE, Duration, Vaal, Lightning"
+ },
+ {
+  "name": "Wrath",
+  "href": "Wrath",
+  "cls": "blue",
+  "req": "24",
+  "tags": "Aura, Spell, AoE, Lightning"
+ },
+ {
+  "name": "Zealotry",
+  "href": "Zealotry",
+  "cls": "blue",
+  "req": "24",
+  "tags": "Aura, Critical, Spell, AoE"
+ },
+ {
+  "name": "Armageddon Brand",
+  "href": "Armageddon_Brand",
+  "cls": "blue",
+  "req": "28",
+  "tags": "Spell, AoE, Fire, Duration, Brand"
+ },
+ {
+  "name": "Armageddon Brand of Volatility",
+  "href": "Armageddon_Brand_of_Volatility",
+  "cls": "blue",
+  "req": "28",
+  "tags": "Spell, AoE, Fire, Duration, Brand"
+ },
+ {
+  "name": "Armageddon Brand of Recall",
+  "href": "Armageddon_Brand_of_Recall",
+  "cls": "blue",
+  "req": "28",
+  "tags": "Spell, AoE, Fire, Duration, Brand"
+ },
+ {
+  "name": "Ball Lightning",
+  "href": "Ball_Lightning",
+  "cls": "blue",
+  "req": "28",
+  "tags": "Spell, Projectile, AoE, Lightning"
+ },
+ {
+  "name": "Ball Lightning of Orbiting",
+  "href": "Ball_Lightning_of_Orbiting",
+  "cls": "blue",
+  "req": "28",
+  "tags": "Spell, Projectile, AoE, Lightning"
+ },
+ {
+  "name": "Ball Lightning of Static",
+  "href": "Ball_Lightning_of_Static",
+  "cls": "blue",
+  "req": "28",
+  "tags": "Spell, AoE, Lightning, Orb"
+ },
+ {
+  "name": "Crackling Lance",
+  "href": "Crackling_Lance",
+  "cls": "blue",
+  "req": "28",
+  "tags": "Spell, AoE, Lightning"
+ },
+ {
+  "name": "Crackling Lance of Branching",
+  "href": "Crackling_Lance_of_Branching",
+  "cls": "blue",
+  "req": "28",
+  "tags": "Spell, AoE, Lightning"
+ },
+ {
+  "name": "Crackling Lance of Disintegration",
+  "href": "Crackling_Lance_of_Disintegration",
+  "cls": "blue",
+  "req": "28",
+  "tags": "Spell, AoE, Lightning"
+ },
+ {
+  "name": "Dark Bargain",
+  "href": "Dark_Bargain",
+  "cls": "blue",
+  "req": "28",
+  "tags": "Minion, Spell, AoE, Chaining, Chaos, Nova"
+ },
+ {
+  "name": "Dark Bargain of Trarthus",
+  "href": "Dark_Bargain_of_Trarthus",
+  "cls": "blue",
+  "req": "28",
+  "tags": "Spell, AoE, Chaos, Nova"
+ },
+ {
+  "name": "Discharge",
+  "href": "Discharge",
+  "cls": "blue",
+  "req": "28",
+  "tags": "Spell, AoE, Fire, Cold, Lightning, Nova"
+ },
+ {
+  "name": "Discharge of Misery",
+  "href": "Discharge_of_Misery",
+  "cls": "blue",
+  "req": "28",
+  "tags": "Spell, AoE, Fire, Cold, Lightning, Nova"
+ },
+ {
+  "name": "Divine Ire",
+  "href": "Divine_Ire",
+  "cls": "blue",
+  "req": "28",
+  "tags": "Lightning, Spell, AoE, Channelling, Physical"
+ },
+ {
+  "name": "Divine Ire of Holy Lightning",
+  "href": "Divine_Ire_of_Holy_Lightning",
+  "cls": "blue",
+  "req": "28",
+  "tags": "Lightning, Spell, AoE, Channelling, Physical"
+ },
+ {
+  "name": "Divine Ire of Disintegration",
+  "href": "Divine_Ire_of_Disintegration",
+  "cls": "blue",
+  "req": "28",
+  "tags": "Lightning, Spell, AoE, Channelling, Physical"
+ },
+ {
+  "name": "Eye of Winter",
+  "href": "Eye_of_Winter",
+  "cls": "blue",
+  "req": "28",
+  "tags": "Spell, Projectile, Cold"
+ },
+ {
+  "name": "Eye of Winter of Finality",
+  "href": "Eye_of_Winter_of_Finality",
+  "cls": "blue",
+  "req": "28",
+  "tags": "Spell, Projectile, Cold"
+ },
+ {
+  "name": "Eye of Winter of Transience",
+  "href": "Eye_of_Winter_of_Transience",
+  "cls": "blue",
+  "req": "28",
+  "tags": "Spell, Projectile, Cold"
+ },
+ {
+  "name": "Firestorm",
+  "href": "Firestorm",
+  "cls": "blue",
+  "req": "28",
+  "tags": "Spell, AoE, Duration, Fire"
+ },
+ {
+  "name": "Firestorm of Meteors",
+  "href": "Firestorm_of_Meteors",
+  "cls": "blue",
+  "req": "28",
+  "tags": "Spell, AoE, Fire"
+ },
+ {
+  "name": "Firestorm of Pelting",
+  "href": "Firestorm_of_Pelting",
+  "cls": "blue",
+  "req": "28",
+  "tags": "Spell, AoE, Duration, Fire"
+ },
+ {
+  "name": "Flameblast",
+  "href": "Flameblast",
+  "cls": "blue",
+  "req": "28",
+  "tags": "Spell, AoE, Fire, Channelling"
+ },
+ {
+  "name": "Flameblast of Celerity",
+  "href": "Flameblast_of_Celerity",
+  "cls": "blue",
+  "req": "28",
+  "tags": "Spell, AoE, Fire, Channelling"
+ },
+ {
+  "name": "Flameblast of Contraction",
+  "href": "Flameblast_of_Contraction",
+  "cls": "blue",
+  "req": "28",
+  "tags": "Spell, AoE, Fire, Channelling"
+ },
+ {
+  "name": "Glacial Cascade",
+  "href": "Glacial_Cascade",
+  "cls": "blue",
+  "req": "28",
+  "tags": "Spell, AoE, Cold, Physical"
+ },
+ {
+  "name": "Glacial Cascade of the Fissure",
+  "href": "Glacial_Cascade_of_the_Fissure",
+  "cls": "blue",
+  "req": "28",
+  "tags": "Spell, AoE, Cold, Physical"
+ },
+ {
+  "name": "Hexblast",
+  "href": "Hexblast",
+  "cls": "blue",
+  "req": "28",
+  "tags": "Spell, AoE, Chaos, Hex"
+ },
+ {
+  "name": "Hexblast of Contradiction",
+  "href": "Hexblast_of_Contradiction",
+  "cls": "blue",
+  "req": "28",
+  "tags": "Spell, AoE, Chaos, Hex"
+ },
+ {
+  "name": "Hexblast of Havoc",
+  "href": "Hexblast_of_Havoc",
+  "cls": "blue",
+  "req": "28",
+  "tags": "Spell, AoE, Chaos, Hex"
+ },
+ {
+  "name": "Kinetic Blast",
+  "href": "Kinetic_Blast",
+  "cls": "blue",
+  "req": "28",
+  "tags": "Attack, Projectile, AoE"
+ },
+ {
+  "name": "Kinetic Blast of Clustering",
+  "href": "Kinetic_Blast_of_Clustering",
+  "cls": "blue",
+  "req": "28",
+  "tags": "Attack, Projectile, AoE, Physical"
+ },
+ {
+  "name": "Kinetic Rain",
+  "href": "Kinetic_Rain",
+  "cls": "blue",
+  "req": "28",
+  "tags": "Attack, AoE, Projectile, Duration, Trigger"
+ },
+ {
+  "name": "Kinetic Rain of Impact",
+  "href": "Kinetic_Rain_of_Impact",
+  "cls": "blue",
+  "req": "28",
+  "tags": "Attack, AoE, Projectile"
+ },
+ {
+  "name": "Lightning Conduit",
+  "href": "Lightning_Conduit",
+  "cls": "blue",
+  "req": "28",
+  "tags": "Spell, AoE, Lightning"
+ },
+ {
+  "name": "Lightning Conduit of the Heavens",
+  "href": "Lightning_Conduit_of_the_Heavens",
+  "cls": "blue",
+  "req": "28",
+  "tags": "Spell, AoE, Lightning"
+ },
+ {
+  "name": "Lightning Spire Trap",
+  "href": "Lightning_Spire_Trap",
+  "cls": "blue",
+  "req": "28",
+  "tags": "Trap, Critical, Spell, Duration, AoE, Lightning"
+ },
+ {
+  "name": "Lightning Spire Trap of Zapping",
+  "href": "Lightning_Spire_Trap_of_Zapping",
+  "cls": "blue",
+  "req": "28",
+  "tags": "Trap, Spell, Duration, AoE, Lightning"
+ },
+ {
+  "name": "Lightning Spire Trap of Overloading",
+  "href": "Lightning_Spire_Trap_of_Overloading",
+  "cls": "blue",
+  "req": "28",
+  "tags": "Trap, Spell, Duration, AoE, Lightning"
+ },
+ {
+  "name": "Penance Brand",
+  "href": "Penance_Brand",
+  "cls": "blue",
+  "req": "28",
+  "tags": "Spell, AoE, Physical, Lightning, Duration, Brand"
+ },
+ {
+  "name": "Penance Brand of Dissipation",
+  "href": "Penance_Brand_of_Dissipation",
+  "cls": "blue",
+  "req": "28",
+  "tags": "Spell, AoE, Physical, Lightning, Duration, Brand"
+ },
+ {
+  "name": "Penance Brand of Conduction",
+  "href": "Penance_Brand_of_Conduction",
+  "cls": "blue",
+  "req": "28",
+  "tags": "Spell, AoE, Physical, Lightning, Duration, Brand"
+ },
+ {
+  "name": "Pyroclast Mine",
+  "href": "Pyroclast_Mine",
+  "cls": "blue",
+  "req": "28",
+  "tags": "Mine, Spell, Projectile, Fire, AoE, Aura, Nova"
+ },
+ {
+  "name": "Pyroclast Mine of Sabotage",
+  "href": "Pyroclast_Mine_of_Sabotage",
+  "cls": "blue",
+  "req": "28",
+  "tags": "Mine, Spell, Projectile, Fire, AoE, Aura, Nova"
+ },
+ {
+  "name": "Raise Spectre",
+  "href": "Raise_Spectre",
+  "cls": "blue",
+  "req": "28",
+  "tags": "Spell, Minion"
+ },
+ {
+  "name": "Raise Spectre of Transience",
+  "href": "Raise_Spectre_of_Transience",
+  "cls": "blue",
+  "req": "28",
+  "tags": "Spell, Minion, Duration"
+ },
+ {
+  "name": "Shock Nova",
+  "href": "Shock_Nova",
+  "cls": "blue",
+  "req": "28",
+  "tags": "Spell, AoE, Lightning, Nova"
+ },
+ {
+  "name": "Shock Nova of Procession",
+  "href": "Shock_Nova_of_Procession",
+  "cls": "blue",
+  "req": "28",
+  "tags": "Spell, AoE, Lightning, Nova"
+ },
+ {
+  "name": "Somatic Shell",
+  "href": "Somatic_Shell",
+  "cls": "blue",
+  "req": "28",
+  "tags": "Duration, Physical, Attack, AoE, Projectile"
+ },
+ {
+  "name": "Soulrend",
+  "href": "Soulrend",
+  "cls": "blue",
+  "req": "28",
+  "tags": "Chaos, Spell, AoE, Duration, Projectile"
+ },
+ {
+  "name": "Soulrend of Reaping",
+  "href": "Soulrend_of_Reaping",
+  "cls": "blue",
+  "req": "28",
+  "tags": "Chaos, Spell, Projectile"
+ },
+ {
+  "name": "Soulrend of the Spiral",
+  "href": "Soulrend_of_the_Spiral",
+  "cls": "blue",
+  "req": "28",
+  "tags": "Chaos, Spell, AoE, Duration, Projectile"
+ },
+ {
+  "name": "Stormbind",
+  "href": "Stormbind",
+  "cls": "blue",
+  "req": "28",
+  "tags": "Spell, AoE, Channelling, Lightning, Duration, Arcane"
+ },
+ {
+  "name": "Stormbind of Teleportation",
+  "href": "Stormbind_of_Teleportation",
+  "cls": "blue",
+  "req": "28",
+  "tags": "Spell, AoE, Channelling, Lightning, Duration, Arcane, Movement, Travel, Blink"
+ },
+ {
+  "name": "Summon Reaper",
+  "href": "Summon_Reaper",
+  "cls": "blue",
+  "req": "28",
+  "tags": "Physical, Minion, Spell"
+ },
+ {
+  "name": "Summon Reaper of Revenants",
+  "href": "Summon_Reaper_of_Revenants",
+  "cls": "blue",
+  "req": "28",
+  "tags": "Minion, Spell"
+ },
+ {
+  "name": "Summon Reaper of Eviscerating",
+  "href": "Summon_Reaper_of_Eviscerating",
+  "cls": "blue",
+  "req": "28",
+  "tags": "Physical, Minion, Spell"
+ },
+ {
+  "name": "Vaal Firestorm",
+  "href": "Vaal_Firestorm",
+  "cls": "blue",
+  "req": "28",
+  "tags": "Spell, AoE, Duration, Fire, Vaal"
+ },
+ {
+  "name": "Vaal Flameblast",
+  "href": "Vaal_Flameblast",
+  "cls": "blue",
+  "req": "28",
+  "tags": "Spell, AoE, Vaal, Fire, Channelling"
+ },
+ {
+  "name": "Vortex",
+  "href": "Vortex",
+  "cls": "blue",
+  "req": "28",
+  "tags": "Spell, AoE, Cold, Duration, Nova"
+ },
+ {
+  "name": "Vortex of Projection",
+  "href": "Vortex_of_Projection",
+  "cls": "blue",
+  "req": "28",
+  "tags": "Spell, AoE, Cold, Duration, Nova"
+ },
+ {
+  "name": "Winter Orb",
+  "href": "Winter_Orb",
+  "cls": "blue",
+  "req": "28",
+  "tags": "Cold, Spell, Channelling, AoE, Duration, Projectile, Orb"
+ },
+ {
+  "name": "Arcane Link",
+  "href": "Arcane_Link",
+  "cls": "blue",
+  "req": "34",
+  "tags": "Spell, Duration, Link, Lightning, Arcane"
+ },
+ {
+  "name": "Destructive Link",
+  "href": "Destructive_Link",
+  "cls": "blue",
+  "req": "34",
+  "tags": "Critical, Spell, Duration, Link"
+ },
+ {
+  "name": "Frost Shield",
+  "href": "Frost_Shield",
+  "cls": "blue",
+  "req": "34",
+  "tags": "Critical, Spell, AoE, Duration, Cold"
+ },
+ {
+  "name": "Hydrosphere",
+  "href": "Hydrosphere",
+  "cls": "blue",
+  "req": "34",
+  "tags": "Spell, AoE, Duration, Cold, Orb, Lightning, Physical"
+ },
+ {
+  "name": "Sigil of Power",
+  "href": "Sigil_of_Power",
+  "cls": "blue",
+  "req": "34",
+  "tags": "Spell, AoE, Duration, Lightning, Arcane"
+ },
+ {
+  "name": "Soul Link",
+  "href": "Soul_Link",
+  "cls": "blue",
+  "req": "34",
+  "tags": "Spell, Duration, Link"
+ },
+ {
+  "name": "Summon Carrion Golem",
+  "href": "Summon_Carrion_Golem",
+  "cls": "blue",
+  "req": "34",
+  "tags": "Physical, Minion, Spell, Golem"
+ },
+ {
+  "name": "Summon Carrion Golem of Hordes",
+  "href": "Summon_Carrion_Golem_of_Hordes",
+  "cls": "blue",
+  "req": "34",
+  "tags": "Physical, Minion, Spell, Golem"
+ },
+ {
+  "name": "Summon Carrion Golem of Scavenging",
+  "href": "Summon_Carrion_Golem_of_Scavenging",
+  "cls": "blue",
+  "req": "34",
+  "tags": "Physical, Minion, Spell, Golem"
+ },
+ {
+  "name": "Summon Chaos Golem",
+  "href": "Summon_Chaos_Golem",
+  "cls": "blue",
+  "req": "34",
+  "tags": "Chaos, Minion, Spell, Golem"
+ },
+ {
+  "name": "Summon Chaos Golem of Hordes",
+  "href": "Summon_Chaos_Golem_of_Hordes",
+  "cls": "blue",
+  "req": "34",
+  "tags": "Chaos, Minion, Spell, Golem"
+ },
+ {
+  "name": "Summon Chaos Golem of the Maelström",
+  "href": "Summon_Chaos_Golem_of_the_Maelstr%C3%B6m",
+  "cls": "blue",
+  "req": "34",
+  "tags": "Chaos, Minion, Spell, Golem"
+ },
+ {
+  "name": "Summon Lightning Golem",
+  "href": "Summon_Lightning_Golem",
+  "cls": "blue",
+  "req": "34",
+  "tags": "Lightning, Minion, Spell, Golem"
+ },
+ {
+  "name": "Summon Lightning Golem of Hordes",
+  "href": "Summon_Lightning_Golem_of_Hordes",
+  "cls": "blue",
+  "req": "34",
+  "tags": "Lightning, Minion, Spell, Golem"
+ },
+ {
+  "name": "Void Sphere",
+  "href": "Void_Sphere",
+  "cls": "blue",
+  "req": "34",
+  "tags": "Spell, AoE, Duration, Physical, Chaos, Orb"
+ },
+ {
+  "name": "Void Sphere of Rending",
+  "href": "Void_Sphere_of_Rending",
+  "cls": "blue",
+  "req": "34",
+  "tags": "Spell, AoE, Duration, Physical, Chaos, Orb"
+ },
+ {
+  "name": "Arcanist Brand",
+  "href": "Arcanist_Brand",
+  "cls": "blue",
+  "req": "38",
+  "tags": "Trigger, Spell, Duration, Brand"
+ },
+ {
+  "name": "Quickstep",
+  "href": "Quickstep",
+  "cls": "tags",
+  "req": "1",
+  "tags": "Spell, Movement, Travel, Blink"
+ },
+ {
+  "name": "Detonate Mines",
+  "href": "Detonate_Mines",
+  "cls": "tags",
+  "req": "8",
+  "tags": "Mine, Spell"
+ },
+ {
+  "name": "Portal",
+  "href": "Portal",
+  "cls": "tags",
+  "req": "10",
+  "tags": "Spell"
+ },
+ {
+  "name": "Convocation",
+  "href": "Convocation",
+  "cls": "tags",
+  "req": "24",
+  "tags": "Minion, Spell, Duration"
+ },
+ {
+  "name": "Pact of Beidat",
+  "href": "Pact_of_Beidat",
+  "cls": "tags",
+  "req": "24",
+  "tags": "Exceptional, Projectile, Chaining, AoE, Spell, Pact"
+ },
+ {
+  "name": "Pact of Ghorr",
+  "href": "Pact_of_Ghorr",
+  "cls": "tags",
+  "req": "24",
+  "tags": "Exceptional, Spell, Pact, AoE, Duration, Projectile, Physical, Trigger"
+ },
+ {
+  "name": "Pact of K'Tash",
+  "href": "Pact_of_KTash",
+  "cls": "tags",
+  "req": "24",
+  "tags": "Exceptional, Spell, Pact"
+ },
+ {
+  "name": "Pact of Lycia",
+  "href": "Pact_of_Lycia",
+  "cls": "tags",
+  "req": "24",
+  "tags": "Exceptional, Channelling, Spell, Pact, Lightning, AoE, Trigger"
+ }
+]

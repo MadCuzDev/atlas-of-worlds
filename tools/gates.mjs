@@ -48,11 +48,15 @@ function run(label, command, commandArgs) {
   const seconds = +((Date.now() - started) / 1000).toFixed(2);
   const ok = done.status === 0;
   if (!ok) failures++;
-  results.push({ name: label, ok, seconds });
-  console.log(`${ok ? 'ok  ' : 'FAIL'}  ${label.padEnd(28)} ${String(seconds).padStart(5)}s`);
+  // Gates that could not run their deepest checks (missing dev-machine PoEDB cache on CI)
+  // print CACHE-SKIP; the record keeps that visible so a green run never overstates itself.
+  const output = `${done.stdout || ''}${done.stderr || ''}`;
+  const cacheSkip = /\bCACHE-SKIP\b/.test(output);
+  results.push({ name: label, ok, seconds, ...(cacheSkip ? { cacheSkip: true } : {}) });
+  console.log(`${ok ? 'ok  ' : 'FAIL'}  ${label.padEnd(28)} ${String(seconds).padStart(5)}s${cacheSkip ? '  CACHE-SKIP' : ''}`);
   if (!ok) {
     console.log(`      $ ${command} ${commandArgs.join(' ')}`);
-    for (const line of `${done.stdout || ''}${done.stderr || ''}`.trim().split('\n').slice(-40))
+    for (const line of output.trim().split('\n').slice(-40))
       console.log('      ' + line);
   }
   return ok;
@@ -106,6 +110,7 @@ const record = {
   head,
   inputFingerprint: fingerprint.digest('hex'),
   gates: results,
+  cacheSkips: results.filter(r => r.cacheSkip).map(r => r.name),
   build,
   gaps: gaps.map(gap => gap.id),
   smoke: smokeFlag ? { screens: smokeFlag.slice(7).replace(/^=/, '').split(',').map(s => s.trim()).filter(Boolean), claimedAt: new Date().toISOString() } : null,
@@ -117,5 +122,6 @@ writeFileSync(`${root}.atlas-runs/${record.id}.json`, JSON.stringify(record, nul
 const passed = results.length - failures;
 console.log(`\n${passed} passed${failures ? `, ${failures} FAILED` : ''}; ${gaps.length} documented gaps (not checked, see docs/BACKLOG.md)`);
 console.log(`RECORD ${record.id} fingerprint=${record.inputFingerprint.slice(0, 12)} gates=${passed}/${results.length} gaps=${gaps.length}` +
+  `${record.cacheSkips.length ? ` cache-skip=${record.cacheSkips.join(',')}` : ''}` +
   `${record.smoke ? ` smoke=${record.smoke.screens.join(',')}` : ' smoke=none claimed'}`);
 process.exit(failures ? 1 : 0);

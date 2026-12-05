@@ -1,11 +1,14 @@
 // Validates the shipped src/gems-reference.js (raw PoEDB column schema, produced by
-// tools/merge-gems.mjs from tools/gem-parts) against the pinned 564-gem listing, and
-// re-parses PoEDB pages via tools/scrape-gems.mjs to prove the shipped rows match the
-// live (or cached, with --offline) site at every level for spot gems.
+// tools/merge-gems.mjs from tools/gem-parts) against the pinned 564-gem listing kept at
+// tools/data/gems-listing.json, and re-parses PoEDB pages via tools/scrape-gems.mjs to
+// prove the shipped rows match the live (or cached, with --offline) site at every level
+// for spot gems. The page cache is a dev-machine artifact; where it is absent (CI runners)
+// the re-parse cross-check skips LOUDLY and the hand-copied pinned checkpoints still run,
+// so the gate stays honest everywhere and never passes silently in a weaker mode.
 //   node tools/test-gems-data.mjs            # fetch 5 spot pages live
 //   node tools/test-gems-data.mjs --offline  # read them from the gems-cache
 import assert from 'node:assert/strict';
-import { readFileSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
@@ -15,7 +18,9 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const TEMP = process.env.LOCALAPPDATA
   ? path.join(process.env.LOCALAPPDATA, 'Temp', 'opencode')
   : path.join(ROOT, '.cache');
-const LISTING = process.env.GEMS_LISTING || path.join(TEMP, 'gems-listing.json');
+// The listing is tracked: the gate must run on a clean checkout. The page cache is 250 MB
+// of scraped PoEDB HTML and lives only on the machine that scraped it.
+const LISTING = process.env.GEMS_LISTING || path.join(ROOT, 'tools', 'data', 'gems-listing.json');
 const CACHE = process.env.GEMS_CACHE || path.join(TEMP, 'gems-cache');
 const OFFLINE = process.argv.includes('--offline');
 const listing = JSON.parse(readFileSync(LISTING, 'utf8'));
@@ -166,27 +171,37 @@ async function liveHtml(href) {
   throw error;
 }
 
+// Where the page cache is absent in offline mode, the re-parse cross-check is skipped with
+// a loud CACHE-SKIP marker (tools/gates.mjs records it); the pinned checkpoints below still run.
+const cacheReady = !OFFLINE || existsSync(path.join(CACHE, `${slugFor(SPOT[0].href)}.html`));
+if (!cacheReady)
+  console.log(`CACHE-SKIP: PoEDB page cache absent at ${CACHE} - re-parse cross-check skipped, pinned checkpoints still enforced`);
+
 const printedRows = [];
 for (const spot of SPOT) {
   const entry = listing.find(item => item.href === spot.href);
   const slug = slugFor(spot.href);
-  const html = await liveHtml(spot.href);
-  const live = parseGem(html, entry);
-  assert.equal(live.n, gems[slug].n, `${slug}: name differs from ${OFFLINE ? 'cached' : 'live'} PoEDB`);
-  assert.equal(live.c, gems[slug].c, `${slug}: color differs`);
-  assert.equal(live.l, gems[slug].l, `${slug}: base level differs`);
-  assert.equal(live.mx, gems[slug].mx, `${slug}: max level differs`);
-  // Full re-parse cross-check: every mapped column at every gem level.
-  for (const [normKey, rawKey] of Object.entries(spot.map)) {
-    assert(live.cols.includes(normKey), `${slug}: parseGem output missing ${normKey}`);
-    const normIndex = live.cols.indexOf(normKey);
-    for (let level = 1; level <= live.mx; level++) {
-      const liveValue = live.rows[level - 1][normIndex];
-      const shippedValue = gemAt(slug, level)[rawKey];
-      assert.deepEqual(shippedValue, liveValue, `${slug} level ${level}: ${rawKey} differs from ${OFFLINE ? 'cached' : 'live'} PoEDB`);
+  let live = null;
+  if (cacheReady) {
+    const html = await liveHtml(spot.href);
+    live = parseGem(html, entry);
+    assert.equal(live.n, gems[slug].n, `${slug}: name differs from ${OFFLINE ? 'cached' : 'live'} PoEDB`);
+    assert.equal(live.c, gems[slug].c, `${slug}: color differs`);
+    assert.equal(live.l, gems[slug].l, `${slug}: base level differs`);
+    assert.equal(live.mx, gems[slug].mx, `${slug}: max level differs`);
+    // Full re-parse cross-check: every mapped column at every gem level.
+    for (const [normKey, rawKey] of Object.entries(spot.map)) {
+      assert(live.cols.includes(normKey), `${slug}: parseGem output missing ${normKey}`);
+      const normIndex = live.cols.indexOf(normKey);
+      for (let level = 1; level <= live.mx; level++) {
+        const liveValue = live.rows[level - 1][normIndex];
+        const shippedValue = gemAt(slug, level)[rawKey];
+        assert.deepEqual(shippedValue, liveValue, `${slug} level ${level}: ${rawKey} differs from ${OFFLINE ? 'cached' : 'live'} PoEDB`);
+      }
     }
   }
-  // Hand-copied checkpoints against shipped values.
+  // Hand-copied checkpoints against shipped values - the shipped data checked against
+  // truth written into this file, so these need no cache and run on every machine.
   for (const [levelText, expected] of Object.entries(spot.expected)) {
     const level = Number(levelText);
     const actual = gemAt(slug, level);
@@ -209,8 +224,10 @@ for (const spot of SPOT) {
       xp: actual.xp ?? null
     });
   }
-  const checkedColumns = Object.keys(spot.map).length;
-  console.log(`${OFFLINE ? 'Cache' : 'Live'} matched: ${entry.name} (${checkedColumns} columns x all ${live.mx} levels) — https://poedb.tw/us/${spot.href}`);
+  if (live) {
+    const checkedColumns = Object.keys(spot.map).length;
+    console.log(`${OFFLINE ? 'Cache' : 'Live'} matched: ${entry.name} (${checkedColumns} columns x all ${live.mx} levels) — https://poedb.tw/us/${spot.href}`);
+  }
   if (!OFFLINE) await sleep(400);
 }
 assert.equal(gems.cleave.mx, 40);
@@ -221,4 +238,4 @@ assert.equal(gems['summon-skeletons'].mx, 40);
 
 console.log(`\nExact ${OFFLINE ? 'cached' : 'live'} PoEDB spot-check table (null = absent):`);
 console.table(printedRows);
-console.log(`PASS: 825 listings (564 skills + 261 supports); all schemas and gemAt checks passed; five full ${OFFLINE ? 'cached' : 'live'} entries cross-checked level by level; ${statSync(new URL('../src/gems-reference.js', import.meta.url)).size.toLocaleString('en-US')} byte module.`);
+console.log(`PASS: 825 listings (564 skills + 261 supports); all schemas and gemAt checks passed; five full ${OFFLINE ? 'cached' : 'live'} entries cross-checked level by level${cacheReady ? '' : ' SKIPPED (cache absent, CACHE-SKIP above)'}; pinned checkpoints enforced; ${statSync(new URL('../src/gems-reference.js', import.meta.url)).size.toLocaleString('en-US')} byte module.`);

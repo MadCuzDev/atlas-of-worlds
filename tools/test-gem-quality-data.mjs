@@ -5,6 +5,9 @@
 // and the engine-hook floors keep the mapping rules from silently degrading.
 //   node tools/test-gem-quality-data.mjs               # cache required for spot checks
 //   node tools/test-gem-quality-data.mjs --no-cache    # schema + coverage only
+// When the cache is simply absent (CI runners), the spot checks skip LOUDLY with a
+// CACHE-SKIP marker instead of failing - tools/gates.mjs records the skip, so a green
+// run never claims a cross-check it did not see.
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -18,7 +21,9 @@ const TEMP = process.env.LOCALAPPDATA
   ? path.join(process.env.LOCALAPPDATA, 'Temp', 'opencode')
   : path.join(ROOT, '.cache');
 const CACHE = process.env.GEMS_CACHE || path.join(TEMP, 'gems-cache');
-const useCache = !process.argv.includes('--no-cache');
+const useCache = !process.argv.includes('--no-cache') && existsSync(path.join(CACHE, 'cleave.html'));
+if (!process.argv.includes('--no-cache') && !useCache)
+  console.log(`CACHE-SKIP: PoEDB page cache absent at ${CACHE} - round-trip spot checks skipped, schema and coverage still enforced`);
 
 const context = vm.createContext({});
 vm.runInContext(readFileSync(path.join(ROOT, 'src', 'gems-reference.js'), 'utf8'), context);
