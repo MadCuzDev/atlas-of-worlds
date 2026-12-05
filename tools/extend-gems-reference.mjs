@@ -95,9 +95,12 @@ if (argv.includes('--dry-run')) {
 }
 
 const merged = { ...shipped };
-for (const slug of accepted) merged[slug] = incoming[slug];
+// Append, never reorder: shipped records keep their order, new ones arrive sorted, so the
+// written module reads as an append and every module generated from the reference
+// (gem-quality.js) keeps its byte order too.
+for (const slug of [...accepted].sort()) merged[slug] = incoming[slug];
 const ordered = {};
-for (const slug of Object.keys(merged).sort()) ordered[slug] = merged[slug];
+for (const slug of Object.keys(merged)) ordered[slug] = merged[slug];
 
 const src = readFileSync(target, 'utf8');
 const at = src.indexOf('const GEM_DATA = {');

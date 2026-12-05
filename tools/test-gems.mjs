@@ -745,4 +745,90 @@ console.log('Gem stash tests passed.');
   console.log('Gem quality formatting tests passed.');
 }
 
+// --- Test: a socketed support changes the active skill ---
+// Same build order as run(), with src/gem-supports.js injected before the engine exactly where
+// build.py and game.html put the GEM_SUPPORTS marker (before ENGINE), because supportRules()
+// reads the table while gemDamage() runs.
+function runSup(code, stored = null) {
+  const storage = { value: stored, getItem() { return this.value; }, setItem(_key, value) { this.value = value; } };
+  const context = vm.createContext({ assert, crypto: { randomUUID }, localStorage: storage });
+  const supports = readFileSync(new URL('../src/gem-supports.js', import.meta.url), 'utf8');
+  vm.runInContext(`Math.random=()=>0.5;\n${gemsRef}\n${supports}\n${engine}\n${gemsJs}`, context);
+  return vm.runInContext(code, context);
+}
+
+{
+  const markers = readFileSync(new URL('../src/game.html', import.meta.url), 'utf8');
+  assert.ok(markers.indexOf('/* GEM_SUPPORTS */') < markers.indexOf('/* ENGINE */'),
+    'the GEM_SUPPORTS marker must sit before ENGINE, the way build.py injects it');
+  assert.ok(/^\s*const GEM_SUPPORTS\s*=/m.test(readFileSync(new URL('../src/gem-supports.js', import.meta.url), 'utf8')),
+    'src/gem-supports.js defines GEM_SUPPORTS');
+
+  const measured = JSON.parse(runSup(`(() => {
+    state = starter('Supporter','scion',true);
+    // The requirement gate has its own tests below; here the question is only whether a socketed
+    // support moves the numbers of the skill it shares an item with.
+    gemUnmet = () => [];
+    const weapon = state.gear.weapon;
+    weapon.sockets = 2; weapon.colors = ['R','G'];
+    // Direct assignment (not socketGem) keeps this block about the rules, but a gem only
+    // carries an id once it is in a socket, so put() gives each one one.
+    const put = (slot, slug, lvl) => { const g = makeGem(slug, lvl, 0); g.id = 'g-' + slug; weapon.gems[slot] = g; };
+    put(0, 'cleave', 20); weapon.gems[1] = null;
+    state.activeGemId = weapon.gems[0].id;
+    const entry = () => ({ gem: weapon.gems[0], item: weapon, socket: 0 });
+    const read = () => { const d = gemDamage(entry()); const sup = supportRules(entry(), weapon.gems[0], state);
+      return { dmgEff: d.dmgEff, speed: d.speedMod, mana: d.mana, level: d.level, quality: d.quality,
+        supQuality: sup.quality, links: sup.links }; };
+    const alone = read();
+    socketGem(weapon, 1, makeGem('ancestral-call-support', 1, 0));
+    const withLess = read();
+    const official = Number(gemAt('ancestral-call-support', 1).supported_skills_deal_percent_less_damage);
+    put(1, 'enhance-support', 10);
+    const withQuality = read();
+    put(1, 'arcane-surge-support', 1);
+    const displayOnly = read();
+    // The same support that bites on Cleave is refused on a spell, and the refusal has to say
+    // which gate stopped it.
+    put(0, 'fireball', GEM_DATA.fireball.mx);
+    state.activeGemId = weapon.gems[0].id;
+    put(1, 'awakened-multistrike-support', 1);
+    const gated = read();
+    return JSON.stringify({ alone, withLess, withQuality, displayOnly, gated, official,
+      qualityAt10: gemAt('enhance-support', 10).percent_to_quality_of_supported_skill_gems,
+      refuse: setActiveGem(weapon.gems[1].id) });
+  })()`));
+
+  assert.ok(measured.alone.links.length === 0, 'a skill with no support beside it has no links');
+  // Ancestral Call Support is a flat "less Damage" line: the ratio must be the official number,
+  // read out of the gem's own level-1 row rather than hard-coded here.
+  const ratio = measured.withLess.dmgEff / measured.alone.dmgEff;
+  const expected = 1 - Number(measured.official) / 100;
+  assert.ok(Math.abs(ratio - expected) < 1e-9,
+    `ancestral call moves damage by the official ${measured.official}% (got ${(ratio * 100).toFixed(2)}% of base)`);
+  assert.equal(measured.withLess.links.length, 1, 'the support shows up as one link on the skill');
+  assert.equal(measured.withLess.links[0].applies, true, 'a support that bites reports applied');
+  assert.equal(measured.withLess.links[0].why, '', 'an applied support carries no refusal');
+  assert.ok(measured.withLess.links[0].lines.length > 0, 'the link carries the official wording');
+  // Enhance Support raises the quality of the gem it supports. The engine reads the official
+  // figure off the support's own level-10 row, then the shipped +20 quality cap bounds what the
+  // skill actually uses - both halves are asserted so a change in either is caught.
+  assert.equal(measured.withQuality.supQuality, measured.qualityAt10,
+    `enhance support adds the official +${measured.qualityAt10} quality (got ${measured.withQuality.supQuality})`);
+  assert.equal(measured.withQuality.quality, Math.min(20, measured.qualityAt10),
+    `the quality the skill uses is the official figure under the +20 cap (got ${measured.withQuality.quality})`);
+  assert.equal(measured.alone.quality, 0, 'a plain gem starts at zero quality');
+  // A support whose sentence talks about a state this game does not model says so, and a support
+  // gated on a tag the skill does not carry names that gate. Both must be distinguishable from
+  // "no numbers at this level", which is what the default refusal means.
+  assert.equal(measured.displayOnly.links[0].applies, false, 'a display-only support does not apply');
+  assert.match(measured.displayOnly.links[0].why, /state this game does not model/,
+    `display-only wording is honest: ${measured.displayOnly.links[0].why}`);
+  assert.match(measured.gated.links[0].why, /only supports/,
+    `a gate refusal names the gate: ${measured.gated.links[0].why}`);
+  assert.ok(measured.gated.links[0].lines.length > 0, 'even a refused support shows what it promises');
+  assert.match(String(measured.refuse), /support gem/i, 'a support cannot be made the active skill');
+  console.log('Support effect tests passed.');
+}
+
 console.log('All gem tests passed!');

@@ -40,6 +40,7 @@ function levelTable(html) {
 
 const families = new Map();
 const columns = new Map();
+const showAll = argv.includes('--all');
 let withTable = 0, missing = [];
 let effectsTotal = 0, nonNumeric = 0;
 const exclusions = [];
@@ -56,7 +57,10 @@ for (const entry of listing) {
     effectsTotal++;
     if (!/\d/.test(column)) { nonNumeric++; continue; }
     const family = column.replace(/\d+(\.\d+)?/g, '@').replace(/\s+/g, ' ');
-    families.set(family, (families.get(family) || 0) + 1);
+    const seen = families.get(family) || { count: 0, gems: [] };
+    seen.count++;
+    if (seen.gems.length < 3) seen.gems.push(entry.href);
+    families.set(family, seen);
   }
   const page = readFileSync(file, 'utf8');
   const excl = page.match(/can ?not be used with ([^<.]{3,200})/i) || page.match(/Excludes:? ?([^<.]{3,160})/i);
@@ -68,6 +72,9 @@ if (missing.length) console.log('missing:', missing.slice(0, 10).join(', '));
 console.log(`effect columns: ${effectsTotal} (${nonNumeric} carry no number)`);
 console.log(`supports with an exclusion line: ${exclusions.length}`);
 console.log(`\ndistinct effect sentence families: ${families.size} (top 40 by count)`);
-for (const [family, count] of [...families].sort((a, b) => b[1] - a[1]).slice(0, 40)) console.log(`  ${String(count).padStart(3)}x  ${family.slice(0, 110)}`);
+for (const [family, info] of [...families].sort((a, b) => b[1].count - a[1].count)) {
+  if (!showAll && info.count < 3) continue;
+  console.log(`  ${String(info.count).padStart(3)}x  ${family.slice(0, 110)}   [${info.gems.join(', ')}]`);
+}
 console.log(`\ndistinct column names: ${columns.size} (top 25)`);
 for (const [column, count] of [...columns].sort((a, b) => b[1] - a[1]).slice(0, 25)) console.log(`  ${String(count).padStart(3)}x  ${column.slice(0, 90)}`);

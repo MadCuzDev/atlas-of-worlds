@@ -59,6 +59,10 @@ parts = {
     # start-up build() reads them through gems.js gemQualityEffects when a save
     # with socketed gems is restored, so they must sit before the engine as well.
     "GEM_QUALITY": (source / "gem-quality.js").read_text(encoding="utf-8"),
+    # Support-gem rules (tools/extract-gem-supports.mjs) are data as well, and sit before the
+    # engine for the same reason: supportRules() reads GEM_SUPPORTS while gemDamage() runs, and
+    # update() runs gemDamage() at start-up when a save with socketed gems is restored.
+    "GEM_SUPPORTS": (source / "gem-supports.js").read_text(encoding="utf-8"),
     "ATLAS_GRAPH": (source / "atlas-graph.js").read_text(encoding="utf-8"),
     "PASSIVES": (source / "passives.js").read_text(encoding="utf-8"),
     "CAMPAIGN": (source / "campaign.js").read_text(encoding="utf-8"),

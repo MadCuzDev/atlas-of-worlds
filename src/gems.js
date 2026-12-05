@@ -225,6 +225,9 @@ function getSocketedGems() {
 // gem's requirements are not met - a gem that cannot be used has no swap number.
 function gemSwapDps(gem) {
   if (!gem || gem.kind !== 'gem' || !GEM_DATA[gem.slug]) return null;
+  // A support has no DPS of its own: it changes a skill that is already socketed, so the
+  // Stash screen compares nothing and says why instead of showing a fake number.
+  if (gemIsSupport(gem.slug)) return null;
   if (gemUnmet(gem, gemCharacter()).length) return null;
   const current = getActiveSkillGem();
   let item = null, socket = -1, prev = null;
@@ -249,10 +252,14 @@ function gemSwapDps(gem) {
 
 function getActiveSkillGem() {  if (state.activeGemId) {
     for (const entry of getSocketedGems()) {
-      if (entry.gem.id === state.activeGemId) return entry;
+      // A support gem modifies a skill; it is never a skill itself, so a save that names
+      // one as the active gem (an older build, or hand-edited JSON) falls through to the
+      // scan below instead of driving the character.
+      if (entry.gem.id === state.activeGemId) return gemIsSupport(entry.gem.slug) ? null : entry;
     }
   }
   const socketed = getSocketedGems().filter(e => {
+    if (gemIsSupport(e.gem.slug)) return false;
     const g = GEM_DATA[e.gem.slug];
     return g && g.t.some(t => ['Attack', 'Spell', 'Projectile', 'AoE', 'Melee', 'Strike', 'Slam', 'Bow', 'Fire', 'Cold', 'Lightning', 'Chaos', 'Duration', 'Vaal'].includes(t));
   });
@@ -462,6 +469,9 @@ function unsocketGem(item, socketIndex) {
 function setActiveGem(gemId) {
   const found = getSocketedGems().find(e => e.gem.id === gemId);
   if (!found) return 'Gem not found in any socket.';
+  // A support only ever modifies the skill beside it; making it the active skill would
+  // replace the character's whole attack with a modifier, so the engine refuses it.
+  if (gemIsSupport(found.gem.slug)) return `${GEM_DATA[found.gem.slug].n} is a support gem: it modifies a skill gem in the same item.`;
   // Using a skill is the part PoE gates on the character, so this is where the requirements
   // bite; socketing it was already allowed.
   const unmet = gemUnmet(found.gem, gemCharacter());

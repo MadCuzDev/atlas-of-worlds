@@ -333,6 +333,9 @@ function qualityColumn(quality, columns) {
   return 'buff_value';
 }
 
+/** Level-column typos found while parsing, reported by main(); empty when clean. */
+export const levelIssues = [];
+
 /** Parse one listing entry from its cached live PoEDB page. */
 export function parseGem(html, entry) {
   const table = extractLevelTable(html);
@@ -347,9 +350,16 @@ export function parseGem(html, entry) {
   }
   const mx = sourceRows.length;
   const levels = sourceRows.map(row => Number(row[0]));
+  const issuesBefore = levelIssues.length;
   for (let index = 0; index < mx; index++) {
-    if (levels[index] !== index + 1) throw new Error(`${entry.href}: non-contiguous levels ${levels.join(',')}`);
+    if (levels[index] === index + 1) continue;
+    // A PoEDB typo, not a game rule: the level column of a level-effect table always
+    // runs 1..max, so when only that column is broken (Windburst Support prints 30 twice)
+    // the row order is trusted and the slip is reported, never silently swallowed.
+    levelIssues.push(`${entry.href}: level column ${levels.join(',')} → repaired to 1..${mx}`);
+    break;
   }
+  if (levels.some((level, index) => level !== index + 1)) levels.forEach((_, index) => { levels[index] = index + 1; });
   const context = {
     hasBaseDamage: table.headers.some(header => /^Base Damage$/i.test(header)),
     damageRangeCount: table.headers.filter(isDamageRange).length,
@@ -394,6 +404,12 @@ export function parseGem(html, entry) {
   });
 
   if (!columns.some(column => column.name === 'lvl')) add('lvl', levels);
+  else if (levelIssues.length > issuesBefore) {
+    // The header loop already wrote the printed level column; overwrite it with the
+    // repaired 1..max sequence so the rows stay level-aligned.
+    const written = columns.find(column => column.name === 'lvl');
+    written.values = levels.slice();
+  }
   if (!columns.some(column => column.name === 'req')) constant('req', Number(entry.req));
   if (!columns.some(column => column.name === 'mana')) constant('mana', null);
 
@@ -554,6 +570,10 @@ async function main() {
   const output = renderModule(data);
   await atomicWrite(OUTPUT, output);
   console.log(`Generated ${Object.keys(data).length} gems (${totalRows} level rows); failures: 0`);
+  if (levelIssues.length) {
+    console.log(`Repaired level columns (${levelIssues.length}):`);
+    for (const issue of levelIssues) console.log(`  ${issue}`);
+  }
   console.log(`Wrote ${OUTPUT} (${Buffer.byteLength(output).toLocaleString('en-US')} bytes)`);
 }
 

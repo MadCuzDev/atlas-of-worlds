@@ -32,9 +32,18 @@ const KINDS = new Set(['more', 'dmg', 'speed', 'more:attack', 'more:spell', 'mor
 // shipped gem with none, so it legitimately has no GEM_QUALITY entry.
 const NO_QUALITY = new Set(['quickstep']);
 
-// --- Coverage: every shipped gem present or allow-listed, no unknown slugs ---
-let rows = 0, hooked = 0;
+// --- Coverage: every shipped skill gem present or allow-listed, no unknown slugs ---
+// The 261 support listings (GEM_DATA tag "Support") are exempt here on purpose:
+// tools/extract-gem-quality.mjs read quality lines from the 564 skill pages only, so support
+// quality is unwired and recorded in docs/BACKLOG.md. The exemption asserts the absence, so a
+// half-added support quality row cannot slip in unnoticed.
+let rows = 0, hooked = 0, supportExempt = 0;
 for (const slug of Object.keys(gems)) {
+  if ((gems[slug].t || []).includes('Support')) {
+    assert.ok(!quality[slug], `${slug}: support quality is not extracted - no rows allowed yet`);
+    supportExempt++;
+    continue;
+  }
   if (NO_QUALITY.has(slug)) {
     assert.ok(!quality[slug], `${slug}: must have no quality rows (allow-listed)`);
     continue;
@@ -42,6 +51,7 @@ for (const slug of Object.keys(gems)) {
   assert.ok(quality[slug] && quality[slug].length, `${slug}: missing quality rows`);
 }
 for (const slug of Object.keys(quality)) assert.ok(gems[slug], `${slug}: quality row for unknown gem`);
+assert.equal(supportExempt, 261, `support listings must be exactly the 261 tagged Support, saw ${supportExempt}`);
 assert.ok(Object.keys(quality).length >= 560, `coverage floor: ${Object.keys(quality).length} gems`);
 
 // --- Schema ---

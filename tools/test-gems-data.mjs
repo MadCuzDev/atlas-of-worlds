@@ -32,8 +32,22 @@ function gemAt(slug, level) {
 const expectedSlugs = listing.map(entry => slugFor(entry.href));
 assert.equal(listing.length, 564, 'pinned listing must contain 564 entries');
 assert.equal(new Set(expectedSlugs).size, 564, 'pinned listing slugs must be unique');
-assert.equal(Object.keys(gems).length, 564, 'module must contain exactly 564 gems');
-assert.deepEqual(Object.keys(gems), expectedSlugs, 'module keys/order must match the pinned listing');
+// The module carries the 564 skill listings first, in the pinned order, and then the 261
+// support listings the support extractor added (tools/extract-gem-supports.mjs). The listing
+// tag "Support" is the split - it is PoEDB's own, not a guess - and every support gate in
+// tools/test-gem-supports-data.mjs reads the same tag, so the two files cannot disagree about
+// which half a gem belongs to.
+const moduleKeys = Object.keys(gems);
+const supportKeys = moduleKeys.filter(slug => (gems[slug].t || []).includes('Support'));
+const skillKeys = moduleKeys.filter(slug => !(gems[slug].t || []).includes('Support'));
+assert.equal(moduleKeys.length, 825, 'module must contain exactly 825 gems (564 skills + 261 supports)');
+assert.equal(skillKeys.length, 564, 'module must contain exactly 564 skill gems');
+assert.equal(supportKeys.length, 261, 'module must contain exactly 261 support gems');
+assert.deepEqual(moduleKeys.slice(0, 564), expectedSlugs, 'the first 564 module keys must match the pinned skill listing in order');
+assert.deepEqual(skillKeys, expectedSlugs, 'the supports must all sit after the pinned skill listings');
+assert.equal(new Set(supportKeys).size, 261, 'support slugs must be unique');
+assert.ok(!supportKeys.some(slug => expectedSlugs.includes(slug)), 'no support may also be a skill listing');
+assert.ok(supportKeys.every(slug => gems[slug].mx >= 1 && gems[slug].rows.length === gems[slug].mx), 'supports must carry contiguous level rows like skills');
 
 const colors = { red: 'R', green: 'G', blue: 'B', tags: 'X' };
 let rowCount = 0;
@@ -207,4 +221,4 @@ assert.equal(gems['summon-skeletons'].mx, 40);
 
 console.log(`\nExact ${OFFLINE ? 'cached' : 'live'} PoEDB spot-check table (null = absent):`);
 console.table(printedRows);
-console.log(`PASS: 564 gems; all schemas and gemAt checks passed; five full ${OFFLINE ? 'cached' : 'live'} entries cross-checked level by level; ${statSync(new URL('../src/gems-reference.js', import.meta.url)).size.toLocaleString('en-US')} byte module.`);
+console.log(`PASS: 825 listings (564 skills + 261 supports); all schemas and gemAt checks passed; five full ${OFFLINE ? 'cached' : 'live'} entries cross-checked level by level; ${statSync(new URL('../src/gems-reference.js', import.meta.url)).size.toLocaleString('en-US')} byte module.`);

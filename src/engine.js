@@ -1060,6 +1060,222 @@ function craft(item,index,donor){
 // nothing, exactly like a red gem in Path of Exile. The gate lives here rather than in
 // gemDamage, because only this call has the character in hand - gemDamage stays a pure read of
 // the gem's own numbers, which the panels and tools/test-gems.mjs call directly.
+
+// Support gems modify the skill gems in the SAME ITEM: an item's sockets are this game's
+// version of a linked group, so a support is resolved beside the skill's own numbers and never
+// as a global modifier. tools/extract-gem-supports.mjs labelled every column of the 261
+// official support pages with a kind (grammar in that file's header) under the same law as the
+// quality table: only state the engine tracks is applied, everything else is printed in the
+// player's own words and never moves damage. The numbers are already in GEM_DATA - a support
+// page is one column per effect sentence and one row per gem level - so the value of a support
+// column at that support's own level is data.rows[level - 1][cols[column]], and a blank cell
+// means the official table has no value for that level yet, so the line contributes nothing.
+function gemIsSupport(slug) {
+  const data = typeof GEM_DATA === 'object' ? GEM_DATA[slug] : null;
+  return !!(data && (data.t || []).includes('Support'));
+}
+
+// The supports sitting in the other sockets of the skill gem's own item, in socket order. The
+// order is not cosmetic: two supports that may not run beside each other resolve in it, first
+// socket wins, and the loser says so on the Build screen instead of vanishing.
+function supportLinks(entry) {
+  const item = entry && entry.item;
+  if (!item || !Array.isArray(item.gems) || !Number.isInteger(entry.socket)) return [];
+  const out = [];
+  for (let index = 0; index < item.gems.length; index++) {
+    if (index === entry.socket) continue;
+    const gem = item.gems[index];
+    if (gem && gem.kind === 'gem' && gemIsSupport(gem.slug)) out.push({ gem, socket: index });
+  }
+  return out;
+}
+
+// "more|tags=Attack,types=fire+cold+lightning" -> the one effect plus the gates that sentence
+// carried. tags= gates on the SUPPORTED SKILL's own listing tags, where + means it must carry
+// every one and / means any one (the extractor wrote the page's own "and"/"or"). types= is never
+// a gate: it is the scope the multiplier lands on, so "more Elemental Damage" moves fire, cold
+// and lightning and leaves the physical hit alone. attacks/casts are gates the speed kinds need,
+// and the sign is what a mana line does (mana|less is a discount).
+function supportKind(text) {
+  const parts = String(text || '').split('|');
+  const head = parts.shift();
+  const effect = { kind: head, type: null, tags: [], tagsAll: true, types: [],
+    attacks: false, casts: false, sign: 1, from: null, to: null };
+  if (head.includes(':')) { effect.type = head.slice(head.indexOf(':') + 1); effect.kind = head.slice(0, head.indexOf(':')); }
+  for (const part of parts) {
+    if (part.startsWith('tags=')) {
+      const list = part.slice(5);
+      effect.tagsAll = !list.includes('/');
+      effect.tags = list.split(/[+/]/).filter(Boolean);
+    }
+    else if (part.startsWith('types=')) effect.types = part.slice(6).split(/[+/]/).filter(Boolean);
+    else if (part === 'attacks') effect.attacks = true;
+    else if (part === 'casts') effect.casts = true;
+    else if (part === 'less') effect.sign = -1;
+    else if (part === 'more') effect.sign = 1;
+    else if (part.startsWith('from=')) effect.from = part.slice(5);
+    else if (part.startsWith('to=')) effect.to = part.slice(3);
+  }
+  return effect;
+}
+
+// What the supports in one item do to one skill gem. Every support gets a status whether or not
+// it applies, with the reason in words, because a support that silently does nothing is the one
+// thing a player cannot debug from a damage number. Only three gates are enforced, and every one
+// of them is stated by the official sentence itself: the skill's tags, the support's own
+// requirements, and a "can only support Skill Gems requiring Level N or lower" cap.
+function supportRules(entry, skill, who) {
+  const out = { level: 0, quality: 0, more: 1, inc: 0, moreType: {}, incType: {},
+    speed: 0, mana: 1, crit: 0, critMulti: 0, added: {}, convert: [], links: [], applied: 0 };
+  const table = typeof GEM_SUPPORTS === 'object' ? GEM_SUPPORTS : null;
+  if (!table) return out;
+  // Gates read the SKILL's own listing tags ("Attack", "Spell", "Link", "Chaos"), which live
+  // in GEM_DATA next to its numbers; a gem item carries only its slug and level.
+  const skillData = GEM_DATA[skill && skill.slug] || {};
+  const skillTags = skillData.t || [];
+  const taken = [];
+  for (const link of supportLinks(entry)) {
+    const gem = link.gem, data = GEM_DATA[gem.slug], rules = table[gem.slug];
+    const status = { name: data ? data.n : gem.slug, slug: gem.slug, level: gem.level,
+      socket: link.socket, applies: false, why: 'does not change anything this character can feel', lines: [] };
+    out.links.push(status);
+    if (!data || !rules) { status.why = 'has no official rule table'; continue; }
+    const conflicting = rules.x || [];
+    if (taken.some(slug => conflicting.includes(slug))) {
+      status.why = 'cannot run beside another support in this item';
+      continue;
+    }
+    // A GEM_DATA row is an array of cells; gemAt() is the call that turns one into the
+    // header-keyed object every other reader in this codebase uses, so the support's own
+    // level goes through it and a blank official cell stays null.
+    const row = (typeof gemAt === 'function' ? gemAt(gem.slug, clamp(gem.level, 1, data.mx)) : null) || {};
+    const cell = index => {
+      const value = Number(row[data.cols[index]]);
+      return Number.isFinite(value) ? value : null;
+    };
+    // The official wording, always read out first, applied or not: the screen shows the player
+    // what the gem promises even where the model has none of the state it talks about.
+    for (const group of rules.d || []) {
+      let at = 0;
+      status.lines.push(String(group.t).replace(/@/g, () => {
+        const value = cell(group.v[at++]);
+        return value === null ? '—' : String(value);
+      }));
+    }
+    const unmet = typeof gemUnmet === 'function' && who ? gemUnmet(gem, who) : [];
+    if (unmet.length) { status.why = 'needs ' + unmet.join(', ') + ' first'; continue; }
+    // The level cap is a link rule, not a line: over it this support takes no part at all.
+    let capped = false;
+    for (const col in rules.k) {
+      if (rules.k[col] !== 'cap') continue;
+      const limit = cell(Number(col));
+      const requires = typeof gemRequirements === 'function'
+        ? (gemRequirements(skill.slug, skill.level) || {}).level || 0 : 0;
+      if (limit !== null && requires > limit) {
+        status.why = 'only supports gems requiring Level ' + limit + ' or lower';
+        capped = true;
+      }
+    }
+    if (capped) continue;
+    // Flat added damage is the one effect the pages write as an unnamed lo/hi pair over two
+    // columns, so those pairs are averaged exactly like the skill's own damage range.
+    const pairs = {};
+    for (const col in rules.k) {
+      const kind = rules.k[col];
+      if (!kind.startsWith('added:')) continue;
+      (pairs[kind] = pairs[kind] || []).push(cell(Number(col)));
+    }
+    let live = 0;
+    // The first gate that rejected a line, in words. Without it a support that is simply the
+    // wrong TYPE for this skill reads the same as one whose numbers PoEDB left blank.
+    let gate = '';
+    const nameTags = list => list.join(list.length > 1 ? ' and ' : ' ');
+    for (const col in rules.k) {
+      const effect = supportKind(rules.k[col]);
+      if (effect.kind === 'other' || effect.kind === 'cap') continue;
+      if (effect.tags.length && !(effect.tagsAll
+        ? effect.tags.every(tag => skillTags.includes(tag))
+        : effect.tags.some(tag => skillTags.includes(tag)))) {
+        gate = gate || 'only supports skills tagged ' + nameTags(effect.tags);
+        continue;
+      }
+      if (effect.attacks && !skillTags.includes('Attack')) { gate = gate || 'only supports Attack skills'; continue; }
+      if (effect.casts && !skillTags.includes('Spell')) { gate = gate || 'only supports Spell skills'; continue; }
+      const scoped = effect.types.length ? effect.types : null;
+      // types= means two different things depending on the kind. On a damage kind it is the
+      // SCOPE the multiplier lands on ("more Elemental Damage" moves fire/cold/lightning and
+      // leaves the physical hit alone). On any other kind it is a GATE written in the same
+      // sentence ("Supported Fire Skills gain +2 Levels"), so a skill that is not of that
+      // element takes no part of the line at all.
+      const skillElementTags = skillTags.map(tag => String(tag).toLowerCase());
+      if (scoped && !['more', 'less', 'inc', 'added', 'convert'].includes(effect.kind)
+        && !scoped.some(type => skillElementTags.includes(type))) continue;
+      const push = (map, value) => {
+        if (!scoped) return null;
+        for (const type of scoped) map[type] = (map[type] || 0) + value;
+        return true;
+      };
+      let value = null;
+      if (effect.kind === 'added') {
+        const pair = pairs[rules.k[col]] || [];
+        const known = pair.filter(amount => amount !== null);
+        if (!known.length) continue;
+        value = known.reduce((total, amount) => total + amount, 0) / known.length;
+        const type = effect.type || 'physical';
+        out.added[type] = (out.added[type] || 0) + value;
+      }
+      else {
+        value = cell(Number(col));
+        if (value === null) continue;
+        switch (effect.kind) {
+          case 'more':
+            if (scoped) for (const type of scoped) out.moreType[type] = (out.moreType[type] || 1) * (1 + value / 100);
+            else out.more *= 1 + value / 100;
+            break;
+          case 'less':
+            if (scoped) for (const type of scoped) out.moreType[type] = (out.moreType[type] || 1) * (1 - value / 100);
+            else out.more *= 1 - value / 100;
+            break;
+          case 'inc':
+            if (!push(out.incType, value)) out.inc += value;
+            break;
+          case 'speed':
+            // Attack speed and cast speed are one number in this model (the action rate), and
+            // the gate above already decided which skills this line may touch at all.
+            out.speed += value;
+            break;
+          case 'mana':
+            out.mana *= 1 + effect.sign * value / 100;
+            break;
+          case 'crit': out.crit += value; break;
+          case 'critmulti': out.critMulti += value; break;
+          case 'level': out.level += Math.round(value); break;
+          case 'quality': out.quality += Math.round(value); break;
+          case 'convert':
+            if (effect.from && effect.to) out.convert.push([effect.from, effect.to, value]);
+            break;
+          default: continue;
+        }
+      }
+      live++;
+    }
+    if (!live) {
+      // Three different situations read alike unless they are named: the support's own sentence
+      // is display-only (its state is not modelled), the skill fails a gate the sentence wrote,
+      // or every value PoEDB left blank for this level. The default line only fits the last one.
+      if (gate) status.why = gate;
+      else if (Object.values(rules.k).length && Object.values(rules.k).every(kind => kind === 'other' || kind === 'cap'))
+        status.why = 'its official rule speaks about a state this game does not model yet';
+      continue;
+    }
+    status.applies = true;
+    status.why = '';
+    taken.push(gem.slug);
+    out.applied++;
+  }
+  return out;
+}
+
 function computeGemStats(who) {
   const active = getActiveSkillGem();
   if (!active) return { dmgEff: 1, flatDmg: 0, speedMod: 1, gem: null, blocked: [] };
@@ -1068,14 +1284,20 @@ function computeGemStats(who) {
     return { dmgEff: 1, flatDmg: 0, speedMod: 1, isSpell: false, tags: [], typed: {}, mana: 0,
       blocked, gem: active.gem, slug: active.gem.slug };
   }
-  return { ...gemDamage(active), blocked: [], gem: active.gem, slug: active.gem.slug };
+  return { ...gemDamage(active, who), blocked: [], gem: active.gem, slug: active.gem.slug };
 }
 
-function gemDamage(gemEntry) {
+function gemDamage(gemEntry, who) {
   const { gem } = gemEntry;
   const data = GEM_DATA[gem.slug];
   if (!data) return { dmgEff: 1, flatDmg: 0, speedMod: 1, isSpell: false, tags: [], typed: {}, mana: 0 };
-  const g = gemAt(gem.slug, gem.level);
+  // Supports are read before the gem's own row, because "Support Skill Gems gain +# Levels"
+  // and "+#% Quality" move the row and the quality that are looked up. Everything else lands
+  // on the numbers below, so a support only ever touches THIS item's skill.
+  const sup = supportRules(gemEntry, gem, who || null);
+  const level = clamp(gem.level + sup.level, 1, data.mx);
+  const quality = clamp((gem.quality || 0) + sup.quality, 0, 20);
+  const g = gemAt(gem.slug, level);
   if (!g) return { dmgEff: 1, flatDmg: 0, speedMod: 1, isSpell: data.t.includes('Spell'), tags: data.t || [], typed: {}, mana: 0 };
 
   const tags = data.t || [];
@@ -1129,7 +1351,8 @@ function gemDamage(gemEntry) {
   // conditioned more lines land on their bucket; conditional effects the model does
   // not simulate stay display lines. gem.quality is 0..20, so quality 0 changes
   // nothing on every shipped gem.
-  const qe = typeof gemQualityEffects === 'function' ? gemQualityEffects(gem) : null;
+  const qe = typeof gemQualityEffects === 'function'
+    ? gemQualityEffects({ ...gem, level, quality }) : null;
   if (qe) {
     dmgEff *= qe.dmg * qe.more;
     speedMod *= qe.speed;
@@ -1147,8 +1370,27 @@ function gemDamage(gemEntry) {
     }
   }
 
+  // Support gems share the skill gem's item, so their multipliers land on this gem's own
+  // numbers and nowhere else: dmgEff carries the weapon hit, typed carries the gem's damage,
+  // speedMod is the action rate. "more" multiplies, "inc" adds into the same slot the gem's
+  // own Damage/Effectiveness already sits in, and flat added damage opens a bucket for an
+  // element the skill never had - which is the whole point of Ice Bite Support.
+  dmgEff *= (1 + sup.inc / 100) * sup.more;
+  speedMod *= 1 + sup.speed / 100;
+  for (const [type, mult] of Object.entries(sup.moreType)) {
+    const bucket = typed[type];
+    if (bucket) { bucket.perHit *= mult; bucket.perSecond *= mult; }
+  }
+  for (const [type, amount] of Object.entries(sup.added)) {
+    const bucket = typed[type] || (typed[type] = { perHit: 0, perSecond: 0 });
+    bucket.perHit += amount;
+  }
+
   const manaCost = value('mana');
-  return { dmgEff, flatDmg, speedMod, isSpell, tags, typed, mana: manaCost != null ? manaCost : 0, qualityLines: qe ? qe.lines : [] };
+  return { dmgEff, flatDmg, speedMod, isSpell, tags, typed,
+    mana: manaCost != null ? manaCost * sup.mana : 0,
+    level, quality, supports: sup.links, appliedSupports: sup.applied,
+    crit: sup.crit, critMulti: sup.critMulti, qualityLines: qe ? qe.lines : [] };
 }
 
 

@@ -360,6 +360,16 @@ function gemSocketRef(value){
 function gemRequirementText(need){
  return need?[need.level?'Lvl '+need.level:'',need.str?need.str+' Str':'',need.dex?need.dex+' Dex':'',need.int?need.int+' Int':''].filter(Boolean).join(' · '):'';
 }
+// What the supports in this item do to this skill gem, in the game's own words. The engine
+// already decided which of them apply (tags, requirements, the level cap, exclusion pairs),
+// so the screen only has to say which and why - a support that silently did nothing would be
+// the one thing a player could not debug from a damage number.
+function gemSupportNotes(item,socket,gem,who){
+ if(gemIsSupport(gem.slug))return '';
+ const rules=supportRules({item,socket,gem},gem,who);
+ if(!rules.links.length)return '';
+ return rules.links.map(link=>`<small class="gemDesc${link.applies?'':' gemWarn'}">${link.name} Lvl ${link.level}: ${link.applies?'applied':'not applied - '+link.why}${link.lines.length?` · ${link.lines.join(' ')}`:''}</small>`).join('');
+}
 function gemPanelBody(){
  const socketed=getSocketedGems();
  // Every gem is measured against this character once, not once per row.
@@ -371,7 +381,7 @@ function gemPanelBody(){
   const q=Math.max(0,Math.min(20,gem.quality||0)),qualityRows=typeof GEM_QUALITY==='object'?GEM_QUALITY[gem.slug]:null;
   const qe=gemQualityEffects(gem);
   const need=gemRequirements(gem.slug,gem.level),unmet=gemUnmet(gem,who),wants=gemRequirementText(need);
-  return `<div class="gemRow${active?' active':''}${unmet.length?' blocked':''}">${icon?`<img class="gemicon" src="${icon}" alt="">`:''}<span><strong>${d.n}</strong><small>Lvl ${gem.level} · ${slot} socket ${socket+1} (${GEM_SOCKET_NAMES[item.colors[socket]]||item.colors[socket]}) · ${next?gem.xp+' / '+next+' XP':gem.xp+' XP'}${d.c==='X'?' · colourless':(gemMatchesSocket(gem.slug,item.colors[socket])?'':' · off-colour')}${wants?' · wants '+wants:''} · Quality +${q}%</small>${unmet.length?`<small class="gemWarn">You still need ${unmet.join(', ')} to use this gem. It is socketed but does nothing.</small>`:''}${q&&qe?`<small class="gemDesc">${qe.lines.join(' · ')}</small>`:''}${desc?`<small class="gemDesc">${desc}</small>`:''}</span><span class="buttonrow gemActions">${unmet.length?'<span class="tag failure">Cannot be used</span>':(active?'<span class="tag">Active</span>':btn('Set Active','gem-activate','primary',false,gem.id))}${q<20&&qualityRows&&qualityRows.length&&amount('prism')>0?btn('Use Prism','gem-prism','small',false,item.id+'#'+socket):''}${btn('Remove','gem-remove','warn',false,item.id+'#'+socket)}</span></div>`;
+  return `<div class="gemRow${active?' active':''}${unmet.length?' blocked':''}">${icon?`<img class="gemicon" src="${icon}" alt="">`:''}<span><strong>${d.n}</strong><small>Lvl ${gem.level} · ${slot} socket ${socket+1} (${GEM_SOCKET_NAMES[item.colors[socket]]||item.colors[socket]}) · ${next?gem.xp+' / '+next+' XP':gem.xp+' XP'}${d.c==='X'?' · colourless':(gemMatchesSocket(gem.slug,item.colors[socket])?'':' · off-colour')}${wants?' · wants '+wants:''} · Quality +${q}%</small>${unmet.length?`<small class="gemWarn">You still need ${unmet.join(', ')} to use this gem. It is socketed but does nothing.</small>`:''}${q&&qe?`<small class="gemDesc">${qe.lines.join(' · ')}</small>`:''}${desc?`<small class="gemDesc">${desc}</small>`:''}${gemSupportNotes(item,socket,gem,who)}</span><span class="buttonrow gemActions">${gemIsSupport(gem.slug)?'<span class="tag">Support</span>':unmet.length?'<span class="tag failure">Cannot be used</span>':(active?'<span class="tag">Active</span>':btn('Set Active','gem-activate','primary',false,gem.id))}${q<20&&qualityRows&&qualityRows.length&&amount('prism')>0?btn('Use Prism','gem-prism','small',false,item.id+'#'+socket):''}${btn('Remove','gem-remove','warn',false,item.id+'#'+socket)}</span></div>`;
  }).join('');
  const free=freeGemSockets();
  const empty=free.map(({item,socket:i})=>`<button type="button" class="stageBtn" data-action="gem-pick" data-value="${item.id}#${i}"><span><strong>Socket a Gem</strong><small>${revealName(item)} · socket ${i+1} (${GEM_SOCKET_NAMES[item.colors[i]]||item.colors[i]})</small></span></button>`);
@@ -403,7 +413,7 @@ function gemPickerResults(){
  if(!gemPicker)return '';
  const color=gemPicker.item.colors[gemPicker.socket],query=gemPicker.query.trim().toLowerCase();
    const hits=Object.entries(GEM_DATA).filter(([slug,d])=>!query||(d.n+' '+slug+' '+d.t.join(' ')).toLowerCase().includes(query));
-   // Measured once: 564 rows must not each call build().
+   // Measured once: 825 listings (564 skills, 261 supports) must not each call build().
    const who=gemCharacter();
    // Gems this character can actually use come first, then the colour matches, then by name.
    const rank=slug=>(gemUnmet(makeGem(slug,GEM_DATA[slug].l),who).length?2:0)+(gemMatchesSocket(slug,color)?0:1);
@@ -411,7 +421,7 @@ function gemPickerResults(){
  const rows=matches.slice(0,GEM_PICKER_CAP).map(([slug,d])=>{
   const icon=gemIcon(slug),desc=gemDescription(slug);
   const need=gemRequirements(slug,d.l),unmet=gemUnmet(makeGem(slug,d.l),who),wants=gemRequirementText(need);
-  return `<button type="button" class="gemRow gemPick${unmet.length?' blocked':''}" data-action="gem-socket" data-value="${slug}">${icon?`<img class="gemicon" src="${icon}" alt="">`:''}<span><strong>${d.n}</strong><small>Lvl ${d.l} · ${d.c==='X'?'Colourless':GEM_SOCKET_NAMES[d.c]||d.c}${gemMatchesSocket(slug,color)?'':' · off-colour'} · ${d.t.join(', ')}${wants?' · wants '+wants:''}</small>${unmet.length?`<small class="gemWarn">You need ${unmet.join(', ')} to use it.</small>`:''}${desc?`<small class="gemDesc">${desc.length>140?desc.slice(0,140)+'…':desc}</small>`:''}</span></button>`;
+  return `<button type="button" class="gemRow gemPick${unmet.length?' blocked':''}" data-action="gem-socket" data-value="${slug}">${icon?`<img class="gemicon" src="${icon}" alt="">`:''}<span><strong>${d.n}</strong><small>Lvl ${d.l} · ${d.c==='X'?'Colourless':GEM_SOCKET_NAMES[d.c]||d.c}${gemMatchesSocket(slug,color)?'':' · off-colour'} · ${d.t.join(', ')}${wants?' · wants '+wants:''}${gemIsSupport(slug)?' · support: modifies the skill gem in this item':''}</small>${unmet.length?`<small class="gemWarn">You need ${unmet.join(', ')} to use it.</small>`:''}${desc?`<small class="gemDesc">${desc.length>140?desc.slice(0,140)+'…':desc}</small>`:''}</span></button>`;
  }).join('');
  return `<p class="notice">${matches.length} matching gem${matches.length===1?'':'s'}${matches.length>GEM_PICKER_CAP?' · showing the first '+GEM_PICKER_CAP:''}</p>`+(rows||'<p class="notice">No gems match this search.</p>');
 }
