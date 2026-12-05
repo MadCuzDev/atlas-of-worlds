@@ -4778,7 +4778,7 @@ const STASH_EQUIPMENT=[
  ['Amulets','◇',['amulet']]
 ];
 const roman=ROMAN;
-let view='campaign', selectedItem='weapon', craftGroup=RECIPE_GROUPS[0], selectedDonor='', stashFilter='All', stashEquipTab='all', stashCurTab='all', tipTimer;
+let view='campaign', selectedItem='weapon', craftGroup=RECIPE_GROUPS[0], selectedDonor='', stashFilter='All', stashEquipTab='all', stashTab='all', tipTimer;
 const fmt=(n)=>Math.round(n).toLocaleString('en-US');
 const decimal=(n,d=1)=>n.toFixed(d);
 const pct=n=>decimal(n*100,1)+'%';
@@ -5013,25 +5013,28 @@ function stash(){
   const count=shown.length===keys.length?`${keys.length}`:`${shown.length} / ${keys.length}`;
   return `<section class="panel">${panelTitle(name,symbol,`<span class="tag">${count}</span>`)}${shown.length?`<div class="stashGrid">${shown.map(cur).join('')}</div>`:'<p class="summaryText">Nothing here yet.</p>'}</section>`;
  };
- // Same glyph tab bar as the Equipment shelves: All plus one square per currency
- // section, corner count = how many currency types that section lists.
- const curTab=(label,symbol,key,count)=>{
-  const on=stashCurTab===key;
-  return `<button type="button" class="stashTab${on?' active':''}" data-action="stash-cur-tab" data-value="${key}" aria-pressed="${on}" title="${label}" aria-label="${label}${count?', '+count+' types':''}"><span aria-hidden="true">${symbol}</span>${count?`<i class="tabCount" aria-hidden="true">${count}</i>`:''}</button>`;
+ // One glyph tab bar runs the whole Stash: All, one square per currency section, then
+ // Equipment and Gems. Corner count = how many things that tab opens; selecting a tab
+ // shows only that part of the stash, All keeps the stacked view.
+ const keptGems=storedGems().length;
+ const currencyTypes=sections.reduce((n,[,,ks])=>n+ks.length,0);
+ const stashTabButton=(label,symbol,key,count,unit)=>{
+  const on=stashTab===key;
+  return `<button type="button" class="stashTab${on?' active':''}" data-action="stash-tab" data-value="${key}" aria-pressed="${on}" title="${label}" aria-label="${label}${count?', '+count+' '+unit:''}"><span aria-hidden="true">${symbol}</span>${count?`<i class="tabCount" aria-hidden="true">${count}</i>`:''}</button>`;
  };
- const curTabRow=`<div class="stashTabs" role="group" aria-label="Currency sections">${curTab('All currency sections','⛁','all',sections.reduce((n,[,,ks])=>n+ks.length,0))}${sections.map(([name,symbol,keys])=>curTab(name,symbol,name,keys.length)).join('')}</div>`;
+ const tabRow=`<div class="stashTabs" role="group" aria-label="Stash sections">${stashTabButton('All sections','☰','all',currencyTypes+state.bag.length+keptGems,'things')}${sections.map(([name,symbol,keys])=>stashTabButton(name,symbol,name,keys.length,'types')).join('')}${stashTabButton('Equipment','⛁','Equipment',state.bag.length,'items')}${stashTabButton('Gems','⚔','Gems',keptGems,'gems')}</div>`;
  // One bag item as a compact tile: slot glyph, revealed name, rarity and item level.
  // Same data-action as the old two-line rows, so opening the item is unchanged.
  const equipmentTile=i=>`<button type="button" class="equipTile" data-action="forge-item" data-value="${i.id}"><span class="itemIcon" aria-hidden="true">${SLOT[i.slot][1]}</span><span><strong class="rar-${i.rarity}">${revealName(i)}</strong><small>${rarityLabel(i)} · ilvl ${i.ilvl}</small></span></button>`;
  const itemsOf=([,,slots])=>state.bag.filter(i=>slots.includes(i.slot));
- // PoE-styled tab row: square glyph buttons with corner counts - All plus one per category.
- // Clicking a glyph filters the section to that category; the All tab keeps the stacked panels.
- const tab=(label,symbol,key)=>{
+ // Inside the Equipment view, the shelves keep their own category bar (All plus one glyph
+ // per slot group), the same square-tab style one level down.
+ const equipTabButton=(label,symbol,key)=>{
   const count=key==='all'?state.bag.length:itemsOf(STASH_EQUIPMENT.find(([name])=>name===key)).length;
   const on=stashEquipTab===key;
   return `<button type="button" class="stashTab${on?' active':''}" data-action="stash-equip-tab" data-value="${key}" aria-pressed="${on}" title="${label}" aria-label="${label}${count?', '+count+' items':''}"><span aria-hidden="true">${symbol}</span>${count?`<i class="tabCount" aria-hidden="true">${count}</i>`:''}</button>`;
  };
- const tabRow=`<div class="stashTabs" role="group" aria-label="Equipment categories">${tab('All equipment','⛁','all')}${STASH_EQUIPMENT.map(([name,symbol])=>tab(name,symbol,name)).join('')}</div>`;
+ const equipTabRow=`<div class="stashTabs" role="group" aria-label="Equipment categories">${equipTabButton('All equipment','⛁','all')}${STASH_EQUIPMENT.map(([name,symbol])=>equipTabButton(name,symbol,name)).join('')}</div>`;
  const equipmentSection=([name,symbol,slots])=>{
   const items=itemsOf([name,symbol,slots]);
   // The selected category always renders its panel, empty included; the All view hides
@@ -5039,16 +5042,26 @@ function stash(){
   if(!items.length&&stashEquipTab==='all')return '';
   return `<section class="panel">${panelTitle(name,symbol,`<span class="tag">${items.length}</span>`)}${items.length?`<div class="equipGrid">${items.map(equipmentTile).join('')}</div>`:'<p class="summaryText">Nothing here yet.</p>'}</section>`;
  };
- const shown=stashEquipTab==='all'?STASH_EQUIPMENT:STASH_EQUIPMENT.filter(([name])=>name===stashEquipTab);
- const panels=shown.map(equipmentSection).join('');
- return screenTitle('Stash','Browse currencies, essences, fossils, Scarabs, invitations, and equipment.')+
+ const equipPanels=(stashEquipTab==='all'?STASH_EQUIPMENT:STASH_EQUIPMENT.filter(([name])=>name===stashEquipTab)).map(equipmentSection).join('');
+ // The Equipment view: the shelves panel, carrying its own category bar, then one panel
+ // per shown category. An empty bag in the All view keeps the drop hint instead.
+ const equipmentView=()=>state.bag.length||stashEquipTab!=='all'
+  ? `<section class="panel">${panelTitle('Equipment','⛁','<span class="tag">'+state.bag.length+' / 42</span>')}${equipTabRow}</section>`+equipPanels
+  : `<section class="panel">${panelTitle('Equipment','⛁','<span class="tag">0 / 42</span>')}${equipTabRow}<p class="summaryText">Equipment drops appear here after successful encounters.</p></section>`;
+ // The Gems view: kept gems measured against the active gem. The panel hides itself when
+ // nothing is kept, so the tab says so instead of opening an empty page.
+ const gemsView=()=>gemComparisonPanel()||`<section class="panel">${panelTitle('Kept Gems vs Active Gem','⚔','<span class="tag">0</span>')}<p class="summaryText">No gems kept yet. Gems you keep from drops are compared with your active gem here.</p></section>`;
+ // The selected tab decides what shows: one currency section, the Equipment shelves, the
+ // kept gems, or - on All - everything stacked as before.
+ const body=stashTab==='all'
+  ? sections.map(currencySection).join('')+equipmentView()+gemComparisonPanel()
+  : stashTab==='Equipment'?equipmentView()
+  : stashTab==='Gems'?gemsView()
+  : sections.filter(([name])=>name===stashTab).map(currencySection).join('');
+ return screenTitle('Stash','Browse currencies, essences, fossils, Scarabs, invitations, equipment, and gems.')+
  `<div class="buttonrow">${btn(stashFilter==='All'?'Show Owned':'Show All','stash-filter','small')}</div>`+
- `<section class="panel">${panelTitle('Currency stash','◈',`<span class="tag">${sections.length}</span>`)}${curTabRow}</section>`+
- (stashCurTab==='all'?sections:sections.filter(([name])=>name===stashCurTab)).map(currencySection).join('')+
- (state.bag.length||stashEquipTab!=='all'
-  ? `<section class="panel">${panelTitle('Equipment','⛁','<span class="tag">'+state.bag.length+' / 42</span>')}${tabRow}</section>`+panels
-  : `<section class="panel">${panelTitle('Equipment','⛁','<span class="tag">0 / 42</span>')}${tabRow}<p class="summaryText">Equipment drops appear here after successful encounters.</p></section>`)+
-  gemComparisonPanel();
+ `<section class="panel">${panelTitle('Stash sections','☰',`<span class="tag">${sections.length+2}</span>`)}${tabRow}</section>`+
+ body;
 }
 
 // Kept gems against the one currently powering the character: the same build() the
@@ -5432,7 +5445,7 @@ document.addEventListener('click',event=>{
   }
   case 'stash-filter':stashFilter=stashFilter==='All'?'Owned':'All';break;
   case 'stash-equip-tab':stashEquipTab=value;break;
-  case 'stash-cur-tab':stashCurTab=value;break;
+  case 'stash-tab':stashTab=value;break;
   case 'settings':openDialog(settings());return;
   case 'log':openDialog(panelTitle('Activity History','✧',btn('Close','close-dialog','small'))+logPanel(30).match(/<ul[\s\S]*<\/ul>/)[0]);return;
   case 'close-dialog':$('#dialog').close();return;

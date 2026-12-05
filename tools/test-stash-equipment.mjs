@@ -1,10 +1,10 @@
-// Gate: the Stash renders two glyph tab bars in the PoE style - one for the Equipment
-// shelves (All plus Weapons, Helms, Body Armour, Gloves, Boots, Rings, Amulets) and one
-// for the currency sections (All plus Currencies, Essences, Harvest, Scarabs, ...) - each
-// square tab showing the category symbol with a corner count, and selecting a tab filters
-// the page to that one category. The other suites never load src/ui.js, so this renders
-// the real stash() in a vm with a DOM shim: a section that drops a category,
-// double-counts an item, or loses the open-the-item wiring fails here.
+// Gate: the Stash is driven by one PoE-style glyph tab bar - All, one square per currency
+// section (Currencies, Essences, Harvest, Scarabs, ...), plus Equipment and Gems - each tab
+// showing its symbol with a corner count, and selecting a tab filters the page to that one
+// part of the stash. Inside the Equipment view the shelves keep their own category sub-bar
+// (All plus Weapons, Helms, Body Armour, Gloves, Boots, Rings, Amulets). The other suites
+// never load src/ui.js, so this renders the real stash() in a vm with a DOM shim: a section
+// that drops a category, double-counts an item, or loses the open-the-item wiring fails here.
 import { readFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import vm from 'node:vm';
@@ -58,6 +58,10 @@ const render = vm.runInContext(`(() => {
   // (Longsword, Barbute Helmet...); makeItem would otherwise pick the highest legal base.
   state.bag = ['weapon', 'helmet', 'body', 'gloves', 'boots', 'ring', 'ring2', 'amulet']
     .map(slot => makeItem(slot, 80, 'rare', true));
+  // Keep one gem through the real gem-stash path (first shipped gem slug), so the Gems tab
+  // exercises the live comparison panel rather than only its empty state.
+  const keptErr = storeGem(makeGem(Object.keys(GEM_DATA)[0], 4));
+  const gemsKept = storedGems().length;
   const filled = stash();
   stashEquipTab = 'Gloves';
   const glovesView = stash();
@@ -66,10 +70,19 @@ const render = vm.runInContext(`(() => {
   const emptyRings = stash();
   stashEquipTab = 'all';
   const empty = stash();
-  stashCurTab = 'Essences';
+  // Refill the bag so the master-tab views below have real content to filter.
+  state.bag = ['weapon', 'helmet', 'body', 'gloves', 'boots', 'ring', 'ring2', 'amulet']
+    .map(slot => makeItem(slot, 80, 'rare', true));
+  stashTab = 'Essences';
   const essView = stash();
-  stashCurTab = 'all';
-  return { filled, glovesView, emptyRings, empty, essView };
+  stashTab = 'Equipment';
+  const equipView = stash();
+  stashTab = 'Gems';
+  const gemsView = stash();
+  state.gemStash = [];
+  const noGemsView = stash();
+  stashTab = 'all';
+  return { filled, glovesView, emptyRings, empty, essView, equipView, gemsView, noGemsView, gemsKept, keptErr };
 })()`, context);
 
 // What the currency tab bar must hold, computed from the shipped data, not hard-coded.
@@ -169,27 +182,62 @@ assert.ok(rings.some(s => s.title === 'Rings' && s.body.includes('Nothing here y
 assert.ok(!render.emptyRings.includes('Equipment drops appear here after successful encounters.'),
   'the drop-hint fallback shows only in the All view');
 
-// 10. The currency sections share the tab UI: All plus one glyph per section, corner
-// counts from the shipped data, and selecting one shows only that section's panel.
-const curTabs = tabButtons(render.filled, 'stash-cur-tab');
-assert.equal(curTabs.length, meta.sections.length + 1, 'one currency tab per section, plus All');
-for (const name of meta.sections)
-  assert.ok(curTabs.some(t => t.includes(`data-value="${name}"`)), `the ${name} glyph tab exists`);
-assert.match(render.filled, /data-action="stash-cur-tab" data-value="all"[^>]*>.*?<i class="tabCount" aria-hidden="true">/s,
-  'the currency All tab carries a corner count');
+// 10. One master tab bar drives the whole Stash: All, one glyph per currency section, plus
+// Equipment and Gems, corner counts taken from the shipped data.
+const masterTabs = tabButtons(render.filled, 'stash-tab');
+assert.equal(masterTabs.length, meta.sections.length + 3, 'one tab per currency section, plus All, Equipment and Gems');
+for (const name of [...meta.sections, 'Equipment', 'Gems'])
+  assert.ok(masterTabs.some(t => t.includes(`data-value="${name}"`)), `the ${name} glyph tab exists`);
+assert.ok(masterTabs.some(t => t.includes('data-value="all"') && t.includes('stashTab active')),
+  'the All tab is pressed in the default view');
 for (const name of ['Essences', 'Harvest', 'Scarabs'])
-  assert.match(render.filled, new RegExp(`data-value="${name}"[^>]*>[\\s\\S]*?<i class="tabCount" aria-hidden="true">${meta.sizes[name]}</i>`),
+  assert.match(render.filled, new RegExp(`data-action="stash-tab" data-value="${name}"[^>]*>[\\s\\S]*?<i class="tabCount" aria-hidden="true">${meta.sizes[name]}</i>`),
     `the ${name} tab counts its ${meta.sizes[name]} currency types`);
-assert.ok(curTabs.some(t => t.includes('data-value="all"') && t.includes('stashTab active')),
-  'the currency All tab is pressed by default');
+assert.match(render.filled, /data-action="stash-tab" data-value="Equipment"[^>]*>[\s\S]*?<i class="tabCount" aria-hidden="true">8<\/i>/,
+  'the Equipment tab counts the whole bag');
+if (render.gemsKept)
+  assert.match(render.filled, new RegExp(`data-action="stash-tab" data-value="Gems"[^>]*>[\\s\\S]*?<i class="tabCount" aria-hidden="true">${render.gemsKept}<\\/i>`),
+    `the Gems tab counts the ${render.gemsKept} kept gems`);
+
+// 11. A selected currency section shows only that section - no other section, no equipment
+// shelves, no gems, and no equipment sub-bar.
 const essSections = sections(render.essView);
 assert.equal(essSections.filter(s => s.title === 'Essences').length, 1, 'the Essences tab shows the Essences panel');
 assert.equal(essSections.filter(s => meta.sections.includes(s.title) && s.title !== 'Essences').length, 0,
   'the Essences tab hides every other currency section');
-assert.ok(/class="stashTab active" data-action="stash-cur-tab" data-value="Essences"/.test(render.essView),
+assert.ok(!essSections.some(s => ['Equipment', 'Kept Gems vs Active Gem'].includes(s.title)),
+  'the Essences tab hides the equipment shelves and the kept gems');
+assert.ok(/class="stashTab active" data-action="stash-tab" data-value="Essences"/.test(render.essView),
   'the Essences glyph is pressed while that section is open');
-assert.equal(tabButtons(render.essView, 'stash-cur-tab').length, meta.sections.length + 1,
-  'the currency tab bar stays available inside a section');
-assert.ok(essSections.some(s => s.title === 'Equipment'), 'the Equipment shelves are untouched by currency tabs');
+assert.equal(tabButtons(render.essView, 'stash-tab').length, meta.sections.length + 3,
+  'the master tab bar stays available inside a section');
+assert.equal(tabButtons(render.essView, 'stash-equip-tab').length, 0, 'no equipment sub-bar outside the Equipment view');
 
-console.log('Stash equipment category tests passed: 7 category panels, glyph tab bars for shelves and currency sections, tab filtering, rings merged, empty-shelf states.');
+// 12. The Equipment tab shows the shelves with their category sub-bar, and nothing else.
+const equipSections = sections(render.equipView);
+assert.equal(equipSections.filter(s => s.title === 'Equipment').length, 1, 'the Equipment tab shows the shelves panel');
+assert.equal(equipSections.filter(s => ['Weapons', 'Helms', 'Body Armour', 'Gloves', 'Boots', 'Rings', 'Amulets'].includes(s.title)).length, 7,
+  'the Equipment tab shows every non-empty category panel');
+assert.equal(equipSections.filter(s => meta.sections.includes(s.title)).length, 0, 'the Equipment tab hides the currency sections');
+assert.ok(!equipSections.some(s => s.title === 'Kept Gems vs Active Gem'), 'the Equipment tab hides the kept gems');
+assert.equal(tabButtons(render.equipView, 'stash-equip-tab').length, 8, 'the Equipment view keeps its category sub-bar');
+assert.equal((render.equipView.match(/class="equipTile"/g) || []).length, 8, 'the Equipment view lists the whole bag');
+
+// 13. The Gems tab shows the kept-gems comparison alone, and says so when nothing is kept.
+assert.equal(render.keptErr, '', 'the seeded gem lands in the gem stash through storeGem');
+assert.equal(render.gemsKept, 1, 'the seeded gem is the only kept gem');
+const gemSections = sections(render.gemsView);
+assert.equal(gemSections.filter(s => s.title === 'Kept Gems vs Active Gem').length, 1, 'the Gems tab shows the kept-gems panel');
+assert.ok(gemSections.some(s => s.title === 'Kept Gems vs Active Gem' && s.body.includes('Manage Gems')),
+  'the Gems tab shows the live comparison panel, not its empty state');
+assert.equal(gemSections.filter(s => ['Equipment', ...meta.sections].includes(s.title)).length, 0,
+  'the Gems tab hides the equipment shelves and every currency section');
+assert.ok(/class="stashTab active" data-action="stash-tab" data-value="Gems"/.test(render.gemsView),
+  'the Gems glyph is pressed while the gems are open');
+assert.ok(sections(render.noGemsView).some(s => s.title === 'Kept Gems vs Active Gem'
+  && s.body.includes('No gems kept yet.')),
+  'the Gems tab states the empty gem stash instead of opening a blank page');
+assert.equal(tabButtons(render.noGemsView, 'stash-tab').length, meta.sections.length + 3,
+  'the tab bar survives an empty gem stash');
+
+console.log('Stash tab tests passed: one glyph tab bar over currency sections, Equipment and Gems, the equipment shelves keep their category sub-bar, tab filtering, rings merged, empty states.');
