@@ -1124,6 +1124,17 @@ function supportKind(text) {
 // thing a player cannot debug from a damage number. Only three gates are enforced, and every one
 // of them is stated by the official sentence itself: the skill's tags, the support's own
 // requirements, and a "can only support Skill Gems requiring Level N or lower" cap.
+// The damage types a skill's own numbers carry. A skill with no element tag has its damage put
+// in the physical bucket by gemDamage() below, so it IS the physical skill those sentences talk
+// about: Cleave carries no "Physical" tag and still answers "Supported Physical Skill Gems".
+// PoEDB tags the element but never the physical of an ordinary hit, which is why the fallback
+// belongs here and in gemDamage(), in one voice.
+function skillDamageTypes(skillTags) {
+  const lowered = (skillTags || []).map(tag => String(tag).toLowerCase());
+  const elements = ['fire', 'cold', 'lightning', 'chaos', 'physical'].filter(tag => lowered.includes(tag));
+  return elements.length ? elements : ['physical'];
+}
+
 function supportRules(entry, skill, who) {
   const out = { level: 0, quality: 0, more: 1, inc: 0, moreType: {}, incType: {},
     speed: 0, mana: 1, crit: 0, critMulti: 0, added: {}, convert: [], links: [], applied: 0 };
@@ -1137,7 +1148,8 @@ function supportRules(entry, skill, who) {
   for (const link of supportLinks(entry)) {
     const gem = link.gem, data = GEM_DATA[gem.slug], rules = table[gem.slug];
     const status = { name: data ? data.n : gem.slug, slug: gem.slug, level: gem.level,
-      socket: link.socket, applies: false, why: 'does not change anything this character can feel', lines: [] };
+      socket: link.socket, applies: false, why: 'does not change anything this character can feel',
+      gate: '', lines: [] };
     out.links.push(status);
     if (!data || !rules) { status.why = 'has no official rule table'; continue; }
     const conflicting = rules.x || [];
@@ -1190,6 +1202,10 @@ function supportRules(entry, skill, who) {
     // wrong TYPE for this skill reads the same as one whose numbers PoEDB left blank.
     let gate = '';
     const nameTags = list => list.join(list.length > 1 ? ' and ' : ' ');
+    // "Fire", "Fire or Cold", "Fire, Cold or Lightning" - the elements a sentence asks for, read
+    // the way the game's own wording reads them.
+    const nameTypes = list => list.length < 2 ? list.join('')
+      : list.slice(0, -1).join(', ') + ' or ' + list[list.length - 1];
     for (const col in rules.k) {
       const effect = supportKind(rules.k[col]);
       if (effect.kind === 'other' || effect.kind === 'cap') continue;
@@ -1206,10 +1222,17 @@ function supportRules(entry, skill, who) {
       // SCOPE the multiplier lands on ("more Elemental Damage" moves fire/cold/lightning and
       // leaves the physical hit alone). On any other kind it is a GATE written in the same
       // sentence ("Supported Fire Skills gain +2 Levels"), so a skill that is not of that
-      // element takes no part of the line at all.
-      const skillElementTags = skillTags.map(tag => String(tag).toLowerCase());
-      if (scoped && !['more', 'less', 'inc', 'added', 'convert'].includes(effect.kind)
-        && !scoped.some(type => skillElementTags.includes(type))) continue;
+      // element takes no part of the line at all. Both readings use the same element set the
+      // damage model uses, so a sentence cannot ask for a tag the numbers never carry.
+      const skillDamage = skillDamageTypes(skillTags);
+      if (scoped && !scoped.some(type => skillDamage.includes(type))) {
+        gate = gate || 'does not deal ' + nameTypes(scoped.map(type => type[0].toUpperCase() + type.slice(1))) + ' Damage';
+        continue;
+      }
+      if (scoped && effect.kind === 'convert' && !skillDamage.includes(effect.from)) {
+        gate = gate || 'does not deal ' + nameTypes([effect.from[0].toUpperCase() + effect.from.slice(1)]) + ' Damage to convert';
+        continue;
+      }
       const push = (map, value) => {
         if (!scoped) return null;
         for (const type of scoped) map[type] = (map[type] || 0) + value;
@@ -1270,6 +1293,11 @@ function supportRules(entry, skill, who) {
     }
     status.applies = true;
     status.why = '';
+    // A support can bite on one line and be refused on another ("Awakened Brutality" gives the
+    // critical multiplier to a spell but its physical damage line needs a physical skill). The
+    // player sees the applied numbers, so the refused half has to be named too, or the number
+    // they expected is missing with no explanation.
+    if (gate) status.gate = gate;
     taken.push(gem.slug);
     out.applied++;
   }

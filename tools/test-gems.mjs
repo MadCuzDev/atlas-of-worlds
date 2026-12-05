@@ -162,12 +162,19 @@ console.log('makeGem tests passed.');
 run(`
   state = starter('Tester','marauder',true);
   const gem = makeGem('cleave', 1, 0);
-  assert.equal(gemXpForLevel('cleave', 2), 308);
+  // PoEDB's Experience cell is the cost of the step FROM that level, so a level 1 gem is 70 away
+  // from level 2 and level 2 is 308 further on.
+  assert.equal(gemXpStep('cleave', 1), 70);
+  assert.equal(gemXpStep('cleave', 2), 308);
   assert.equal(gemLevelFromXp('cleave', 0), 1);
-  assert.equal(gemLevelFromXp('cleave', 70), 1);
+  assert.equal(gemLevelFromXp('cleave', 69), 1);
+  assert.equal(gemLevelFromXp('cleave', 70), 2);
   assert.equal(gemLevelFromXp('cleave', 308), 2);
   assert.equal(gemLevelFromXp('cleave', 1554), 3);
-  assert.equal(gemLevelFromXp('cleave', 1e9), 40); // cleave mx is 40
+  // The listing's experience cells stop at level 19 because level 20 is the official gem cap, so
+  // experience cannot walk a gem past it (see gemXpCeiling) - and it never runs on for free.
+  assert.equal(gemXpCeiling('cleave'), 20);
+  assert.equal(gemLevelFromXp('cleave', 1e9), 20);
   
   addGemXp(gem, 308);
   assert.equal(gem.level, 2);
@@ -829,6 +836,163 @@ function runSup(code, stored = null) {
   assert.ok(measured.gated.links[0].lines.length > 0, 'even a refused support shows what it promises');
   assert.match(String(measured.refuse), /support gem/i, 'a support cannot be made the active skill');
   console.log('Support effect tests passed.');
+}
+
+// The gem experience readout. The official Experience cells are the cost of each step, so the panel
+// shows the step the gem is actually on rather than a lifetime total, and a level-up is announced in
+// the Activity Log with the same threshold the engine used. The exceptional supports price their
+// first step past two hundred million; those figures are printed short rather than as a wall of
+// digits, and the cached numbers themselves must stay as the scrape found them.
+{
+  const measured = JSON.parse(runSup(`(() => {
+    state = starter('Leveller','scion',true);
+    const step2 = gemXpProgress('cleave', 1, 69);
+    const step3 = gemXpProgress('cleave', 2, 377);
+    const top = gemXpCeiling('cleave');
+    const maxed = gemXpProgress('cleave', top, 1e9);
+    const huge = gemXpProgress('enhance-support', 1, 0);
+    addGemXp(makeGem('cleave', 1, 0), 70);
+    const entry = state.log.find(e => /gem is now level 2/.test(e.text));
+    // A huge grant must stop at the official cap instead of running the gem to the last row of its
+    // listing: the step table simply has no step past that point.
+    const rich = makeGem('cleave', 1, 0); addGemXp(rich, 1e9);
+    const supportRich = makeGem('enhance-support', 1, 0); addGemXp(supportRich, 1e12);
+    return JSON.stringify({
+      step2, label2: gemXpLabel(step2),
+      step3, label3: gemXpLabel(step3),
+      maxed, maxLabel: gemXpLabel(maxed),
+      huge, hugeLabel: gemXpLabel(huge),
+      officialEnhanceStep: gemXpStep('enhance-support', 1),
+      entry: entry && { text: entry.text, icon: entry.icon, tone: entry.tone },
+      ceilings: ['cleave', 'fireball', 'enhance-support'].map(s => s + '=' + gemXpCeiling(s)),
+      rich: { level: rich.level, xp: rich.xp, label: gemXpLabel(gemXpProgress('cleave', rich.level, rich.xp)) },
+      supportRich: supportRich.level,
+      canLevel: [19, 20].map(l => gemCanLevel('cleave', l)),
+      lastStep: gemXpProgress('cleave', top, 1e9),
+    });
+  })()`));
+  assert.equal(measured.step2.need, 70, 'the printed step is that step\u2019s official cost');
+  assert.equal(measured.step2.have, 69, `one short of the step reads as one short: ${measured.step2.have}`);
+  assert.match(measured.label2, /69 \/ 70 XP to Lvl 2/, `the readout names the next level: ${measured.label2}`);
+  assert.equal(measured.step3.have, 307, 'the step is measured from the gem\u2019s current level, not from zero');
+  assert.equal(measured.step3.need, 308, `the step is the next official cost: ${measured.step3.need}`);
+  assert.equal(measured.maxed.maxed, true, 'a gem at its last level has no next step');
+  assert.match(measured.maxLabel, /gem level maxed/, `a maxed gem says so: ${measured.maxLabel}`);
+  assert.ok(measured.huge.need > 1e6, `the cached exceptional-support step is kept as scraped: ${measured.officialEnhanceStep}`);
+  assert.ok(!/\d{7,}/.test(measured.hugeLabel), `no wall of digits in a row: ${measured.hugeLabel}`);
+  assert.match(measured.hugeLabel, /XP to Lvl 2/, `the huge step is still named as a step: ${measured.hugeLabel}`);
+  assert.ok(measured.entry, 'a gem level-up reaches the Activity Log');
+  assert.equal(measured.entry.text, 'Your Cleave gem is now level 2.', `the log names the gem and its new level: ${measured.entry && measured.entry.text}`);
+  assert.equal(measured.entry.icon, '✚', 'the level-up line carries its own icon');
+  // The readout and the levelling loop agree on where the official listing runs out: level 20 for a
+  // skill gem and level 3 for an exceptional support, which is the cap in the data, not the number
+  // of rows the page happened to print.
+  assert.deepEqual(measured.ceilings, ['cleave=20', 'fireball=20', 'enhance-support=3'],
+    `the ceiling is the official cap rather than the row count: ${measured.ceilings.join(' ')}`);
+  assert.equal(measured.rich.level, 20, `a billion xp cannot skip past the cap: ${measured.rich.level}`);
+  assert.equal(measured.supportRich, 3, `nor can a trillion on an exceptional support: ${measured.supportRich}`);
+  assert.deepEqual(measured.canLevel, [true, false], 'level 19 can still take a step, level 20 cannot');
+  assert.equal(measured.lastStep.maxed, true, 'the readout calls the last official step the end of the road');
+  assert.match(measured.rich.label, /gem level maxed/, `and says so on the row: ${measured.rich.label}`);
+  console.log('Gem experience readout tests passed.');
+}
+
+// The same readout has to reach the player everywhere a gem row is drawn. A kept gem in the stash
+// once printed its lifetime total ("342051651 XP"), which is a number no decision depends on, while
+// the socketed row printed the step it is on. Both rows are checked here against the source, because
+// the panel is built inside src/ui.js and the vm suites above never parse that file.
+{
+  const ui = readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8');
+  const rowLines = ui.split('\n').filter(line => /<small>Lvl \$\{gem\.level\}/.test(line));
+  assert.ok(rowLines.length >= 3, `gem rows are drawn on Build, in the stash list and in the comparison panel: ${rowLines.length} row templates`);
+  for (const line of rowLines)
+    assert.ok(/gemXpLabel\(gemXpProgress\(/.test(line) || /xpText/.test(line),
+      `every gem row uses the step readout: ${line.slice(0, 120)}`);
+  assert.ok((ui.match(/gemXpLabel\(gemXpProgress\(/g) || []).length >= 3,
+    'the readout is called once per row template, not borrowed from one screen');
+  assert.ok(!/\$\{gem\.xp\} XP/.test(ui), 'no gem row prints a raw lifetime xp total');
+  console.log('Gem row readout tests passed.');
+}
+
+// An elemental or physical sentence must meet the damage the skill actually deals. PoEDB tags a
+// spell with its element but never marks the physical of an ordinary hit, and gemDamage() puts an
+// untagged skill's damage in the physical bucket - so Cleave answers "Supported Physical Skill
+// Gems" and "more Physical Damage", and a chaos or elemental sentence has nothing to bite on.
+// A support whose lines split this way applies on the lines it can keep, and names the ones it
+// had to drop.
+{
+  const measured = JSON.parse(runSup(`(() => {
+    state = starter('Element','scion',true);
+    // The requirement gate has its own tests; here only the damage type is in question.
+    gemUnmet = () => [];
+    const weapon = state.gear.weapon;
+    weapon.sockets = 2; weapon.colors = ['R','G'];
+    const put = (slot, slug, lvl) => { const g = makeGem(slug, lvl, 0); g.id = 'g-' + slug; weapon.gems[slot] = g; };
+    const read = () => {
+      const sup = supportRules({ gem: weapon.gems[0], item: weapon, socket: 0 }, weapon.gems[0], state);
+      const link = sup.links[0] || {};
+      return { applies: link.applies === true, why: link.why || '', gate: link.gate || '',
+        levels: sup.level, speed: sup.speed, more: sup.more,
+        buckets: Object.keys(sup.moreType).sort().join(',') };
+    };
+    const NAME = { 'brutality-support': 'Brutality', 'awakened-added-fire-damage-support': 'AddedFire',
+      'awakened-void-manipulation-support': 'Void', 'awakened-elemental-focus-support': 'ElementalFocus',
+      'focused-ballista-support': 'Ballista' };
+    const out = { cleaveTypes: (GEM_DATA.cleave.t || []).join(','), fireballTypes: (GEM_DATA.fireball.t || []).join(',') };
+    for (const skill of ['cleave', 'fireball']) {
+      const key = skill[0].toUpperCase() + skill.slice(1);
+      for (const support in NAME) {
+        put(0, skill, 1); state.activeGemId = weapon.gems[0].id;
+        put(1, support, GEM_DATA[support].mx);
+        out[key + NAME[support]] = read();
+      }
+      weapon.gems[1] = null;
+    }
+    return JSON.stringify(out);
+  })()`));
+
+  assert.ok(!/Physical/.test(measured.cleaveTypes), `Cleave carries no element tag: ${measured.cleaveTypes}`);
+  assert.ok(/Fire/.test(measured.fireballTypes), `Fireball is tagged by its element: ${measured.fireballTypes}`);
+
+  // An untagged melee hit IS the physical skill these sentences ask for.
+  const physical = measured.CleaveBrutality, spellPhysical = measured.FireballBrutality;
+  assert.equal(physical.applies, true, `a physical skill answers a physical sentence: ${physical.why}`);
+  assert.equal(physical.buckets, 'physical', 'the multiplier lands in the physical bucket');
+  assert.equal(physical.gate, '', 'nothing of a matching support is skipped');
+  assert.equal(spellPhysical.applies, false, `a fire spell gains nothing from more physical: ${spellPhysical.why}`);
+  assert.equal(spellPhysical.buckets, '', 'a refused line leaves no multiplier behind');
+  assert.match(spellPhysical.why, /does not deal Physical Damage/, `the refusal names the missing damage: ${spellPhysical.why}`);
+  // The same reading applies to a grant written as "Supported Physical Skill Gems": that types=
+  // is a gate on a level line, not a scope, and the chaos pair behaves alike.
+  const levels = measured.CleaveAddedFire, spellLevels = measured.FireballAddedFire;
+  assert.equal(levels.applies, true, `the physical level grant reaches an untagged skill: ${levels.why}`);
+  assert.ok(levels.levels >= 1, `and moves the supported gem level: ${levels.levels}`);
+  assert.equal(spellLevels.applies, false, `a fire spell is outside that grant: ${spellLevels.why}`);
+  assert.equal(spellLevels.levels, 0, `and gains no levels from it: ${spellLevels.levels}`);
+  assert.match(spellLevels.why, /does not deal Physical Damage/, `for the same reason: ${spellLevels.why}`);
+  const voided = measured.CleaveVoid, spellVoid = measured.FireballVoid;
+  assert.equal(voided.applies, false, `chaos finds nothing on a physical hit: ${voided.why}`);
+  assert.match(voided.why, /does not deal Chaos Damage/, `the chaos refusal is named: ${voided.why}`);
+  // The whole support fails when every one of its lines asks for another element, and the same
+  // support bites as soon as the skill deals it. "Elemental" is read as the three elements, so a
+  // fire spell answers it and the multiplier is kept inside those buckets.
+  const elemental = measured.CleaveElementalFocus, spellElemental = measured.FireballElementalFocus;
+  assert.equal(elemental.applies, false, `every line of an elemental support fails on a physical hit: ${elemental.why}`);
+  assert.match(elemental.why, /does not deal Fire, Cold or Lightning Damage/, `the refusal lists the elements: ${elemental.why}`);
+  assert.equal(spellElemental.applies, true, `the same support bites on a fire spell: ${spellElemental.why}`);
+  assert.ok(spellElemental.levels >= 1, `including its level grant: ${spellElemental.levels}`);
+  assert.equal(spellElemental.buckets, 'cold,fire,lightning', 'the multiplier stays in the elemental buckets');
+  assert.ok(!/physical/.test(spellElemental.buckets), `and never touches the physical of a fire skill: ${spellElemental.buckets}`);
+  // A support is a set of lines, not one verdict: on a spell the attack-speed line is refused
+  // while the flat damage line still lands, and the row has to say both.
+  const ballistaSpell = measured.FireballBallista, ballistaAttack = measured.CleaveBallista;
+  assert.equal(ballistaSpell.applies, true, 'its ungated line still applies to a spell');
+  assert.ok(ballistaSpell.more > 1, `the flat damage multiplier is there: ${ballistaSpell.more}`);
+  assert.equal(ballistaSpell.speed, 0, `the attack-speed line is not: ${ballistaSpell.speed}`);
+  assert.match(ballistaSpell.gate, /only supports Attack skills/, `and the dropped line is named: ${ballistaSpell.gate}`);
+  assert.ok(ballistaAttack.speed > 0, 'that same line lands on an Attack skill');
+  assert.equal(ballistaAttack.gate, '', 'where nothing had to be dropped');
+  console.log('Support damage-type tests passed.');
 }
 
 console.log('All gem tests passed!');

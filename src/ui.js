@@ -275,7 +275,7 @@ function gemComparisonPanel(){
   const verdict=unmet.length?'<span class="tag failure">Cannot be used</span>'
    :delta===null?'<span class="tag">No socket to compare</span>'
    :`<span class="tag ${delta>0?'running':delta<0?'failure':''}">${delta>0?'+':''}${(delta*100).toFixed(1)}% DPS</span>`;
-  return `<div class="gemRow${unmet.length?' blocked':''}">${icon?`<img class="gemicon" src="${icon}" alt="">`:''}<span><strong>${d.n}</strong><small>Lvl ${gem.level} · Quality +${q}% · in your gem stash</small></span><span class="buttonrow gemActions">${verdict}</span></div>`;
+  return `<div class="gemRow${unmet.length?' blocked':''}">${icon?`<img class="gemicon" src="${icon}" alt="">`:''}<span><strong>${d.n}</strong><small>Lvl ${gem.level} · ${gemXpLabel(gemXpProgress(gem.slug,gem.level,gem.xp))} · Quality +${q}% · in your gem stash</small></span><span class="buttonrow gemActions">${verdict}</span></div>`;
  }).join('');
  const more=kept.length>16?`<p class="notice">${kept.length-16} more kept gems are listed on the Build screen.</p>`:'';
  return `<section class="panel">${panelTitle('Kept Gems vs Active Gem','⚔',current?`<span class="tag">${(GEM_DATA[current.gem.slug]||{}).n||'Gem'} · ${fmt(b.dps)} DPS</span>`:'<span class="tag">No active gem</span>')}<div class="gemList">${rows}</div>${more}<p class="notice">Each tag is the effective DPS this gem would give in place of your active gem. Socket them from the gem panel on the Build screen.</p><div class="buttonrow">${btn('Manage Gems','nav','small',false,'build')}</div></section>`;
@@ -371,7 +371,7 @@ function gemSupportNotes(item,socket,gem,who){
  if(gemIsSupport(gem.slug))return '';
  const rules=supportRules({item,socket,gem},gem,who);
  if(!rules.links.length)return '';
- return rules.links.map(link=>`<small class="gemDesc${link.applies?'':' gemWarn'}">${link.name} Lvl ${link.level}: ${link.applies?'applied':'not applied - '+link.why}${link.lines.length?` · ${link.lines.join(' ')}`:''}</small>`).join('');
+ return rules.links.map(link=>`<small class="gemDesc${link.applies?'':' gemWarn'}">${link.name} Lvl ${link.level}: ${link.applies?'applied':'not applied - '+link.why}${link.lines.length?` · ${link.lines.join(' ')}`:''}${link.applies&&link.gate?` · part of it skipped: it ${link.gate}`:''}</small>`).join('');
 }
 function gemPanelBody(){
  const socketed=getSocketedGems();
@@ -379,12 +379,12 @@ function gemPanelBody(){
  const who=gemCharacter();
  const rows=socketed.map(({item,slot,socket,gem})=>{
   const d=GEM_DATA[gem.slug];if(!d)return '';
-  const icon=gemIcon(gem.slug),active=state.activeGemId===gem.id,next=gemXpForLevel(gem.slug,gem.level+1);
+  const icon=gemIcon(gem.slug),active=state.activeGemId===gem.id,xpText=gemXpLabel(gemXpProgress(gem.slug,gem.level,gem.xp));
   const desc=gemDescription(gem.slug);
   const q=Math.max(0,Math.min(20,gem.quality||0)),qualityRows=typeof GEM_QUALITY==='object'?GEM_QUALITY[gem.slug]:null;
   const qe=gemQualityEffects(gem);
   const need=gemRequirements(gem.slug,gem.level),unmet=gemUnmet(gem,who),wants=gemRequirementText(need);
-  return `<div class="gemRow${active?' active':''}${unmet.length?' blocked':''}">${icon?`<img class="gemicon" src="${icon}" alt="">`:''}<span><strong>${d.n}</strong><small>Lvl ${gem.level} · ${slot} socket ${socket+1} (${GEM_SOCKET_NAMES[item.colors[socket]]||item.colors[socket]}) · ${next?gem.xp+' / '+next+' XP':gem.xp+' XP'}${d.c==='X'?' · colourless':(gemMatchesSocket(gem.slug,item.colors[socket])?'':' · off-colour')}${wants?' · wants '+wants:''} · Quality +${q}%</small>${unmet.length?`<small class="gemWarn">You still need ${unmet.join(', ')} to use this gem. It is socketed but does nothing.</small>`:''}${q&&qe?`<small class="gemDesc">${qe.lines.join(' · ')}</small>`:''}${desc?`<small class="gemDesc">${desc}</small>`:''}${gemSupportNotes(item,socket,gem,who)}</span><span class="buttonrow gemActions">${gemIsSupport(gem.slug)?'<span class="tag">Support</span>':unmet.length?'<span class="tag failure">Cannot be used</span>':(active?'<span class="tag">Active</span>':btn('Set Active','gem-activate','primary',false,gem.id))}${q<20&&qualityRows&&qualityRows.length&&amount('prism')>0?btn('Use Prism','gem-prism','small',false,item.id+'#'+socket):''}${btn('Remove','gem-remove','warn',false,item.id+'#'+socket)}</span></div>`;
+  return `<div class="gemRow${active?' active':''}${unmet.length?' blocked':''}">${icon?`<img class="gemicon" src="${icon}" alt="">`:''}<span><strong>${d.n}</strong><small>Lvl ${gem.level} · ${slot} socket ${socket+1} (${GEM_SOCKET_NAMES[item.colors[socket]]||item.colors[socket]}) · ${xpText}${d.c==='X'?' · colourless':(gemMatchesSocket(gem.slug,item.colors[socket])?'':' · off-colour')}${wants?' · wants '+wants:''} · Quality +${q}%</small>${unmet.length?`<small class="gemWarn">You still need ${unmet.join(', ')} to use this gem. It is socketed but does nothing.</small>`:''}${q&&qe?`<small class="gemDesc">${qe.lines.join(' · ')}</small>`:''}${desc?`<small class="gemDesc">${desc}</small>`:''}${gemSupportNotes(item,socket,gem,who)}</span><span class="buttonrow gemActions">${gemIsSupport(gem.slug)?'<span class="tag">Support</span>':unmet.length?'<span class="tag failure">Cannot be used</span>':(active?'<span class="tag">Active</span>':btn('Set Active','gem-activate','primary',false,gem.id))}${q<20&&qualityRows&&qualityRows.length&&amount('prism')>0?btn('Use Prism','gem-prism','small',false,item.id+'#'+socket):''}${btn('Remove','gem-remove','warn',false,item.id+'#'+socket)}</span></div>`;
  }).join('');
  const free=freeGemSockets();
  const empty=free.map(({item,socket:i})=>`<button type="button" class="stageBtn" data-action="gem-pick" data-value="${item.id}#${i}"><span><strong>Socket a Gem</strong><small>${revealName(item)} · socket ${i+1} (${GEM_SOCKET_NAMES[item.colors[i]]||item.colors[i]})</small></span></button>`);
@@ -396,7 +396,7 @@ function gemPanelBody(){
   const qe=gemQualityEffects(gem);
   const need=gemRequirements(gem.slug,gem.level),unmet=gemUnmet(gem,who),wants=gemRequirementText(need);
   const places=free.map(({item,socket})=>btn('Into '+revealName(item)+' #'+(socket+1),'gem-keep-socket','small',false,gem.id+'#'+item.id+'#'+socket)).join('');
-  return `<div class="gemRow${unmet.length?' blocked':''}">${icon?`<img class="gemicon" src="${icon}" alt="">`:''}<span><strong>${d.n}</strong><small>Lvl ${gem.level} · in your gem stash · ${gem.xp} XP${wants?' · wants '+wants:''} · Quality +${q}%</small>${unmet.length?`<small class="gemWarn">You still need ${unmet.join(', ')} before this gem can be used.</small>`:''}${q&&qe?`<small class="gemDesc">${qe.lines.join(' · ')}</small>`:''}</span><span class="buttonrow gemActions">${places}${q<20&&qualityRows&&qualityRows.length&&amount('prism')>0?btn('Use Prism','gem-keep-prism','small',false,gem.id):''}${btn('Destroy','gem-keep-discard','warn',false,gem.id)}</span></div>`;
+  return `<div class="gemRow${unmet.length?' blocked':''}">${icon?`<img class="gemicon" src="${icon}" alt="">`:''}<span><strong>${d.n}</strong><small>Lvl ${gem.level} · in your gem stash · ${gemXpLabel(gemXpProgress(gem.slug,gem.level,gem.xp))}${wants?' · wants '+wants:''} · Quality +${q}%</small>${unmet.length?`<small class="gemWarn">You still need ${unmet.join(', ')} before this gem can be used.</small>`:''}${q&&qe?`<small class="gemDesc">${qe.lines.join(' · ')}</small>`:''}</span><span class="buttonrow gemActions">${places}${q<20&&qualityRows&&qualityRows.length&&amount('prism')>0?btn('Use Prism','gem-keep-prism','small',false,gem.id):''}${btn('Destroy','gem-keep-discard','warn',false,gem.id)}</span></div>`;
  }).join('');
  return `<div class="gemList">${rows||'<p class="notice">No gems socketed yet. Use a socket below to choose any of the '+Object.keys(GEM_DATA).length+' PoEDB skill gems.</p>'}</div>`+
   (empty.length?`<div class="grid2 gemSocketGrid">${empty.join('')}</div>`:'')+

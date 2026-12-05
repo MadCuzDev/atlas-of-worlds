@@ -3316,6 +3316,17 @@ function supportKind(text) {
 // thing a player cannot debug from a damage number. Only three gates are enforced, and every one
 // of them is stated by the official sentence itself: the skill's tags, the support's own
 // requirements, and a "can only support Skill Gems requiring Level N or lower" cap.
+// The damage types a skill's own numbers carry. A skill with no element tag has its damage put
+// in the physical bucket by gemDamage() below, so it IS the physical skill those sentences talk
+// about: Cleave carries no "Physical" tag and still answers "Supported Physical Skill Gems".
+// PoEDB tags the element but never the physical of an ordinary hit, which is why the fallback
+// belongs here and in gemDamage(), in one voice.
+function skillDamageTypes(skillTags) {
+  const lowered = (skillTags || []).map(tag => String(tag).toLowerCase());
+  const elements = ['fire', 'cold', 'lightning', 'chaos', 'physical'].filter(tag => lowered.includes(tag));
+  return elements.length ? elements : ['physical'];
+}
+
 function supportRules(entry, skill, who) {
   const out = { level: 0, quality: 0, more: 1, inc: 0, moreType: {}, incType: {},
     speed: 0, mana: 1, crit: 0, critMulti: 0, added: {}, convert: [], links: [], applied: 0 };
@@ -3329,7 +3340,8 @@ function supportRules(entry, skill, who) {
   for (const link of supportLinks(entry)) {
     const gem = link.gem, data = GEM_DATA[gem.slug], rules = table[gem.slug];
     const status = { name: data ? data.n : gem.slug, slug: gem.slug, level: gem.level,
-      socket: link.socket, applies: false, why: 'does not change anything this character can feel', lines: [] };
+      socket: link.socket, applies: false, why: 'does not change anything this character can feel',
+      gate: '', lines: [] };
     out.links.push(status);
     if (!data || !rules) { status.why = 'has no official rule table'; continue; }
     const conflicting = rules.x || [];
@@ -3382,6 +3394,10 @@ function supportRules(entry, skill, who) {
     // wrong TYPE for this skill reads the same as one whose numbers PoEDB left blank.
     let gate = '';
     const nameTags = list => list.join(list.length > 1 ? ' and ' : ' ');
+    // "Fire", "Fire or Cold", "Fire, Cold or Lightning" - the elements a sentence asks for, read
+    // the way the game's own wording reads them.
+    const nameTypes = list => list.length < 2 ? list.join('')
+      : list.slice(0, -1).join(', ') + ' or ' + list[list.length - 1];
     for (const col in rules.k) {
       const effect = supportKind(rules.k[col]);
       if (effect.kind === 'other' || effect.kind === 'cap') continue;
@@ -3398,10 +3414,17 @@ function supportRules(entry, skill, who) {
       // SCOPE the multiplier lands on ("more Elemental Damage" moves fire/cold/lightning and
       // leaves the physical hit alone). On any other kind it is a GATE written in the same
       // sentence ("Supported Fire Skills gain +2 Levels"), so a skill that is not of that
-      // element takes no part of the line at all.
-      const skillElementTags = skillTags.map(tag => String(tag).toLowerCase());
-      if (scoped && !['more', 'less', 'inc', 'added', 'convert'].includes(effect.kind)
-        && !scoped.some(type => skillElementTags.includes(type))) continue;
+      // element takes no part of the line at all. Both readings use the same element set the
+      // damage model uses, so a sentence cannot ask for a tag the numbers never carry.
+      const skillDamage = skillDamageTypes(skillTags);
+      if (scoped && !scoped.some(type => skillDamage.includes(type))) {
+        gate = gate || 'does not deal ' + nameTypes(scoped.map(type => type[0].toUpperCase() + type.slice(1))) + ' Damage';
+        continue;
+      }
+      if (scoped && effect.kind === 'convert' && !skillDamage.includes(effect.from)) {
+        gate = gate || 'does not deal ' + nameTypes([effect.from[0].toUpperCase() + effect.from.slice(1)]) + ' Damage to convert';
+        continue;
+      }
       const push = (map, value) => {
         if (!scoped) return null;
         for (const type of scoped) map[type] = (map[type] || 0) + value;
@@ -3462,6 +3485,11 @@ function supportRules(entry, skill, who) {
     }
     status.applies = true;
     status.why = '';
+    // A support can bite on one line and be refused on another ("Awakened Brutality" gives the
+    // critical multiplier to a spell but its physical damage line needs a physical skill). The
+    // player sees the applied numbers, so the refused half has to be named too, or the number
+    // they expected is missing with no explanation.
+    if (gate) status.gate = gate;
     taken.push(gem.slug);
     out.applied++;
   }
@@ -4975,7 +5003,7 @@ function gemComparisonPanel(){
   const verdict=unmet.length?'<span class="tag failure">Cannot be used</span>'
    :delta===null?'<span class="tag">No socket to compare</span>'
    :`<span class="tag ${delta>0?'running':delta<0?'failure':''}">${delta>0?'+':''}${(delta*100).toFixed(1)}% DPS</span>`;
-  return `<div class="gemRow${unmet.length?' blocked':''}">${icon?`<img class="gemicon" src="${icon}" alt="">`:''}<span><strong>${d.n}</strong><small>Lvl ${gem.level} · Quality +${q}% · in your gem stash</small></span><span class="buttonrow gemActions">${verdict}</span></div>`;
+  return `<div class="gemRow${unmet.length?' blocked':''}">${icon?`<img class="gemicon" src="${icon}" alt="">`:''}<span><strong>${d.n}</strong><small>Lvl ${gem.level} · ${gemXpLabel(gemXpProgress(gem.slug,gem.level,gem.xp))} · Quality +${q}% · in your gem stash</small></span><span class="buttonrow gemActions">${verdict}</span></div>`;
  }).join('');
  const more=kept.length>16?`<p class="notice">${kept.length-16} more kept gems are listed on the Build screen.</p>`:'';
  return `<section class="panel">${panelTitle('Kept Gems vs Active Gem','⚔',current?`<span class="tag">${(GEM_DATA[current.gem.slug]||{}).n||'Gem'} · ${fmt(b.dps)} DPS</span>`:'<span class="tag">No active gem</span>')}<div class="gemList">${rows}</div>${more}<p class="notice">Each tag is the effective DPS this gem would give in place of your active gem. Socket them from the gem panel on the Build screen.</p><div class="buttonrow">${btn('Manage Gems','nav','small',false,'build')}</div></section>`;
@@ -5071,7 +5099,7 @@ function gemSupportNotes(item,socket,gem,who){
  if(gemIsSupport(gem.slug))return '';
  const rules=supportRules({item,socket,gem},gem,who);
  if(!rules.links.length)return '';
- return rules.links.map(link=>`<small class="gemDesc${link.applies?'':' gemWarn'}">${link.name} Lvl ${link.level}: ${link.applies?'applied':'not applied - '+link.why}${link.lines.length?` · ${link.lines.join(' ')}`:''}</small>`).join('');
+ return rules.links.map(link=>`<small class="gemDesc${link.applies?'':' gemWarn'}">${link.name} Lvl ${link.level}: ${link.applies?'applied':'not applied - '+link.why}${link.lines.length?` · ${link.lines.join(' ')}`:''}${link.applies&&link.gate?` · part of it skipped: it ${link.gate}`:''}</small>`).join('');
 }
 function gemPanelBody(){
  const socketed=getSocketedGems();
@@ -5079,12 +5107,12 @@ function gemPanelBody(){
  const who=gemCharacter();
  const rows=socketed.map(({item,slot,socket,gem})=>{
   const d=GEM_DATA[gem.slug];if(!d)return '';
-  const icon=gemIcon(gem.slug),active=state.activeGemId===gem.id,next=gemXpForLevel(gem.slug,gem.level+1);
+  const icon=gemIcon(gem.slug),active=state.activeGemId===gem.id,xpText=gemXpLabel(gemXpProgress(gem.slug,gem.level,gem.xp));
   const desc=gemDescription(gem.slug);
   const q=Math.max(0,Math.min(20,gem.quality||0)),qualityRows=typeof GEM_QUALITY==='object'?GEM_QUALITY[gem.slug]:null;
   const qe=gemQualityEffects(gem);
   const need=gemRequirements(gem.slug,gem.level),unmet=gemUnmet(gem,who),wants=gemRequirementText(need);
-  return `<div class="gemRow${active?' active':''}${unmet.length?' blocked':''}">${icon?`<img class="gemicon" src="${icon}" alt="">`:''}<span><strong>${d.n}</strong><small>Lvl ${gem.level} · ${slot} socket ${socket+1} (${GEM_SOCKET_NAMES[item.colors[socket]]||item.colors[socket]}) · ${next?gem.xp+' / '+next+' XP':gem.xp+' XP'}${d.c==='X'?' · colourless':(gemMatchesSocket(gem.slug,item.colors[socket])?'':' · off-colour')}${wants?' · wants '+wants:''} · Quality +${q}%</small>${unmet.length?`<small class="gemWarn">You still need ${unmet.join(', ')} to use this gem. It is socketed but does nothing.</small>`:''}${q&&qe?`<small class="gemDesc">${qe.lines.join(' · ')}</small>`:''}${desc?`<small class="gemDesc">${desc}</small>`:''}${gemSupportNotes(item,socket,gem,who)}</span><span class="buttonrow gemActions">${gemIsSupport(gem.slug)?'<span class="tag">Support</span>':unmet.length?'<span class="tag failure">Cannot be used</span>':(active?'<span class="tag">Active</span>':btn('Set Active','gem-activate','primary',false,gem.id))}${q<20&&qualityRows&&qualityRows.length&&amount('prism')>0?btn('Use Prism','gem-prism','small',false,item.id+'#'+socket):''}${btn('Remove','gem-remove','warn',false,item.id+'#'+socket)}</span></div>`;
+  return `<div class="gemRow${active?' active':''}${unmet.length?' blocked':''}">${icon?`<img class="gemicon" src="${icon}" alt="">`:''}<span><strong>${d.n}</strong><small>Lvl ${gem.level} · ${slot} socket ${socket+1} (${GEM_SOCKET_NAMES[item.colors[socket]]||item.colors[socket]}) · ${xpText}${d.c==='X'?' · colourless':(gemMatchesSocket(gem.slug,item.colors[socket])?'':' · off-colour')}${wants?' · wants '+wants:''} · Quality +${q}%</small>${unmet.length?`<small class="gemWarn">You still need ${unmet.join(', ')} to use this gem. It is socketed but does nothing.</small>`:''}${q&&qe?`<small class="gemDesc">${qe.lines.join(' · ')}</small>`:''}${desc?`<small class="gemDesc">${desc}</small>`:''}${gemSupportNotes(item,socket,gem,who)}</span><span class="buttonrow gemActions">${gemIsSupport(gem.slug)?'<span class="tag">Support</span>':unmet.length?'<span class="tag failure">Cannot be used</span>':(active?'<span class="tag">Active</span>':btn('Set Active','gem-activate','primary',false,gem.id))}${q<20&&qualityRows&&qualityRows.length&&amount('prism')>0?btn('Use Prism','gem-prism','small',false,item.id+'#'+socket):''}${btn('Remove','gem-remove','warn',false,item.id+'#'+socket)}</span></div>`;
  }).join('');
  const free=freeGemSockets();
  const empty=free.map(({item,socket:i})=>`<button type="button" class="stageBtn" data-action="gem-pick" data-value="${item.id}#${i}"><span><strong>Socket a Gem</strong><small>${revealName(item)} · socket ${i+1} (${GEM_SOCKET_NAMES[item.colors[i]]||item.colors[i]})</small></span></button>`);
@@ -5096,7 +5124,7 @@ function gemPanelBody(){
   const qe=gemQualityEffects(gem);
   const need=gemRequirements(gem.slug,gem.level),unmet=gemUnmet(gem,who),wants=gemRequirementText(need);
   const places=free.map(({item,socket})=>btn('Into '+revealName(item)+' #'+(socket+1),'gem-keep-socket','small',false,gem.id+'#'+item.id+'#'+socket)).join('');
-  return `<div class="gemRow${unmet.length?' blocked':''}">${icon?`<img class="gemicon" src="${icon}" alt="">`:''}<span><strong>${d.n}</strong><small>Lvl ${gem.level} · in your gem stash · ${gem.xp} XP${wants?' · wants '+wants:''} · Quality +${q}%</small>${unmet.length?`<small class="gemWarn">You still need ${unmet.join(', ')} before this gem can be used.</small>`:''}${q&&qe?`<small class="gemDesc">${qe.lines.join(' · ')}</small>`:''}</span><span class="buttonrow gemActions">${places}${q<20&&qualityRows&&qualityRows.length&&amount('prism')>0?btn('Use Prism','gem-keep-prism','small',false,gem.id):''}${btn('Destroy','gem-keep-discard','warn',false,gem.id)}</span></div>`;
+  return `<div class="gemRow${unmet.length?' blocked':''}">${icon?`<img class="gemicon" src="${icon}" alt="">`:''}<span><strong>${d.n}</strong><small>Lvl ${gem.level} · in your gem stash · ${gemXpLabel(gemXpProgress(gem.slug,gem.level,gem.xp))}${wants?' · wants '+wants:''} · Quality +${q}%</small>${unmet.length?`<small class="gemWarn">You still need ${unmet.join(', ')} before this gem can be used.</small>`:''}${q&&qe?`<small class="gemDesc">${qe.lines.join(' · ')}</small>`:''}</span><span class="buttonrow gemActions">${places}${q<20&&qualityRows&&qualityRows.length&&amount('prism')>0?btn('Use Prism','gem-keep-prism','small',false,gem.id):''}${btn('Destroy','gem-keep-discard','warn',false,gem.id)}</span></div>`;
  }).join('');
  return `<div class="gemList">${rows||'<p class="notice">No gems socketed yet. Use a socket below to choose any of the '+Object.keys(GEM_DATA).length+' PoEDB skill gems.</p>'}</div>`+
   (empty.length?`<div class="grid2 gemSocketGrid">${empty.join('')}</div>`:'')+
@@ -5651,31 +5679,86 @@ function gemQualityEffects(gem) {
   return { more, dmg, speed, byType, lines };
 }
 
-function gemXpForLevel(slug, level) {
+// PoEDB prints one "Experience" cell per gem level: the experience a gem needs to take the step
+// FROM that level, not a running total - in 407 of the 822 listings the cells dip at bracket
+// boundaries, which a running total never does. A blank cell means there is no step from that
+// level: a skill gem's table ends at 19 because level 20 is the official cap, an exceptional
+// support's ends after one or two steps. Read as totals the way the other columns are read, each
+// blank becomes a free step, and a socketed gem walks to its listed maximum in one kill, logging
+// a level for every step on the way.
+function gemXpStep(slug, level) {
   const data = GEM_DATA[slug];
   if (!data) return 0;
-  const idx = clamp(level, 1, data.mx) - 1;
-  const row = data.rows[idx];
-  if (!row) return 0;
   const xpCol = data.cols.indexOf('xp');
-  return xpCol >= 0 ? (row[xpCol] || 0) : 0;
+  if (xpCol < 0) return 0;
+  const row = data.rows[clamp(level, 1, data.mx) - 1];
+  return row ? Number(row[xpCol]) || 0 : 0;
+}
+
+// The running total of those steps: the experience a gem has to have earned to reach a level. A
+// gem's saved xp is one of these totals, so it stays one monotonic number across saves.
+function gemXpTable(slug) {
+  const data = GEM_DATA[slug];
+  if (!data) return { totals: [0, 0], top: 1 };
+  if (data._xpTotals) return data._xpTotals;
+  const totals = [0, 0];
+  let top = 1;
+  for (let level = 1; level < data.mx; level++) {
+    const step = gemXpStep(slug, level);
+    if (!(step > 0)) break;
+    totals[level + 1] = totals[level] + step;
+    top = level + 1;
+  }
+  return (data._xpTotals = { totals, top });
+}
+
+// The last level experience can actually reach, which for a 40-row skill listing is 20 and for an
+// exceptional support is its official cap of 3 - the listing's own last row, not its row count.
+function gemXpCeiling(slug) {
+  return gemXpTable(slug).top;
 }
 
 function gemLevelFromXp(slug, xp) {
-  const data = GEM_DATA[slug];
-  if (!data) return 1;
-  for (let i = 0; i < data.rows.length; i++) {
-    const row = data.rows[i];
-    const xpCol = data.cols.indexOf('xp');
-    const need = xpCol >= 0 ? (row[xpCol] || 0) : Infinity;
-    if (xp < need) return Math.max(1, i);
-  }
-  return data.mx;
+  const { totals, top } = gemXpTable(slug);
+  let level = 1;
+  while (level < top && (xp || 0) >= totals[level + 1]) level++;
+  return level;
 }
 
 function gemCanLevel(slug, level) {
+  return level < gemXpCeiling(slug);
+}
+
+// Where a gem stands on the step it is actually on, using exactly the thresholds addGemXp uses, so
+// the screen can never promise a level the engine would not grant. The official step costs run
+// from 70 experience to well past a billion, so the panel shows the current step rather than a
+// gem's lifetime total against some other level's threshold.
+function gemXpProgress(slug, level, xp) {
   const data = GEM_DATA[slug];
-  return data && level < data.mx;
+  if (!data) return null;
+  const { totals, top } = gemXpTable(slug);
+  const at = clamp(level, 1, data.mx);
+  if (!(at < top)) return { maxed: true, level: at, have: 0, need: 0, next: 0 };
+  const from = totals[at], need = totals[at + 1] - from;
+  const have = Math.max(0, Math.min(need, (xp || 0) - from));
+  return { maxed: false, level: at, next: at + 1, have, need };
+}
+
+// The cached xp cells of the exceptional supports run past a billion, so a plain number would
+// push the row wider than the panel for a step nobody can walk in one character. Written short,
+// never rounded away: the size of the step is the information.
+function gemXpNumber(value) {
+  if (value >= 1e9) return (value / 1e9).toFixed(2).replace(/\.?0+$/, '') + 'B';
+  if (value >= 1e6) return (value / 1e6).toFixed(2).replace(/\.?0+$/, '') + 'M';
+  if (value >= 1e4) return (value / 1e3).toFixed(1).replace(/\.0$/, '') + 'k';
+  return String(value);
+}
+
+function gemXpLabel(prog) {
+  if (!prog) return '';
+  if (prog.maxed) return 'gem level maxed';
+  if (!(prog.need > 0)) return '';
+  return `${gemXpNumber(prog.have)} / ${gemXpNumber(prog.need)} XP to Lvl ${prog.next}`;
 }
 
 function addGemXp(gem, amount) {
@@ -5684,9 +5767,10 @@ function addGemXp(gem, amount) {
   const data = GEM_DATA[gem.slug];
   if (!data) return;
   const before = gem.level;
-  while (gemCanLevel(gem.slug, gem.level)) {
-    const need = gemXpForLevel(gem.slug, gem.level + 1);
-    if (gem.xp < need) break;
+  // The step table ends where the official listing ends, so a gem simply stops earning levels
+  // there instead of running on to the last row of its listing.
+  const { totals } = gemXpTable(gem.slug);
+  while (totals[gem.level + 1] !== undefined && gem.xp >= totals[gem.level + 1]) {
     gem.level++;
     log(`Your ${data.n} gem is now level ${gem.level}.`, '✚', 'green');
   }
@@ -6022,7 +6106,7 @@ function gemTooltip(gem) {
   let lines = [];
   const iconData = typeof gemIcon === 'function' ? gemIcon(gem.slug) : null;
   if (iconData) lines.push(`<img src="${iconData}" alt="" style="width:32px;height:32px;image-rendering:pixelated">`);
-  lines.push(`${data.n} (Level ${gem.level})`, `Color: ${data.c}`, `XP: ${gem.xp}/${gemXpForLevel(gem.slug, gem.level + 1) || 'Max'}`, `Quality: +${Math.max(0, Math.min(20, Number(gem.quality) || 0))}%`);
+  lines.push(`${data.n} (Level ${gem.level})`, `Color: ${data.c}`, `XP: ${gemXpLabel(gemXpProgress(gem.slug, gem.level, gem.xp)) || 'gem level maxed'}`, `Quality: +${Math.max(0, Math.min(20, Number(gem.quality) || 0))}%`);
   const desc = gemDescription(gem.slug);
   if (desc) lines.push(desc);
   for (const col of data.cols) {

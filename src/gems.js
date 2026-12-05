@@ -143,31 +143,86 @@ function gemQualityEffects(gem) {
   return { more, dmg, speed, byType, lines };
 }
 
-function gemXpForLevel(slug, level) {
+// PoEDB prints one "Experience" cell per gem level: the experience a gem needs to take the step
+// FROM that level, not a running total - in 407 of the 822 listings the cells dip at bracket
+// boundaries, which a running total never does. A blank cell means there is no step from that
+// level: a skill gem's table ends at 19 because level 20 is the official cap, an exceptional
+// support's ends after one or two steps. Read as totals the way the other columns are read, each
+// blank becomes a free step, and a socketed gem walks to its listed maximum in one kill, logging
+// a level for every step on the way.
+function gemXpStep(slug, level) {
   const data = GEM_DATA[slug];
   if (!data) return 0;
-  const idx = clamp(level, 1, data.mx) - 1;
-  const row = data.rows[idx];
-  if (!row) return 0;
   const xpCol = data.cols.indexOf('xp');
-  return xpCol >= 0 ? (row[xpCol] || 0) : 0;
+  if (xpCol < 0) return 0;
+  const row = data.rows[clamp(level, 1, data.mx) - 1];
+  return row ? Number(row[xpCol]) || 0 : 0;
+}
+
+// The running total of those steps: the experience a gem has to have earned to reach a level. A
+// gem's saved xp is one of these totals, so it stays one monotonic number across saves.
+function gemXpTable(slug) {
+  const data = GEM_DATA[slug];
+  if (!data) return { totals: [0, 0], top: 1 };
+  if (data._xpTotals) return data._xpTotals;
+  const totals = [0, 0];
+  let top = 1;
+  for (let level = 1; level < data.mx; level++) {
+    const step = gemXpStep(slug, level);
+    if (!(step > 0)) break;
+    totals[level + 1] = totals[level] + step;
+    top = level + 1;
+  }
+  return (data._xpTotals = { totals, top });
+}
+
+// The last level experience can actually reach, which for a 40-row skill listing is 20 and for an
+// exceptional support is its official cap of 3 - the listing's own last row, not its row count.
+function gemXpCeiling(slug) {
+  return gemXpTable(slug).top;
 }
 
 function gemLevelFromXp(slug, xp) {
-  const data = GEM_DATA[slug];
-  if (!data) return 1;
-  for (let i = 0; i < data.rows.length; i++) {
-    const row = data.rows[i];
-    const xpCol = data.cols.indexOf('xp');
-    const need = xpCol >= 0 ? (row[xpCol] || 0) : Infinity;
-    if (xp < need) return Math.max(1, i);
-  }
-  return data.mx;
+  const { totals, top } = gemXpTable(slug);
+  let level = 1;
+  while (level < top && (xp || 0) >= totals[level + 1]) level++;
+  return level;
 }
 
 function gemCanLevel(slug, level) {
+  return level < gemXpCeiling(slug);
+}
+
+// Where a gem stands on the step it is actually on, using exactly the thresholds addGemXp uses, so
+// the screen can never promise a level the engine would not grant. The official step costs run
+// from 70 experience to well past a billion, so the panel shows the current step rather than a
+// gem's lifetime total against some other level's threshold.
+function gemXpProgress(slug, level, xp) {
   const data = GEM_DATA[slug];
-  return data && level < data.mx;
+  if (!data) return null;
+  const { totals, top } = gemXpTable(slug);
+  const at = clamp(level, 1, data.mx);
+  if (!(at < top)) return { maxed: true, level: at, have: 0, need: 0, next: 0 };
+  const from = totals[at], need = totals[at + 1] - from;
+  const have = Math.max(0, Math.min(need, (xp || 0) - from));
+  return { maxed: false, level: at, next: at + 1, have, need };
+}
+
+// The cached xp cells of the exceptional supports run past a billion, so a plain number would
+// push the row wider than the panel for a step nobody can walk in one character. Written short,
+// never rounded away: the size of the step is the information.
+function gemXpNumber(value) {
+  if (value >= 1e9) return (value / 1e9).toFixed(2).replace(/\.?0+$/, '') + 'B';
+  if (value >= 1e6) return (value / 1e6).toFixed(2).replace(/\.?0+$/, '') + 'M';
+  if (value >= 1e4) return (value / 1e3).toFixed(1).replace(/\.0$/, '') + 'k';
+  return String(value);
+}
+
+function gemXpLabel(prog) {
+  if (!prog) return '';
+  if (prog.maxed) return 'gem level maxed';
+  if (!(prog.need > 0)) return '';
+  return `${gemXpNumber(prog.have)} / ${gemXpNumber(prog.need)} XP to Lvl ${prog.next}`;
 }
 
 function addGemXp(gem, amount) {
@@ -176,9 +231,10 @@ function addGemXp(gem, amount) {
   const data = GEM_DATA[gem.slug];
   if (!data) return;
   const before = gem.level;
-  while (gemCanLevel(gem.slug, gem.level)) {
-    const need = gemXpForLevel(gem.slug, gem.level + 1);
-    if (gem.xp < need) break;
+  // The step table ends where the official listing ends, so a gem simply stops earning levels
+  // there instead of running on to the last row of its listing.
+  const { totals } = gemXpTable(gem.slug);
+  while (totals[gem.level + 1] !== undefined && gem.xp >= totals[gem.level + 1]) {
     gem.level++;
     log(`Your ${data.n} gem is now level ${gem.level}.`, '✚', 'green');
   }
@@ -514,7 +570,7 @@ function gemTooltip(gem) {
   let lines = [];
   const iconData = typeof gemIcon === 'function' ? gemIcon(gem.slug) : null;
   if (iconData) lines.push(`<img src="${iconData}" alt="" style="width:32px;height:32px;image-rendering:pixelated">`);
-  lines.push(`${data.n} (Level ${gem.level})`, `Color: ${data.c}`, `XP: ${gem.xp}/${gemXpForLevel(gem.slug, gem.level + 1) || 'Max'}`, `Quality: +${Math.max(0, Math.min(20, Number(gem.quality) || 0))}%`);
+  lines.push(`${data.n} (Level ${gem.level})`, `Color: ${data.c}`, `XP: ${gemXpLabel(gemXpProgress(gem.slug, gem.level, gem.xp)) || 'gem level maxed'}`, `Quality: +${Math.max(0, Math.min(20, Number(gem.quality) || 0))}%`);
   const desc = gemDescription(gem.slug);
   if (desc) lines.push(desc);
   for (const col of data.cols) {
