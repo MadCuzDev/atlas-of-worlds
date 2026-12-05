@@ -1,6 +1,7 @@
 // Gate: the Stash is driven by one PoE-style glyph tab bar - All, one square per currency
 // section (Currencies, Essences, Harvest, Scarabs, ...), plus Equipment and Gems - each tab
-// showing its symbol with a corner count, and selecting a tab filters the page to that one
+// showing its symbol with a printed label under it and a count badge, and selecting a tab
+// filters the page to that one
 // part of the stash. Inside the Equipment view the shelves keep their own category sub-bar
 // (All plus Weapons, Helms, Body Armour, Gloves, Boots, Rings, Amulets). The other suites
 // never load src/ui.js, so this renders the real stash() in a vm with a DOM shim: a section
@@ -240,4 +241,25 @@ assert.ok(sections(render.noGemsView).some(s => s.title === 'Kept Gems vs Active
 assert.equal(tabButtons(render.noGemsView, 'stash-tab').length, meta.sections.length + 3,
   'the tab bar survives an empty gem stash');
 
-console.log('Stash tab tests passed: one glyph tab bar over currency sections, Equipment and Gems, the equipment shelves keep their category sub-bar, tab filtering, rings merged, empty states.');
+// 14. Every tab prints a short label under its glyph, while the tooltip and the accessible
+// name keep the full section name (the printed one has to fit the square).
+const labelsOf = (html, action) => Object.fromEntries(
+  [...String(html).matchAll(new RegExp(`data-action="${action}" data-value="([^"]+)"[\\s\\S]*?<i class="tabLabel" aria-hidden="true">([^<]*)<\\/i>`, 'g'))]
+    .map(([, value, label]) => [value, label]));
+const masterLabels = labelsOf(render.filled, 'stash-tab');
+for (const name of ['all', ...meta.sections, 'Equipment', 'Gems']) {
+  assert.ok(masterLabels[name], `the ${name} tab prints a label under its glyph`);
+  assert.ok(masterLabels[name].length <= 11, `the ${name} label "${masterLabels[name]}" is short enough to fit its square`);
+}
+assert.equal(masterLabels.all, 'All', 'the All tab is labelled plainly');
+assert.equal(masterLabels['Fossils & Resonators'], 'Fossils', 'a long section name is shortened for print');
+assert.equal(masterLabels['Influence & Eldritch'], 'Influence', 'so is a compound one');
+assert.ok(render.filled.includes('title="Fossils & Resonators"'), 'the tooltip keeps the full section name');
+assert.ok(render.filled.includes('aria-label="Fossils & Resonators, 2 types"'), 'the accessible name stays full');
+const subLabels = labelsOf(render.equipView, 'stash-equip-tab');
+assert.equal(Object.keys(subLabels).length, 8, 'every equipment sub-tab prints a label');
+assert.equal(subLabels.all, 'All', 'the sub-bar All tab is labelled');
+assert.equal(subLabels['Body Armour'], 'Body', 'the two-word slot group is shortened');
+assert.ok(render.equipView.includes('aria-label="Body Armour, 1 items"'), 'the sub-tab accessible name stays full');
+
+console.log('Stash tab tests passed: one glyph tab bar over currency sections, Equipment and Gems with printed labels, the equipment shelves keep their labelled category sub-bar, tab filtering, rings merged, empty states.');

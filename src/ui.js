@@ -270,9 +270,12 @@ function stash(){
  // shows only that part of the stash, All keeps the stacked view.
  const keptGems=storedGems().length;
  const currencyTypes=sections.reduce((n,[,,ks])=>n+ks.length,0);
+ // Full names stay in the tooltip and the accessible label; the printed line under the
+ // glyph is shortened so a long section name still fits its square.
+ const shortName=n=>({'All sections':'All','All equipment':'All','Fossils & Resonators':'Fossils','Influence & Eldritch':'Influence','Enchantments':'Enchant','Veiled Crafting':'Veiled','Body Armour':'Body'}[n]||n);
  const stashTabButton=(label,symbol,key,count,unit)=>{
   const on=stashTab===key;
-  return `<button type="button" class="stashTab${on?' active':''}" data-action="stash-tab" data-value="${key}" aria-pressed="${on}" title="${label}" aria-label="${label}${count?', '+count+' '+unit:''}"><span aria-hidden="true">${symbol}</span>${count?`<i class="tabCount" aria-hidden="true">${count}</i>`:''}</button>`;
+  return `<button type="button" class="stashTab${on?' active':''}" data-action="stash-tab" data-value="${key}" aria-pressed="${on}" title="${label}" aria-label="${label}${count?', '+count+' '+unit:''}"><span aria-hidden="true">${symbol}</span><i class="tabLabel" aria-hidden="true">${shortName(label)}</i>${count?`<i class="tabCount" aria-hidden="true">${count}</i>`:''}</button>`;
  };
  const tabRow=`<div class="stashTabs" role="group" aria-label="Stash sections">${stashTabButton('All sections','☰','all',currencyTypes+state.bag.length+keptGems,'things')}${sections.map(([name,symbol,keys])=>stashTabButton(name,symbol,name,keys.length,'types')).join('')}${stashTabButton('Equipment','⛁','Equipment',state.bag.length,'items')}${stashTabButton('Gems','⚔','Gems',keptGems,'gems')}</div>`;
  // One bag item as a compact tile: slot glyph, revealed name, rarity and item level.
@@ -284,7 +287,7 @@ function stash(){
  const equipTabButton=(label,symbol,key)=>{
   const count=key==='all'?state.bag.length:itemsOf(STASH_EQUIPMENT.find(([name])=>name===key)).length;
   const on=stashEquipTab===key;
-  return `<button type="button" class="stashTab${on?' active':''}" data-action="stash-equip-tab" data-value="${key}" aria-pressed="${on}" title="${label}" aria-label="${label}${count?', '+count+' items':''}"><span aria-hidden="true">${symbol}</span>${count?`<i class="tabCount" aria-hidden="true">${count}</i>`:''}</button>`;
+  return `<button type="button" class="stashTab${on?' active':''}" data-action="stash-equip-tab" data-value="${key}" aria-pressed="${on}" title="${label}" aria-label="${label}${count?', '+count+' items':''}"><span aria-hidden="true">${symbol}</span><i class="tabLabel" aria-hidden="true">${shortName(label)}</i>${count?`<i class="tabCount" aria-hidden="true">${count}</i>`:''}</button>`;
  };
  const equipTabRow=`<div class="stashTabs" role="group" aria-label="Equipment categories">${equipTabButton('All equipment','⛁','all')}${STASH_EQUIPMENT.map(([name,symbol])=>equipTabButton(name,symbol,name)).join('')}</div>`;
  const equipmentSection=([name,symbol,slots])=>{
