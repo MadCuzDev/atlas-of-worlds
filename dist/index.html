@@ -3015,6 +3015,10 @@ function rewardItems(data,active,firstClear){
    if(Math.random()<atlas.essenceTier)award('essGreed7');
   }
   if(Math.random()<atlas.harvestChance)award('life',random(40,90)+(Math.random()<atlas.harvestExtra?random(40,90):0));
+  // An Orb of Regret is meant to be plannable (2026-12-05), so every map clear rolls for
+  // one directly at ~6% - about one per 16 clears. The random currency pool above can also
+  // produce one, so the true rate is a little better than that.
+  if(Math.random()<.06)award('regret');
   for(const [,tier,key] of BOSSES)if(active.index+1===tier&&(!state.mapWins[active.index]||Math.random()<.35))award(key);
  }
  if(boss)award(pick(['exalt','divine','fracture','influence','hunter','awakener']));
@@ -3052,6 +3056,9 @@ function completeRun(active,data){
  const stage=data.campaignArea;
  const firstClear=stage?.required&&stage.step===state.clears[index];
  rewardItems(data,active,firstClear);
+ // Socketed gems learn from cleared areas. Map tier drives the curve (data.stage is the
+ // loot stage, not the tier); bosses and campaign acts are mapped onto fractional tiers.
+ awardGemXpForTier(mode==='map'?clamp(Number(active.map?.tier)||0,0,16):mode==='boss'?4+index*2.4:(index+1)/2.6);
  if(mode==='campaign'){
   completeCampaignRun(index,stage,firstClear);
   return;
@@ -6091,11 +6098,23 @@ function useGemcutter(gem) {
   return '';
 }
 
-function awardGemXpFromKill(monsterLevel) {
-  const baseXp = 5 + Math.floor(monsterLevel / 2);
-  for (const entry of getSocketedGems()) {
-    addGemXp(entry.gem, baseXp);
-  }
+// Pacing target agreed 2026-12-05: a fresh gem reaches ~Lvl 15 in the first handful of
+// high-tier maps and walks 1->20 in ~40 top-tier clears. The official step table jumps
+// ~9x from 19 to 20 (242M on the last step) while a T16 monster is only ~1.2x a T10,
+// so per-kill XP scales with the FOURTH POWER of map tier instead of monster level.
+// Constants tuned so 40 T16 clears cover 342,051,651 xp: 40 * 35 * 3.8 * 16^4.
+// A clear stands in for GEM_XP_KILLS kills; campaign and boss runs are mapped onto
+// fractional tiers, which brings fresh gems to ~Lvl 9 by the end of the campaign.
+const GEM_XP_KILLS = 35;
+const GEM_XP_PER_KILL = 3.8;
+function gemRunXp(tier) {
+  return Math.max(0, Math.round(GEM_XP_KILLS * GEM_XP_PER_KILL * (tier || 0) ** 4));
+}
+// Only socketed gems gain experience, as in the source game: gems kept in the stash wait.
+function awardGemXpForTier(tier) {
+  const xp = gemRunXp(tier);
+  if (!(xp > 0)) return;
+  for (const entry of getSocketedGems()) addGemXp(entry.gem, xp);
 }
 
 function gemTooltip(gem) {

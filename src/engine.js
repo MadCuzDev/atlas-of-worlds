@@ -823,6 +823,10 @@ function rewardItems(data,active,firstClear){
    if(Math.random()<atlas.essenceTier)award('essGreed7');
   }
   if(Math.random()<atlas.harvestChance)award('life',random(40,90)+(Math.random()<atlas.harvestExtra?random(40,90):0));
+  // An Orb of Regret is meant to be plannable (2026-12-05), so every map clear rolls for
+  // one directly at ~6% - about one per 16 clears. The random currency pool above can also
+  // produce one, so the true rate is a little better than that.
+  if(Math.random()<.06)award('regret');
   for(const [,tier,key] of BOSSES)if(active.index+1===tier&&(!state.mapWins[active.index]||Math.random()<.35))award(key);
  }
  if(boss)award(pick(['exalt','divine','fracture','influence','hunter','awakener']));
@@ -860,6 +864,9 @@ function completeRun(active,data){
  const stage=data.campaignArea;
  const firstClear=stage?.required&&stage.step===state.clears[index];
  rewardItems(data,active,firstClear);
+ // Socketed gems learn from cleared areas. Map tier drives the curve (data.stage is the
+ // loot stage, not the tier); bosses and campaign acts are mapped onto fractional tiers.
+ awardGemXpForTier(mode==='map'?clamp(Number(active.map?.tier)||0,0,16):mode==='boss'?4+index*2.4:(index+1)/2.6);
  if(mode==='campaign'){
   completeCampaignRun(index,stage,firstClear);
   return;

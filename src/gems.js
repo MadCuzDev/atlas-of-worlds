@@ -555,11 +555,23 @@ function useGemcutter(gem) {
   return '';
 }
 
-function awardGemXpFromKill(monsterLevel) {
-  const baseXp = 5 + Math.floor(monsterLevel / 2);
-  for (const entry of getSocketedGems()) {
-    addGemXp(entry.gem, baseXp);
-  }
+// Pacing target agreed 2026-12-05: a fresh gem reaches ~Lvl 15 in the first handful of
+// high-tier maps and walks 1->20 in ~40 top-tier clears. The official step table jumps
+// ~9x from 19 to 20 (242M on the last step) while a T16 monster is only ~1.2x a T10,
+// so per-kill XP scales with the FOURTH POWER of map tier instead of monster level.
+// Constants tuned so 40 T16 clears cover 342,051,651 xp: 40 * 35 * 3.8 * 16^4.
+// A clear stands in for GEM_XP_KILLS kills; campaign and boss runs are mapped onto
+// fractional tiers, which brings fresh gems to ~Lvl 9 by the end of the campaign.
+const GEM_XP_KILLS = 35;
+const GEM_XP_PER_KILL = 3.8;
+function gemRunXp(tier) {
+  return Math.max(0, Math.round(GEM_XP_KILLS * GEM_XP_PER_KILL * (tier || 0) ** 4));
+}
+// Only socketed gems gain experience, as in the source game: gems kept in the stash wait.
+function awardGemXpForTier(tier) {
+  const xp = gemRunXp(tier);
+  if (!(xp > 0)) return;
+  for (const entry of getSocketedGems()) addGemXp(entry.gem, xp);
 }
 
 function gemTooltip(gem) {

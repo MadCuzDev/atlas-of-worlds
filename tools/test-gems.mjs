@@ -310,17 +310,17 @@ run(`
 `);
 console.log('Gem Damage contribution tests passed (including the requirement gate).');
 
-// --- Test 9: Gem XP from kills ---
+// --- Test 9: Gem XP from cleared runs ---
 run(`
   state = starter('Tester','marauder',true);
   const weapon = state.gear.weapon;
   const socketedGem = weapon.gems[0];
-  
+
   const xpBefore = socketedGem.xp;
-  awardGemXpFromKill(10);
+  awardGemXpForTier(16);
   assert.ok(socketedGem.xp > xpBefore);
 `);
-console.log('Gem XP from kills tests passed.');
+console.log('Gem XP from cleared runs tests passed.');
 
 // --- Test 10: Legacy migration ---
 const migratedLegacy = run(`

@@ -32,6 +32,7 @@ const gates = [
   { name: 'gem support data', file: 'test-gem-supports-data.mjs' },
   { name: 'gem rows', file: 'test-gem-rows.mjs' },
   { name: 'orb of regret reachability', file: 'test-regret.mjs' },
+  { name: 'gem xp pace', file: 'test-gem-xp-pace.mjs' },
   { name: 'essences', file: 'test-essences.mjs' },
   { name: 'campaign', file: 'test-campaign.mjs' },
   { name: 'character slots', file: 'test-characters.mjs' },

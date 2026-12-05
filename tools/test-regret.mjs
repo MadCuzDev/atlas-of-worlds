@@ -7,8 +7,9 @@
 // roll can produce the Orb. A test that pre-loads currency and calls refundPassive() proves nothing
 // about play, which is why this one goes through start()/completeRun().
 //
-// This proves reachability, not drop rate. Measured separately, at these stages: roughly one Orb per
-// 100-145 map clears - an economy question, not a correctness one, so the rate is not asserted here.
+// This proves reachability AND rate: the 2026-12-05 user decision made Orbs plannable, so
+// every map clear now rolls one directly at ~6%, and the assertions below keep the chain
+// earning one quickly instead of only "eventually".
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -69,6 +70,20 @@ const result = run(`
   }
   assert.ok(amount('regret') >= 1,
     'the map loot pool rolls an Orb of Regret within 400 clears (took ' + clears + ')');
+  assert.ok(clears <= 60,
+    'the direct per-clear roll brings the first Orb within 60 clears (took ' + clears + ')');
+  // Sustained rate: 150 more clears keep producing Orbs. At the 6% direct roll the
+  // expectation is roughly one per 15; the band is wide to allow pool tuning.
+  const beforeMore = amount('regret');
+  for (let i = 0; i < 150; i++) {
+    Object.assign(state.cash, { spark: 4, compass: 4, chisel: 4, scrap: 4 });
+    const again = encounterData('map', 9, map);
+    assert.equal(start('map', 9, map), '', 'clear ' + i + ' can be started');
+    completeRun(state.active, { ...again, survival: 2 });
+  }
+  const perClear = (amount('regret') - beforeMore) / 150;
+  assert.ok(perClear >= 0.02 && perClear <= 0.25,
+    'the Orb rate stays plannable at ' + perClear.toFixed(4) + ' per clear over 150 more');
   const held = amount('regret');
 
   // 3. Spend it through the normal passive action, and check what a refund is supposed to do.
