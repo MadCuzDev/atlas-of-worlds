@@ -15,6 +15,20 @@ const STASH_CATEGORIES=[
  ['Veiled Crafting','☁',['veil']],
  ['Invitations','❄',['polaric','writhing','incandescent','screaming','maven']]
 ];
+// The Equipment section partitions the bag the same way, one panel per category in the
+// image style of the currency sections. ring and ring2 share one Ring column: the engine
+// keeps two jewellery slots, but a stashed ring is a ring - the Equip path still offers
+// both homes. Every slot key of SLOT appears in exactly one category, so every bag item
+// lands in exactly one panel.
+const STASH_EQUIPMENT=[
+ ['Weapons','⚔',['weapon']],
+ ['Helms','♛',['helmet']],
+ ['Body Armour','♜',['body']],
+ ['Gloves','✋',['gloves']],
+ ['Boots','♟',['boots']],
+ ['Rings','◈',['ring','ring2']],
+ ['Amulets','◇',['amulet']]
+];
 const roman=ROMAN;
 let view='campaign', selectedItem='weapon', craftGroup=RECIPE_GROUPS[0], selectedDonor='', stashFilter='All', tipTimer;
 const fmt=(n)=>Math.round(n).toLocaleString('en-US');
@@ -251,10 +265,21 @@ function stash(){
   const count=shown.length===keys.length?`${keys.length}`:`${shown.length} / ${keys.length}`;
   return `<section class="panel">${panelTitle(name,symbol,`<span class="tag">${count}</span>`)}${shown.length?`<div class="stashGrid">${shown.map(cur).join('')}</div>`:'<p class="summaryText">Nothing here yet.</p>'}</section>`;
  };
+ // One bag item as a compact tile: slot glyph, revealed name, rarity and item level.
+ // Same data-action as the old two-line rows, so opening the item is unchanged.
+ const equipmentTile=i=>`<button type="button" class="equipTile" data-action="forge-item" data-value="${i.id}"><span class="itemIcon" aria-hidden="true">${SLOT[i.slot][1]}</span><span><strong class="rar-${i.rarity}">${revealName(i)}</strong><small>${rarityLabel(i)} · ilvl ${i.ilvl}</small></span></button>`;
+ const equipmentSection=([name,symbol,slots])=>{
+  const items=state.bag.filter(i=>slots.includes(i.slot));
+  if(!items.length)return '';
+  return `<section class="panel">${panelTitle(name,symbol,`<span class="tag">${items.length}</span>`)}<div class="equipGrid">${items.map(equipmentTile).join('')}</div></section>`;
+ };
+ const panels=STASH_EQUIPMENT.map(equipmentSection).join('');
  return screenTitle('Stash','Browse currencies, essences, fossils, Scarabs, invitations, and equipment.')+
  `<div class="buttonrow">${btn(stashFilter==='All'?'Show Owned':'Show All','stash-filter','small')}</div>`+
  sections.map(currencySection).join('')+
- `<section class="panel">${panelTitle('Equipment','⚔','<span class="tag">'+state.bag.length+' / 42</span>')}${state.bag.length?`<div class="stageList">${state.bag.map(i=>`<button type="button" class="itemChoice" data-action="forge-item" data-value="${i.id}"><span class="itemIcon" aria-hidden="true">${SLOT[i.slot][1]}</span><span><strong class="rar-${i.rarity}">${revealName(i)}</strong><small>${rarityLabel(i)} · Item level ${i.ilvl}</small></span></button>`).join('')}</div>`:'<p class="summaryText">Equipment drops appear here after successful encounters.</p>'}</section>`+
+ (state.bag.length
+  ? `<section class="panel">${panelTitle('Equipment','⛁','<span class="tag">'+state.bag.length+' / 42</span>')}<p class="notice">Dropped equipment is sorted into its category below.</p></section>`+panels
+  : `<section class="panel">${panelTitle('Equipment','⚔','<span class="tag">0 / 42</span>')}<p class="summaryText">Equipment drops appear here after successful encounters.</p></section>`)+
   gemComparisonPanel();
 }
 

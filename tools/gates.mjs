@@ -31,6 +31,7 @@ const gates = [
   { name: 'gem quality data', file: 'test-gem-quality-data.mjs' },
   { name: 'gem support data', file: 'test-gem-supports-data.mjs' },
   { name: 'gem rows', file: 'test-gem-rows.mjs' },
+  { name: 'stash equipment', file: 'test-stash-equipment.mjs' },
   { name: 'orb of regret reachability', file: 'test-regret.mjs' },
   { name: 'gem xp pace', file: 'test-gem-xp-pace.mjs' },
   { name: 'essences', file: 'test-essences.mjs' },
