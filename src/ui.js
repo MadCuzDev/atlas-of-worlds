@@ -263,7 +263,7 @@ function stash(){
  const currencySection=([name,symbol,keys])=>{
   const shown=stashFilter==='Owned'?keys.filter(k=>amount(k)):keys;
   const count=shown.length===keys.length?`${keys.length}`:`${shown.length} / ${keys.length}`;
-  return `<section class="panel">${panelTitle(name,symbol,`<span class="tag">${count}</span>`)}${shown.length?`<div class="stashGrid">${shown.map(cur).join('')}</div>`:'<p class="summaryText">Nothing here yet.</p>'}</section>`;
+  return `<section class="panel stashSection">${panelTitle(name,symbol,`<span class="tag">${count}</span>`)}${shown.length?`<div class="stashGrid">${shown.map(cur).join('')}</div>`:'<p class="summaryText">Nothing here yet.</p>'}</section>`;
  };
  // One glyph tab bar runs the whole Stash: All, one square per currency section, then
  // Equipment and Gems. Corner count = how many things that tab opens; selecting a tab
@@ -295,7 +295,7 @@ function stash(){
   // The selected category always renders its panel, empty included; the All view hides
   // empty shelves so the page stays short.
   if(!items.length&&stashEquipTab==='all')return '';
-  return `<section class="panel">${panelTitle(name,symbol,`<span class="tag">${items.length}</span>`)}${items.length?`<div class="equipGrid">${items.map(equipmentTile).join('')}</div>`:'<p class="summaryText">Nothing here yet.</p>'}</section>`;
+  return `<section class="panel stashSection">${panelTitle(name,symbol,`<span class="tag">${items.length}</span>`)}${items.length?`<div class="equipGrid">${items.map(equipmentTile).join('')}</div>`:'<p class="summaryText">Nothing here yet.</p>'}</section>`;
  };
  const equipPanels=(stashEquipTab==='all'?STASH_EQUIPMENT:STASH_EQUIPMENT.filter(([name])=>name===stashEquipTab)).map(equipmentSection).join('');
  // The Equipment view: the shelves panel, carrying its own category bar, then one panel

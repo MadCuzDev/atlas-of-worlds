@@ -98,7 +98,7 @@ const meta = vm.runInContext(`(() => {
 
 // Split the rendered page into <section class="panel"> blocks and key each by its panel title.
 // The symbol span inside the h2 is dropped so the key is the bare category name.
-const sections = html => String(html).split(/<section class="panel">/).slice(1)
+const sections = html => String(html).split(/<section class="panel(?: stashSection)?">/).slice(1)
   .map(section => {
     const h2 = /<h2 class="sectionTitle">.*?<\/h2>/.exec(section)?.[0] ?? '';
     const title = h2.replace(/<span[^>]*class="symbol"[^>]*>.*?<\/span>/g, '').replace(/<[^>]+>/g, '').trim() || '(untitled)';
@@ -263,4 +263,25 @@ assert.equal(subLabels.all, 'All', 'the sub-bar All tab is labelled');
 assert.equal(subLabels['Body Armour'], 'Body', 'the two-word slot group is shortened');
 assert.ok(render.equipView.includes('aria-label="Body Armour, 1 items"'), 'the sub-tab accessible name stays full');
 
-console.log('Stash tab tests passed: one glyph tab bar over currency sections, Equipment and Gems with printed labels, the equipment shelves keep their labelled category sub-bar, tab filtering, rings merged, empty states.');
+// 15. Icon alignment: every currency and equipment category panel is marked stashSection,
+// the header symbol gets a 26px centred box (the currencyIcon/itemIcon size), and it starts
+// at the same 6px inset as the card tiles (1px border + 5px padding) - so each section's
+// diamond header sits dead above the icons of its cards. The shared icon-box rule centres
+// the glyph itself. If the card padding/border or those rules drift, this group fails.
+const css = readFileSync(new URL('../src/styles.css', import.meta.url), 'utf8');
+assert.equal((render.essView.match(/<section class="panel stashSection">/g) || []).length, 1,
+  'the Essences category panel is marked stashSection');
+assert.equal((render.equipView.match(/<section class="panel stashSection">/g) || []).length, 7,
+  'the seven equipment category panels are marked stashSection');
+assert.ok(css.includes('.stashSection .rowHead{padding-left:6px}'),
+  'the section header column matches the card icon inset');
+assert.ok(css.includes('.stashSection .sectionTitle .symbol{width:26px;text-align:center;line-height:1}'),
+  'the section header symbol sits centred in a 26px box');
+assert.ok(css.includes('.stashSection .equipGrid .equipTile{padding-left:5px}'),
+  'equipment tiles share the currency-card icon inset');
+assert.ok(/\.stashGrid \.currencyRow\{padding:5px;[^}]*border:1px/.test(css),
+  'currency cards keep the 6px inset the header alignment assumes (1px border + 5px padding)');
+assert.ok(/\.statIcon,\.currencyIcon,\.itemIcon,\.logIcon,\.encIcon\{[^}]*place-items:center[^}]*line-height:1;text-align:center/.test(css),
+  'glyph ink is centred inside every icon box');
+
+console.log('Stash tab tests passed: one glyph tab bar over currency sections, Equipment and Gems with printed labels, the equipment shelves keep their labelled category sub-bar, tab filtering, rings merged, empty states, section headers centred over their card icons.');
