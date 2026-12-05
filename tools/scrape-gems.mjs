@@ -39,6 +39,13 @@ const MAX_ATTEMPTS = 7;
 const argv = process.argv.slice(2);
 const args = new Set(argv);
 const onlyArg = argv.find(arg => arg.startsWith('--only='));
+/** Read the value of a --name value / --name=value flag ('' when absent). */
+function optionValue(name) {
+  const inline = argv.find(arg => arg.startsWith(`--${name}=`));
+  if (inline) return inline.slice(name.length + 3);
+  const index = argv.indexOf(`--${name}`);
+  return index >= 0 ? argv[index + 1] : '';
+}
 const onlyIndex = argv.indexOf('--only');
 const onlyValue = onlyArg ? onlyArg.slice('--only='.length) : onlyIndex >= 0 ? argv[onlyIndex + 1] : '';
 const only = new Set(onlyValue.split(',').filter(Boolean).map(value => value.toLowerCase().replaceAll('_', '-')));
@@ -510,8 +517,13 @@ function renderModule(data) {
 
 async function main() {
   const listing = JSON.parse(await readFile(LISTING, 'utf8'));
-  if (listing.length !== 564 || new Set(listing.map(entry => slugFor(entry.href))).size !== 564) {
-    throw new Error(`Expected 564 unique listing entries; received ${listing.length}`);
+  const unique = new Set(listing.map(entry => slugFor(entry.href))).size;
+  if (!listing.length || unique !== listing.length) {
+    throw new Error(`Listing has ${listing.length} entries but only ${unique} unique slugs`);
+  }
+  const expectArg = optionValue('expect');
+  if (expectArg && (listing.length !== Number(expectArg) || unique !== Number(expectArg))) {
+    throw new Error(`Expected ${expectArg} unique listing entries; received ${listing.length}`);
   }
   const { pages, failures, downloaded, cached } = await loadPages(listing, {
     offline: args.has('--offline'), refresh: args.has('--refresh')
