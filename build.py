@@ -62,6 +62,7 @@ parts = {
     "ATLAS_GRAPH": (source / "atlas-graph.js").read_text(encoding="utf-8"),
     "PASSIVES": (source / "passives.js").read_text(encoding="utf-8"),
     "CAMPAIGN": (source / "campaign.js").read_text(encoding="utf-8"),
+    "CAMPAIGN_UI": (source / "campaign-ui.js").read_text(encoding="utf-8"),
     "ENGINE": (source / "engine.js").read_text(encoding="utf-8"),
     "PASSIVE_UI": (source / "passive-ui.js").read_text(encoding="utf-8"),
     "ATLAS_UI": (source / "atlas-ui.js").read_text(encoding="utf-8"),

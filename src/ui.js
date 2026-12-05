@@ -142,10 +142,13 @@ function campaign(){
   return `<div class="areaRow ${done?'done':''}" ${nextUp?'aria-current="step"':''}><span class="areaNum">${s.step+1}</span><span><strong>${s.area}</strong>${details?`<small>${details}</small>`:''}</span><span class="areaMeta">Level ${s.level}</span><span class="areaState" aria-label="${done?'Cleared':nextUp?'Next':'Locked'}">${done?'✓':nextUp?'▸':'○'}</span>${done?btn('Replay','run-area','small subtle',Boolean(state.active),n):''}</div>`;
  }).join('');
  const objective=current===undefined?'Act complete. Revisit any area or return for unfinished quests.':gate||act.stages[entry].objective||'Follow the route from '+act.town+'.';
- return `<section class="hero"><span class="eyebrow"><span aria-hidden="true">✧</span> ${name} · ${act.region} · ${act.town}</span><h1>${name}</h1><p>${objective}</p><div class="buttonrow">${btn(state.active?'■ &nbsp; Leave Area':'▶ &nbsp; '+label,state.active?'stop':'run-area','primary',!state.active&&Boolean(gate),entry)}${next?btn('Continue to Act '+roman[index+1],'act','subtle',false,index+1):campaignDone()?btn('Open Atlas of Worlds','nav','subtle',false,'atlas'):btn('View Acts','view-stages','subtle')}</div></section>
+ return `<section class="hero"><span class="eyebrow"><span aria-hidden="true">✧</span> ${name} · ${act.region} · ${act.town}</span><h1>${name}</h1><p>${objective}</p><div class="buttonrow">${btn(state.active?'■ &nbsp; Leave Area':'▶ &nbsp; '+label,state.active?'stop':'run-area','primary',!state.active&&Boolean(gate),entry)}${next?btn('Continue to Act '+roman[index+1],'act','subtle',false,index+1):campaignDone()?btn('Open Atlas of Worlds','nav','subtle',false,'atlas'):btn('View Acts','view-stages','subtle')}${btn('Quest Tracker','view-tracker','subtle')}</div></section>
  ${livePanel()}${logPanel()}<section id="stages" class="panel">${panelTitle('Acts','⚑','<span class="tag">'+CAMPAIGN.filter((a,i)=>actComplete(i)).length+' / 10 complete</span>')}<div class="stageList">${acts}</div></section>
  <section class="panel">${panelTitle(name+' · Area Chain','⚔','<span class="tag">'+cleared+' / '+chainLength(index)+' cleared</span>')}<div class="areaList">${areas}</div></section>
  ${banditPanel()}${optional?`<section class="panel">${panelTitle('Quests & Optional Encounters','✦')}<div class="stageList">${optional}</div></section>`:''}`;
+}
+function tracker(){
+  return screenTitle('Campaign Quest Tracker','Track your progress through the ten acts.') + campaignTrackerPanel(state);
 }
 function lockedScreen(name){
  return screenTitle(name,'Complete the ten-act campaign to unlock the Atlas.')+`<section class="panel">${panelTitle('Map Device','⌖')}<p class="summaryText">Finish Act X to open the map device, allocate Atlas points, and challenge pinnacle bosses.</p>${btn('Return to Campaign','nav','primary',false,'campaign')}</section>`;
@@ -277,7 +280,7 @@ function gemComparisonPanel(){
  const more=kept.length>16?`<p class="notice">${kept.length-16} more kept gems are listed on the Build screen.</p>`:'';
  return `<section class="panel">${panelTitle('Kept Gems vs Active Gem','⚔',current?`<span class="tag">${(GEM_DATA[current.gem.slug]||{}).n||'Gem'} · ${fmt(b.dps)} DPS</span>`:'<span class="tag">No active gem</span>')}<div class="gemList">${rows}</div>${more}<p class="notice">Each tag is the effective DPS this gem would give in place of your active gem. Socket them from the gem panel on the Build screen.</p><div class="buttonrow">${btn('Manage Gems','nav','small',false,'build')}</div></section>`;
 }
-const views={campaign,atlas,bosses:bossScreen,forge,build:buildScreen,passives:passiveScreen,stash};
+const views={campaign,atlas,bosses:bossScreen,forge,build:buildScreen,passives:passiveScreen,stash,tracker};
 const activeFocus=element=>Object.entries(element?.dataset||{}).filter(([k])=>['action','value','map','scarab','selectItem','donor','treeSearch','treeJewel','atlasSearch'].includes(k));
 function update(preserveFocus=true,keepTree=false){
  const focused=document.activeElement;
@@ -474,8 +477,19 @@ document.addEventListener('click',event=>{
   case 'nav':if(Object.hasOwn(views,value))setView(value);break;
   case 'act':if(actUnlocked(Number(value)))state.act=Number(value);break;
   case 'view-stages':$('#stages').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});return;
+   // break, not return: the tail of this handler calls afterAction(), and afterAction()
+   // is what renders views[view]() into #screen. A view switch that returns early changes
+   // `view` and paints nothing, so the button looked dead.
+   case 'view-tracker':setView('tracker');break;
    case 'run-area':error=start('campaign',state.act,state.map,Number(value));break;
    case 'claim-quest':error=claimCampaignQuest(state.act,Number(value));break;
+   // Same turn-in, from the tracker: the value carries "act|stage" because the tracker shows
+   // every unlocked act at once and state.act is only the act the Campaign screen is on.
+   case 'tracker-claim':{
+    const [trackerAct,trackerStage]=String(value).split('|').map(Number);
+    error=claimCampaignQuest(trackerAct,trackerStage);
+    break;
+   }
    case 'bandit-choice':error=chooseBandit(value);break;
   case 'map-run':error=start('map',state.map.tier-1);break;
   case 'boss-run':error=start('boss',Number(value));break;
