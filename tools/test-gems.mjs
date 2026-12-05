@@ -686,4 +686,63 @@ console.log('Gem quality tests passed.');
 }
 console.log('Gem stash tests passed.');
 
+// --- Test 18: quality lines never render a real effect as zero ---
+// 70 of the shipped GEM_QUALITY lines carry a range narrower than 1 (Cleave:
+// 0 to 0.1 metres of radius per Nearby Enemy). The panel interpolates them into
+// the official wording, so a formatter that rounds to whole numbers writes
+// "+0 metres" for an effect that exists. This walks every shipped row at every
+// quality and compares each number that reaches the screen with the true value.
+{
+  const gemQualitySrc = readFileSync(new URL('../src/gem-quality.js', import.meta.url), 'utf8');
+  const runFmt = code => {
+    const storage = { value: null, getItem() { return this.value; }, setItem(_key, value) { this.value = value; } };
+    const context = vm.createContext({ assert, crypto: { randomUUID }, localStorage: storage });
+    vm.runInContext(`Math.random=()=>0.5;\n${gemsRef}\n${gemQualitySrc}\n${engine}\n${gemsJs}`, context);
+    return vm.runInContext(code, context);
+  };
+  const anchors = runFmt(`
+    const out = [];
+    let narrow = 0;
+    for (const [slug, rows] of Object.entries(GEM_QUALITY)) {
+      for (const [kind, ranges, text] of rows) {
+        const anyNarrow = ranges.some(r => Math.abs(r[1] - r[0]) < 1);
+        if (anyNarrow) narrow++;
+        for (let q = 1; q <= 20; q++) {
+          for (const [min, max] of ranges) {
+            const truth = min + (max - min) * q / 20;
+            out.push({ slug, kind, q, text, truth, shown: gemQualityNumber(truth), narrow: anyNarrow });
+          }
+        }
+      }
+    }
+    JSON.stringify({ narrow, checked: out.length, out });
+  `);
+  const { narrow, checked, out } = JSON.parse(anchors);
+  assert.equal(narrow, 70, 'the audit count of sub-1 quality ranges still holds (measured 2026-12-04)');
+  assert.ok(checked >= 10000, `every shipped range checked at all 20 qualities: ${checked} values`);
+  let zeroLies = 0, drift = 0, tooManyDigits = 0, decimalsOnWhole = 0;
+  for (const row of out) {
+    const shownValue = Number(row.shown);
+    // gemQualityNumber returns the magnitude; the caller writes the sign, because
+    // PoEDB renders a lowering quality line as "-3% less Damage".
+    const truth = Math.abs(row.truth);
+    assert.ok(/^\d+(?:\.\d{1,6})?$/.test(row.shown), `${row.slug} q${row.q}: renders as "${row.shown}"`);
+    if ((shownValue === 0) !== (truth === 0)) zeroLies++;
+    const digits = (row.shown.split('.')[1] || '').length;
+    if (Math.abs(shownValue - truth) > 0.5 * Math.pow(10, -digits) + 1e-6) drift++;
+    if (digits > 6) tooManyDigits++;
+    if (digits > 0 && Number.isInteger(truth) && truth !== 0) decimalsOnWhole++;
+  }
+  assert.equal(zeroLies, 0, 'no shipped quality value renders as 0 when the effect is real');
+  assert.equal(drift, 0, 'no shown number drifts from the true value by more than its last written digit');
+  assert.equal(tooManyDigits, 0, 'a value never grows past six decimals');
+  assert.equal(decimalsOnWhole, 0, 'a whole value is never shown with decimals');
+  const cleaveAt5 = JSON.parse(runFmt(`JSON.stringify(gemQualityEffects({ kind: 'gem', id: 'x', slug: 'cleave', level: 1, xp: 0, quality: 5 }).lines)`))
+    .find(line => /radius per Nearby Enemy/.test(line));
+  assert.ok(cleaveAt5 && /0\.025/.test(cleaveAt5), `the panel line keeps the real value: ${cleaveAt5}`);
+  const cleaveAt20 = JSON.parse(runFmt(`JSON.stringify(gemQualityEffects({ kind: 'gem', id: 'y', slug: 'cleave', level: 1, xp: 0, quality: 20 }).lines)`));
+  assert.ok(!/\d\.\d*0\b/.test(cleaveAt20.join(' ')), `whole numbers stay whole: ${cleaveAt20.join(' | ').slice(0, 160)}`);
+  console.log('Gem quality formatting tests passed.');
+}
+
 console.log('All gem tests passed!');
