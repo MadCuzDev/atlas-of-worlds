@@ -284,4 +284,15 @@ assert.ok(/\.stashGrid \.currencyRow\{padding:5px;[^}]*border:1px/.test(css),
 assert.ok(/\.statIcon,\.currencyIcon,\.itemIcon,\.logIcon,\.encIcon\{[^}]*place-items:center[^}]*line-height:1;text-align:center/.test(css),
   'glyph ink is centred inside every icon box');
 
-console.log('Stash tab tests passed: one glyph tab bar over currency sections, Equipment and Gems with printed labels, the equipment shelves keep their labelled category sub-bar, tab filtering, rings merged, empty states, section headers centred over their card icons.');
+// 16. The master tab bar spreads its tabs evenly across the panel: equal space at both
+// ends and between neighbours, so the strip is centred instead of left-packed with a
+// dead margin on the right. Each tab grows from 76px to at most 104px to fill the row;
+// the mobile bar pins the fixed 66px squares again. If those rules drift, this group fails.
+assert.ok(/\.stashTabs\{[^}]*justify-content:space-evenly/.test(css),
+  'the stash section bar spaces its tabs evenly and centres the strip');
+assert.ok(/\.stashTab\{[^}]*flex:1 1 76px;max-width:104px/.test(css),
+  'stash tabs grow equally so the gaps stay even across the panel');
+assert.ok(/@media\(max-width:625px\)\{\.stashTab\{flex:0 0 66px;max-width:none;width:66px/.test(css),
+  'the mobile bar keeps its fixed 66px squares centred');
+
+console.log('Stash tab tests passed: one glyph tab bar over currency sections, Equipment and Gems with printed labels, the equipment shelves keep their labelled category sub-bar, tab filtering, rings merged, empty states, section headers centred over their card icons, and the section bar evenly spaced across the panel.');

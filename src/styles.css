@@ -165,9 +165,12 @@ button.gemRow:hover:enabled{border-color:#a47c52;background:#2b2923}.gemRow.acti
 
 /* Stash tab bars (equipment shelves and currency sections): square glyph tabs, each with a
 short printed label under the glyph and a count badge, like the PoE stash. The glyph and the
-label each get the full inner width and centre their own text, so nothing drifts sideways. */
-.stashTabs{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 14px}
-.stashTab{position:relative;width:76px;height:66px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:0;border:1px solid #343a39;border-radius:6px;background:linear-gradient(180deg,#222627,#1a1e1f);color:#a9aca7;font-size:30px;line-height:1;transition:border-color .12s,background .12s}
+label each get the full inner width and centre their own text, so nothing drifts sideways.
+The bar spreads its tabs evenly across the panel - equal gaps between neighbours and equal
+space at both ends - by letting each tab grow from 76px up to 104px; a narrow bar is instead
+centred inside the panel. */
+.stashTabs{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 14px;justify-content:space-evenly}
+.stashTab{position:relative;flex:1 1 76px;max-width:104px;height:66px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:0;border:1px solid #343a39;border-radius:6px;background:linear-gradient(180deg,#222627,#1a1e1f);color:#a9aca7;font-size:30px;line-height:1;transition:border-color .12s,background .12s}
 .stashTab:hover{border-color:#846347;background:#2b2923;color:#e6e1d6}
 .stashTab.active{border-color:#a47c52;background:linear-gradient(180deg,#33291f,#272019);color:#edbe7f;box-shadow:0 0 0 1px #6b4c2f inset}
 .stashTab>span[aria-hidden="true"]{width:100%;text-align:center;line-height:1}
@@ -176,7 +179,7 @@ label each get the full inner width and centre their own text, so nothing drifts
 .stashTab .tabCount{position:absolute;top:4px;right:5px;font:700 11px/1 var(--mono);font-style:normal;color:#cdd2ce;text-shadow:0 1px 2px #000}
 .stashTab.active .tabCount{color:#edbe7f}
 .stashTab:hover .tabCount{color:#f0cd82}
-@media(max-width:625px){.stashTab{width:66px;height:58px;font-size:25px}.stashTab .tabLabel{max-width:62px;font-size:10px}.stashTab .tabCount{font-size:10px}}
+@media(max-width:625px){.stashTab{flex:0 0 66px;max-width:none;width:66px;height:58px;font-size:25px}.stashTab .tabLabel{max-width:62px;font-size:10px}.stashTab .tabCount{font-size:10px}}
 /* Stash section panels: the header symbol gets the same 26px box as the item icons on the
 cards below it, and both start 6px inside the panel - the card inset is 1px border + 5px
 padding - so a section's diamond header sits dead above its first card's diamond. Glyphs
