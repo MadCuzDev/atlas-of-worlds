@@ -198,6 +198,9 @@ const SKILLS = {
  curse:['Lacerate','Blood Stance grants a chance to cause Bleeding.',1.12,1,.02]
 };
 const SAVE_KEY='ashen-atlas-v1';
+const CHARACTER_SLOTS=3;
+const SLOT_KEY=SAVE_KEY+'-slots';
+const SCION_KEY=SAVE_KEY+'-scion';
 const CHARACTER_NAME_PATTERN='[A-Za-z_]{3,23}';
 const characterNamePattern=new RegExp('^'+CHARACTER_NAME_PATTERN+'$');
 const validCharacterName=name=>typeof name==='string'&&name===name.trim()&&characterNamePattern.test(name);
@@ -316,15 +319,77 @@ function validSave(x){
   validAtlasTree(x.atlas,x)&&map(x.map)&&(x.active===null||encounter(x.active))&&Array.isArray(x.log)&&x.log.length<=30&&
   x.log.every(l=>record(l)&&typeof l.text==='string'&&typeof l.icon==='string'&&['blue','red','green','gold'].includes(l.tone)&&Number.isFinite(l.time)&&Math.abs(l.time)<8.64e15)&&natural(x.total);
 }
-function restore(){
- try{const raw=migrate(JSON.parse(localStorage.getItem(SAVE_KEY)));if(validSave(raw))return raw;}catch(e){}
+// Up to CHARACTER_SLOTS characters live in this browser. The first slot keeps the
+// original save key, so a save made before character slots simply becomes Character 1;
+// slots 2 and 3 are the same key with a suffix. Which character the page boots into is
+// stored beside the saves, and switching writes only that one key before reloading -
+// boot then validates the new save and applies offline progress exactly as on any
+// other visit, and an empty slot boots into character creation as it always has.
+let cachedSlot=0;
+function activeSlot(){
+ if(!cachedSlot){
+  cachedSlot=1;
+  try{const n=Number(localStorage.getItem(SLOT_KEY));if(Number.isInteger(n)&&n>=1&&n<=CHARACTER_SLOTS)cachedSlot=n;}catch(e){}
+ }
+ return cachedSlot;
+}
+const slotKey=n=>n>1?SAVE_KEY+'-'+n:SAVE_KEY;
+const heldSlot=n=>Number.isInteger(n)&&n>=1&&n<=CHARACTER_SLOTS;
+function readSlot(n){
+ try{const raw=migrate(JSON.parse(localStorage.getItem(slotKey(n))));if(validSave(raw))return raw;}catch(e){}
  return null;
 }
+function setSlot(n){
+ if(!heldSlot(n))return false;
+ try{localStorage.setItem(SLOT_KEY,String(n));}catch(e){return false;}
+ cachedSlot=n;return true;
+}
+// The one honest switch: write the current save to its own slot, move the active-slot
+// key, then reload the page so the new character boots through the normal path. The
+// switching flag matters: the autosave ticker runs on a timer, and between setSlot and
+// the reload it would otherwise write the departing character into the new slot.
+let switching=false;
+function switchToSlot(n){
+ if(!state||!heldSlot(n)||n===activeSlot())return false;
+ save();
+ if(!setSlot(n))return false;
+ switching=true;
+ location.reload();
+ return true;
+}
+// Only a character the page is not playing can be deleted, so the live save is never
+// the one that vanishes under the running game.
+function deleteSlot(n){
+ if(!heldSlot(n)||n===activeSlot())return false;
+ try{
+  if(localStorage.getItem(slotKey(n))===null)return false;
+  localStorage.removeItem(slotKey(n));
+ }catch(e){return false;}
+ return true;
+}
+// Freeing the Scion is a one-time deed for the browser, not per save: once any
+// character has freed her, every character - including future ones - may play her.
+// The positive answer is remembered for the page; before it, each question checks
+// the flag and the three slots, the same reads the settings panel does anyway.
+let scionSeen=false;
+function scionUnlockedForAll(){
+ if(state?.scionUnlocked||scionSeen)return true;
+ try{
+  if(localStorage.getItem(SCION_KEY)==='1'){scionSeen=true;return true;}
+  for(let n=1;n<=CHARACTER_SLOTS;n++)if(readSlot(n)?.scionUnlocked){scionSeen=true;localStorage.setItem(SCION_KEY,'1');return true;}
+ }catch(e){}
+ return false;
+}
+function grantScionUnlock(){
+ state.scionUnlocked=true;
+ try{localStorage.setItem(SCION_KEY,'1');}catch(e){}
+}
+function restore(){return readSlot(activeSlot());}
 let storageOK=true;
 function save(){
- if(!state)return;
+ if(!state||switching)return;
  state.time=Date.now();
- try{localStorage.setItem(SAVE_KEY,JSON.stringify(state));storageOK=true;}catch(e){storageOK=false;}
+ try{localStorage.setItem(slotKey(activeSlot()),JSON.stringify(state));storageOK=true;}catch(e){storageOK=false;}
 }
 function log(text,icon='✦',tone='gold'){
  state.log.unshift({text,icon,tone,time:Date.now()});
@@ -334,7 +399,7 @@ function actComplete(i){return state.clears[i]>=chainLength(i);}
 function campaignDone(){return actComplete(9);}
 function actUnlocked(i){return i===0 || actComplete(i-1);}
 function canRescueScion(){
- return !state.scionUnlocked&&state.act===SCION_UNLOCK_ACT&&state.clears[SCION_UNLOCK_ACT]>=SCION_STAGE;
+ return !scionUnlockedForAll()&&state.act===SCION_UNLOCK_ACT&&state.clears[SCION_UNLOCK_ACT]>=SCION_STAGE;
 }
 function tierUnlocked(tier){return tier===1 || state.mapWins[tier-2]>0;}
 function affixCap(item,side){return item.rarity==='magic'?1:item.rarity==='normal'?0:3-(side==='suf'?item.locks.length:0);}

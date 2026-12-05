@@ -311,11 +311,30 @@ function openDialog(html){
  d.innerHTML=html;
  if(!d.open)d.showModal();
 }
+// The character slots, rendered inside Save & Settings: one honest row per slot with
+// the real summary from that slot's save. Play on an empty slot boots creation into
+// it, because switching only moves the active-slot key and reloads - boot already
+// offers creation when the booted slot holds no save. Delete is offered only for a
+// slot the page is not playing.
+function characterRows(){
+ const active=activeSlot();
+ const rows=[];
+ for(let n=1;n<=CHARACTER_SLOTS;n++){
+  const held=readSlot(n);
+  const info=held?`${escapeHTML(held.characterName)} · Level ${held.level} · Act ${roman[Math.min(held.act,9)]} · ${PASSIVE_CLASSES[held.passiveTree?.classId]?.name||'Exile'}`:'Not yet created';
+  const actions=n===active?'<span class="tag running">Playing</span>'
+   :btn(held?'Play':'Create','character-play','',false,String(n))
+    +(held?btn('Delete','character-delete','warn',false,String(n)):'');
+  rows.push(`<div class="characterRow${n===active?' active':''}"><span><strong>Character ${n}</strong><small>${info}</small></span><div class="buttonrow">${actions}</div></div>`);
+ }
+ return rows.join('');
+}
 function settings(){
  return `${panelTitle(state?'Save & Settings':'Import Save','⚙',btn('Close','close-dialog','small'))}
- ${state?'<p class="summaryText">Progress is saved in this browser. Active areas can generate up to eight hours of offline progress.</p>':''}
+ ${state?`<p class="summaryText">Progress is saved in this browser. Active areas can generate up to eight hours of offline progress.</p>
+ <div class="subHead">Characters</div>${characterRows()}`:''}
  <label for="saveData">Save data</label><textarea id="saveData" aria-label="Save data" spellcheck="false" placeholder="Paste saved JSON here to import."></textarea><div class="buttonrow">
- ${state?btn('Show Save Data','export')+btn('Download Save','download'):''}${btn('Import Save','import')}${location.protocol!=='file:'?btn('Download HTML Game','download-game'):''}${state?btn('Reset Game','reset-confirm','warn'):''}</div>`;
+ ${state?btn('Show Save Data','export')+btn('Download Save','download'):''}${btn('Import Save','import')}${location.protocol!=='file:'?btn('Download HTML Game','download-game'):''}${state?btn('New Character','reset-confirm','warn'):''}</div>`;
 }
 // Skill gem roster panel: socketed gems with activate/remove, per-empty-socket
 // pickers over all 564 PoEDB gems (search-capped, socket-colour filtered). The
@@ -401,7 +420,7 @@ function focusScreenHeading(){
 function showCharacterCreation(){
  const creation=$('#characterCreation');
  const classes=Object.entries(PASSIVE_CLASSES).map(([key,{name,str,dex,int}])=>{
-  const locked=key==='scion'&&!state?.scionUnlocked;
+  const locked=key==='scion'&&!scionUnlockedForAll();
   return `<label class="classChoice"><input type="radio" name="classId" value="${key}" ${locked?'disabled':'required'}>
   <span><strong>${name}</strong><small>${str} STR · ${dex} DEX · ${int} INT</small>
   ${key==='scion'?`<small>${locked?'Locked · Free the Scion in Act III':'Starts at the centre of the tree'}</small>`:''}</span></label>`;
@@ -415,7 +434,7 @@ function showCharacterCreation(){
  <div class="field creationName"><label for="characterName">Character name</label>
  <input id="characterName" name="characterName" type="text" maxlength="23" required pattern="${CHARACTER_NAME_PATTERN}" aria-describedby="characterNameHint" autocomplete="off" spellcheck="false">
  <small id="characterNameHint">3–23 letters or underscores.</small></div>
- ${state?'<p class="summaryText">Starting a new character replaces your current save.</p>':''}
+ ${state?`<p class="summaryText">Creating this character replaces ${escapeHTML(state.characterName)} in Character ${activeSlot()}. The other slots keep their own saves.</p>`:''}
  <div class="buttonrow"><button type="submit" class="btn primary">Create Character</button>
  ${state?btn('Cancel','cancel-creation','subtle'):btn('Import an existing save','settings','subtle')}</div></form>`;
  creation.hidden=false;
@@ -425,7 +444,7 @@ function showCharacterCreation(){
   event.preventDefault();
   const fields=new FormData(event.currentTarget);
   const name=fields.get('characterName'), classId=fields.get('classId');
-  const scionUnlocked=state?.scionUnlocked??false;
+  const scionUnlocked=scionUnlockedForAll();
   if(!validCharacterName(name)||!Object.hasOwn(PASSIVE_CLASSES,classId)||(classId==='scion'&&!scionUnlocked))return;
   enterCharacter(starter(name,classId,scionUnlocked));
  });
@@ -458,7 +477,7 @@ document.addEventListener('click',event=>{
    case 'bandit-choice':error=chooseBandit(value);break;
    case 'rescue-scion':
     if(!canRescueScion())return;
-    state.scionUnlocked=true;
+    grantScionUnlock();
     log('Scion unlocked for future characters.','♙','gold');
     break;
   case 'map-run':error=start('map',state.map.tier-1);break;
@@ -620,14 +639,36 @@ document.addEventListener('click',event=>{
      imported=migrate(JSON.parse($('#saveData').value));
      if(!validSave(imported))throw Error('Invalid save');
     }catch(e){notify('The save data is invalid.');return;}
-    imported.scionUnlocked ||= state?.scionUnlocked??false;
+    imported.scionUnlocked ||= scionUnlockedForAll();
     $('#dialog').close();
     enterCharacter(imported);
     notify('Game save imported.');
     return;
    }
-   case 'reset-confirm':openDialog(`${panelTitle('Reset Game','⚙',btn('Cancel','settings','small'))}<p class="summaryText">Your current save will be replaced when you create a new character.</p>${btn('Open Character Creation','reset','warn')}`);return;
+   case 'reset-confirm':openDialog(`${panelTitle('New Character','⚙',btn('Cancel','settings','small'))}<p class="summaryText">Creating a new character replaces ${escapeHTML(state.characterName)} in Character ${activeSlot()}. The other slots keep their own saves.</p>${btn('Open Character Creation','reset','warn')}`);return;
    case 'reset':$('#dialog').close();showCharacterCreation();return;
+   // A switch writes the current save, moves the active-slot key and reloads, so the
+   // new character boots through the normal path - validation and offline progress and,
+   // for an empty slot, character creation - exactly like any other visit.
+   case 'character-play':{
+    const n=Number(value);
+    if(!state||!heldSlot(n)||n===activeSlot())return;
+    // Works for both buttons: Play moves to a held save, Create moves to an empty
+    // slot, where boot opens character creation. save() stays silent from the
+    // moment the switch starts until the page reloads.
+    if(!switchToSlot(n))notify('The browser is blocking save data.');
+    return;
+   }
+   case 'character-delete':{
+    const n=Number(value),held=state&&heldSlot(n)&&n!==activeSlot()?readSlot(n):null;
+    if(!held)return;
+    openDialog(`${panelTitle('Delete Character','⚙',btn('Cancel','settings','small'))}<p class="summaryText">${escapeHTML(held.characterName)} and all of this character's progress will be deleted. The empty slot can hold a new character.</p>${btn('Delete Character','character-delete-confirm','warn',false,String(n))}`);return;
+   }
+   case 'character-delete-confirm':{
+    if(!state||!deleteSlot(Number(value))){notify('That character cannot be deleted.');return;}
+    notify('Character deleted.');
+    openDialog(settings());return;
+   }
    case 'cancel-creation':
     $('#characterCreation').hidden=true;
     $('.shell').hidden=false;
