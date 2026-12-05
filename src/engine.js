@@ -140,7 +140,22 @@ const SLOT = {
  gloves:['Gloves','✋',['Iron Gauntlets','Steel Gauntlets','Antique Gauntlets','Titan Gauntlets']],
  boots:['Boots','♟',['Iron Greaves','Steel Greaves','Antique Greaves','Titan Greaves']],
  ring:['Ring','◈',['Iron Ring','Coral Ring','Two-Stone Ring','Vermillion Ring']],
+ ring2:['Ring','◈',['Iron Ring','Coral Ring','Two-Stone Ring','Vermillion Ring']],
  amulet:['Amulet','◇',['Amber Amulet','Jade Amulet','Turquoise Amulet','Onyx Amulet']]
+};
+// Both ring slots draw from the same four bases, so a ring is a ring whichever hand
+// of jewellery it sits in: the affix pool, socket rules and catalyst recipes below
+// treat ring and ring2 alike.
+const JEWELLERY=['ring','ring2','amulet'];
+// The two ring slots hold the same bases, so a ring may be worn in either one. The
+// equip path asks homeSlots where an item fits instead of trusting its own slot key.
+const SLOT_TWINS={ring:'ring2',ring2:'ring'};
+const homeSlots=item=>SLOT_TWINS[item.slot]?[item.slot,SLOT_TWINS[item.slot]]:[item.slot];
+// Where an item goes when it is equipped: the slot the player asked for if that is a
+// legal home, otherwise the slot they are looking at, otherwise its own slot.
+const equipTarget=(item,hint,selected)=>{
+  const homes=homeSlots(item);
+  return homes.includes(hint)?hint:homes.includes(selected)?selected:homes[0];
 };
 // Base properties and ranges are from the linked PoEDB item pages.
 const BASES={
@@ -153,6 +168,7 @@ const BASES={
  gloves:[{armour:[6,9],level:1},{armour:[116,127],level:35},{armour:[129,154],level:39},{armour:[242,278],level:69}],
  boots:[{armour:[6,9],level:1},{armour:[32,42],level:9},{armour:[122,144],level:37},{armour:[241,278],level:68}],
  ring:[{physical:[1,4],level:2},{life:25,level:4},{res:14,dualRes:true,level:20},{incLife:6,level:80}],
+ ring2:[{physical:[1,4],level:2},{life:25,level:4},{res:14,dualRes:true,level:20},{incLife:6,level:80}],
  amulet:[{str:25,level:7},{dex:25,level:7},{dex:20,int:20,level:20},{str:13,dex:13,int:13,level:25}]
 };
 const average=range=>range?(range[0]+range[1])/2:0;
@@ -200,7 +216,6 @@ const SKILLS = {
 const SAVE_KEY='ashen-atlas-v1';
 const CHARACTER_SLOTS=3;
 const SLOT_KEY=SAVE_KEY+'-slots';
-const SCION_KEY=SAVE_KEY+'-scion';
 const CHARACTER_NAME_PATTERN='[A-Za-z_]{3,23}';
 const characterNamePattern=new RegExp('^'+CHARACTER_NAME_PATTERN+'$');
 const validCharacterName=name=>typeof name==='string'&&name===name.trim()&&characterNamePattern.test(name);
@@ -215,8 +230,8 @@ const clone=value=>JSON.parse(JSON.stringify(value));
 const id=()=>globalThis.crypto?.randomUUID?.() || Math.random().toString(36).slice(2);
 function makeItem(slot,ilvl,rarity='normal',starter=false){
  const quality=0, base=starter?0:BASES[slot].findLastIndex((b,index)=>index===0||ilvl>=b.level);
- const item={id:id(),slot,ilvl,base,rarity,quality,sockets:slot==='ring'||slot==='amulet'?0:1,links:1,
-  colors:slot==='ring'||slot==='amulet'?[]:['R'],mods:[],locks:[],implicit:[],corrupt:false};
+ const item={id:id(),slot,ilvl,base,rarity,quality,sockets:JEWELLERY.includes(slot)?0:1,links:1,
+  colors:JEWELLERY.includes(slot)?[]:['R'],mods:[],locks:[],implicit:[],corrupt:false};
  if(rarity==='relic')makeTabula(item);
  else if(rarity!=='normal')reroll(item,rarity);
  return item;
@@ -256,11 +271,13 @@ function migrate(x){
   }
  }
  if(!Object.hasOwn(x,'characterName'))x.characterName='Exile';
- if(!Object.hasOwn(x,'scionUnlocked')){
-  const oldThreshold=Array.isArray(x.sideRuns)?17:3;
-  const rescueThreshold=Object.hasOwn(x,'campaign')?SCION_STAGE+1:oldThreshold;
-  x.scionUnlocked=x.passiveTree?.classId==='scion'||(x.clears?.[SCION_UNLOCK_ACT]??0)>=rescueThreshold;
- }
+ // The Scion is an ordinary class now, so the flag that once recorded her rescue is
+ // simply true: old saves keep the key and no rewrite is needed to play her.
+ x.scionUnlocked=true;
+ // The second ring slot arrives with this version, so a save written before it gets a
+ // plain starting ring in the new slot. This sits above the terminology short-circuit
+ // below, which returns current saves early.
+ if(x.gear&&!Object.hasOwn(x.gear,'ring2'))x.gear.ring2=makeItem('ring2',1,'normal',true);
  migrateCampaign(x);
  if(x.cash&&x.cash.essence){x.cash.essGreed7=(x.cash.essGreed7||0)+x.cash.essence;delete x.cash.essence;}
  if(x.terminology===2)return x;
@@ -287,9 +304,9 @@ function migrate(x){
  if(Array.isArray(x.log))x.log=[];
  return x;
 }
-function starter(characterName,classId,scionUnlocked){
+function starter(characterName,classId){
   const time=Date.now();
-  const s = {v:1,terminology:2,characterName,scionUnlocked,time,act:0,clears:Array(10).fill(0),campaign:newCampaign(),mapWins:Array(17).fill(0),bossWins:Array(5).fill(0),level:1,xp:0,skills:'cleave',passiveTree:initialPassiveTree(classId),
+  const s = {v:1,terminology:2,characterName,scionUnlocked:true,time,act:0,clears:Array(10).fill(0),campaign:newCampaign(),mapWins:Array(17).fill(0),bossWins:Array(5).fill(0),level:1,xp:0,skills:'cleave',passiveTree:initialPassiveTree(classId),
   cash:{spark:4,shift:2,bind:2,gild:1,flux:2,chisel:5,scrap:5},gear:Object.fromEntries(Object.keys(SLOT).map(slot=>[slot,makeItem(slot,1,'normal',true)])),
   bag:[makeItem('weapon',2),makeItem('body',2)],atlas:initialAtlasTree(),map:{tier:1,rarity:'normal',scarabs:[],quality:0,mods:[],repeat:true},active:null,
   log:[{text:'Act I available.',icon:'⚑',tone:'blue',time},{text:'Currency available in the Stash.',icon:'◈',tone:'gold',time}],total:0};
@@ -299,7 +316,6 @@ function starter(characterName,classId,scionUnlocked){
 function validSave(x){
  const record=value=>value && typeof value==='object' && !Array.isArray(value);
  if(!record(x)||!validCharacterName(x.characterName)||typeof x.scionUnlocked!=='boolean')return false;
- if(x.passiveTree?.classId==='scion'&&!x.scionUnlocked)return false;
  const natural=(value,max=1e9)=>Number.isInteger(value)&&value>=0&&value<=max;
  const numericArray=(a,len)=>Array.isArray(a)&&a.length===len&&a.every(n=>natural(n));
  const mods=a=>Array.isArray(a)&&a.length<=8&&a.every(m=>record(m)&&Object.hasOwn(AFFIX,m.key)&&natural(m.tier,6)&&m.tier>0&&natural(m.value,1000)&&(!m.tag||['bench','fractured','implicit','veiled'].includes(m.tag))&&(!m.source||['Crusader','Hunter','Eater of Worlds','Searing Exarch'].includes(m.source)));
@@ -367,23 +383,6 @@ function deleteSlot(n){
  }catch(e){return false;}
  return true;
 }
-// Freeing the Scion is a one-time deed for the browser, not per save: once any
-// character has freed her, every character - including future ones - may play her.
-// The positive answer is remembered for the page; before it, each question checks
-// the flag and the three slots, the same reads the settings panel does anyway.
-let scionSeen=false;
-function scionUnlockedForAll(){
- if(state?.scionUnlocked||scionSeen)return true;
- try{
-  if(localStorage.getItem(SCION_KEY)==='1'){scionSeen=true;return true;}
-  for(let n=1;n<=CHARACTER_SLOTS;n++)if(readSlot(n)?.scionUnlocked){scionSeen=true;localStorage.setItem(SCION_KEY,'1');return true;}
- }catch(e){}
- return false;
-}
-function grantScionUnlock(){
- state.scionUnlocked=true;
- try{localStorage.setItem(SCION_KEY,'1');}catch(e){}
-}
 function restore(){return readSlot(activeSlot());}
 let storageOK=true;
 function save(){
@@ -398,9 +397,6 @@ function log(text,icon='✦',tone='gold'){
 function actComplete(i){return state.clears[i]>=chainLength(i);}
 function campaignDone(){return actComplete(9);}
 function actUnlocked(i){return i===0 || actComplete(i-1);}
-function canRescueScion(){
- return !scionUnlockedForAll()&&state.act===SCION_UNLOCK_ACT&&state.clears[SCION_UNLOCK_ACT]>=SCION_STAGE;
-}
 function tierUnlocked(tier){return tier===1 || state.mapWins[tier-2]>0;}
 function affixCap(item,side){return item.rarity==='magic'?1:item.rarity==='normal'?0:3-(side==='suf'?item.locks.length:0);}
 function locked(item,mod){return mod.tag==='fractured'||item.locks.includes(AFFIX[mod.key][1]);}
@@ -415,7 +411,7 @@ function affixPool(item,side,bias){
   const [name,type]=AFFIX[key];
   return (!side||type===side)&&!item.mods.some(m=>m.key===key)&&item.mods.filter(m=>AFFIX[m.key][1]===type).length<affixCap(item,type)&&
    !(item.locks.includes('attack')&&['power','damage','speed','crit','multi','leech'].includes(key))&&!(item.locks.includes('caster')&&['ward'].includes(key))&&
-   (!['power','leech'].includes(key)||['weapon','ring','amulet'].includes(item.slot))&&(!bias||bias(key));
+   (!['power','leech'].includes(key)||['weapon',...JEWELLERY].includes(item.slot))&&(!bias||bias(key));
  });
 }
 function addMod(item,bias,tag){
@@ -1017,7 +1013,7 @@ const RECIPES=[
   reroll(i,'rare',undefined,undefined,k=>['power','damage','leech'].includes(k));
  }),
  recipe('Essence, Delve & Harvest','Reforge Life','Spend Wild Crystallised Lifeforce at the Horticrafting Station to reforge a Rare item with a Life modifier.',{life:75},i=>isRare(i),i=>reroll(i,'rare',undefined,i.slot==='weapon'?'leech':'life',k=>['life','regen','leech'].includes(k))),
- recipe('Essence, Delve & Harvest',CURRENCY.catalyst[0],'Add quality to jewellery that enhances Resistance modifiers.',{catalyst:1},i=>['ring','amulet'].includes(i.slot)&&(i.catalyst||0)<20,i=>{i.catalyst=Math.min(20,(i.catalyst||0)+(i.rarity==='normal'?5:i.rarity==='magic'?2:1));}),
+ recipe('Essence, Delve & Harvest',CURRENCY.catalyst[0],'Add quality to jewellery that enhances Resistance modifiers.',{catalyst:1},i=>JEWELLERY.includes(i.slot)&&(i.catalyst||0)<20,i=>{i.catalyst=Math.min(20,(i.catalyst||0)+(i.rarity==='normal'?5:i.rarity==='magic'?2:1));}),
  recipe('Currency',CURRENCY.vaal[0],'Corrupt an item. Possible outcomes include a new implicit, white sockets, or a Rare reforge.',{vaal:1},i=>true,i=>{
   const roll=random(1,4);
   if(roll===1){i.locks=[];reroll(i,'rare');}

@@ -49,6 +49,13 @@ function equipRow(slot){
  const [label,symbol]=SLOT[slot], item=state.gear[slot];
  return `<button type="button" class="equipRow" data-action="forge-item" data-value="${slot}"><span class="itemIcon" aria-hidden="true">${symbol}</span><span><span class="slotLabel">${label}</span><strong class="rar-${item.rarity}">${revealName(item)}</strong></span><span class="chev" aria-hidden="true">›</span></button>`;
 }
+// A ring may be worn in either ring slot, so a ring in the stash offers both homes and
+// the player chooses which one to replace. Everything else has one Equip button.
+function equipButtons(item){
+ const homes=homeSlots(item);
+ if(homes.length<2)return btn('Equip Item','equip','primary',false,item.id);
+ return btn('Equip Item','equip','primary',false,`${item.id}|${homes[0]}`)+btn('Equip in Other Ring','equip','',false,`${item.id}|${homes[1]}`);
+}
 function renderShell(){
  const completed=CAMPAIGN.filter((a,i)=>actComplete(i)).length;
  $('#profileName').textContent=state.characterName;
@@ -136,7 +143,6 @@ function campaign(){
  }).join('');
  const objective=current===undefined?'Act complete. Revisit any area or return for unfinished quests.':gate||act.stages[entry].objective||'Follow the route from '+act.town+'.';
  return `<section class="hero"><span class="eyebrow"><span aria-hidden="true">✧</span> ${name} · ${act.region} · ${act.town}</span><h1>${name}</h1><p>${objective}</p><div class="buttonrow">${btn(state.active?'■ &nbsp; Leave Area':'▶ &nbsp; '+label,state.active?'stop':'run-area','primary',!state.active&&Boolean(gate),entry)}${next?btn('Continue to Act '+roman[index+1],'act','subtle',false,index+1):campaignDone()?btn('Open Atlas of Worlds','nav','subtle',false,'atlas'):btn('View Acts','view-stages','subtle')}</div></section>
- ${canRescueScion()?`<section class="panel">${panelTitle('The Imprisoned Scion','♙')}<p class="summaryText">Free the Scion in the Upper Sceptre of God to unlock her for future characters.</p>${btn('Free the Scion','rescue-scion','primary')}</section>`:''}
  ${livePanel()}${logPanel()}<section id="stages" class="panel">${panelTitle('Acts','⚑','<span class="tag">'+CAMPAIGN.filter((a,i)=>actComplete(i)).length+' / 10 complete</span>')}<div class="stageList">${acts}</div></section>
  <section class="panel">${panelTitle(name+' · Area Chain','⚔','<span class="tag">'+cleared+' / '+chainLength(index)+' cleared</span>')}<div class="areaList">${areas}</div></section>
  ${banditPanel()}${optional?`<section class="panel">${panelTitle('Quests & Optional Encounters','✦')}<div class="stageList">${optional}</div></section>`:''}`;
@@ -219,7 +225,7 @@ function forge(){
  <h3 class="itemTitle rar-${item.rarity}">${revealName(item)}</h3><p class="summaryText">${ref("PoEDB",poeUrl(source))}</p><p class="summaryText">${SLOT[item.slot][0]} · ${itemDescription(item)}${item.sockets?' · '+item.colors.slice(0,item.sockets).join(' '):''}</p>
  ${baseProperties(item).length?'<p class="notice">'+baseProperties(item).join(' · ')+'</p>':''}${itemAffixes(item)}${donors.length?`<div class="field"><label for="awakenerDonor">Awakener’s Orb donor</label><select id="awakenerDonor" data-donor><option value="">Select an influenced item</option>${donors.map(d=>`<option value="${d.id}" ${d.id===selectedDonor?'selected':''}>${revealName(d)} · ${d.influence} · Item level ${d.ilvl}</option>`).join('')}</select></div>`:''}${protectedMods?'<p class="notice">'+protectedMods+'</p>':''}${item.imprint?'<p class="notice">Imprint recorded.</p>':''}
  ${compare?'<p class="notice">If equipped · '+signed(compare.dps-stats.dps)+' DPS · '+signed(compare.ehp-stats.ehp)+' effective HP</p>':''}
- ${inBag?`<div class="buttonrow artisanActions">${btn('Equip Item','equip','primary',false,item.id)}${btn(vendorReturn(item)?'Vendor Item':'Discard Item','salvage','warn',false,item.id)}</div>`:''}
+ ${inBag?`<div class="buttonrow artisanActions">${equipButtons(item)}${btn(vendorReturn(item)?'Vendor Item':'Discard Item','salvage','warn',false,item.id)}</div>`:''}
  </section><section class="panel">${panelTitle('Crafting Recipes','◈')}<div class="craftTabs">${RECIPE_GROUPS.map(g=>btn(g,'craft-tab',g===craftGroup?'selected':'',false,g,`aria-pressed="${g===craftGroup}"`)).join('')}</div>
  ${item.mirrored?'<div class="notice">Mirrored</div>':item.corrupt?'<div class="notice">Corrupted. Tainted Currency recipes are available where applicable.</div>':''}<div class="recipeGrid">${recipes}</div></section>`;
 }
@@ -419,12 +425,9 @@ function focusScreenHeading(){
 }
 function showCharacterCreation(){
  const creation=$('#characterCreation');
- const classes=Object.entries(PASSIVE_CLASSES).map(([key,{name,str,dex,int}])=>{
-  const locked=key==='scion'&&!scionUnlockedForAll();
-  return `<label class="classChoice"><input type="radio" name="classId" value="${key}" ${locked?'disabled':'required'}>
+ const classes=Object.entries(PASSIVE_CLASSES).map(([key,{name,str,dex,int}])=>`<label class="classChoice"><input type="radio" name="classId" value="${key}" required>
   <span><strong>${name}</strong><small>${str} STR · ${dex} DEX · ${int} INT</small>
-  ${key==='scion'?`<small>${locked?'Locked · Free the Scion in Act III':'Starts at the centre of the tree'}</small>`:''}</span></label>`;
- }).join('');
+  ${key==='scion'?'<small>Starts at the centre of the tree</small>':''}</span></label>`).join('');
  hidePassiveTooltip();
  hideAtlasTooltip();
  $('.shell').hidden=true;
@@ -444,9 +447,8 @@ function showCharacterCreation(){
   event.preventDefault();
   const fields=new FormData(event.currentTarget);
   const name=fields.get('characterName'), classId=fields.get('classId');
-  const scionUnlocked=scionUnlockedForAll();
-  if(!validCharacterName(name)||!Object.hasOwn(PASSIVE_CLASSES,classId)||(classId==='scion'&&!scionUnlocked))return;
-  enterCharacter(starter(name,classId,scionUnlocked));
+  if(!validCharacterName(name)||!Object.hasOwn(PASSIVE_CLASSES,classId))return;
+  enterCharacter(starter(name,classId));
  });
 }
 function enterCharacter(next){
@@ -475,11 +477,6 @@ document.addEventListener('click',event=>{
    case 'run-area':error=start('campaign',state.act,state.map,Number(value));break;
    case 'claim-quest':error=claimCampaignQuest(state.act,Number(value));break;
    case 'bandit-choice':error=chooseBandit(value);break;
-   case 'rescue-scion':
-    if(!canRescueScion())return;
-    grantScionUnlock();
-    log('Scion unlocked for future characters.','♙','gold');
-    break;
   case 'map-run':error=start('map',state.map.tier-1);break;
   case 'boss-run':error=start('boss',Number(value));break;
   case 'stop':state.active=null;log('Left area.','■','blue');break;
@@ -515,10 +512,13 @@ document.addEventListener('click',event=>{
    break;
   }
   case 'equip':{
-   const idx=state.bag.findIndex(i=>i.id===value);
+   const [id,hint]=String(value).split('|');
+   const idx=state.bag.findIndex(i=>i.id===id);
    if(idx<0)return;
    const item=state.bag[idx];
-   state.bag[idx]=state.gear[item.slot];state.gear[item.slot]=item;selectedItem=item.slot;
+   // A ring fits either ring slot: the button names the one it should replace.
+   const target=equipTarget(item,hint,selectedItem);
+   state.bag[idx]=state.gear[target];state.gear[target]=item;selectedItem=target;
    log('Equipped '+rarityLabel(item)+' '+revealName(item)+'.','⚔','green');notify('Equipped '+rarityLabel(item)+' '+revealName(item)+'.');
    break;
   }
@@ -639,7 +639,6 @@ document.addEventListener('click',event=>{
      imported=migrate(JSON.parse($('#saveData').value));
      if(!validSave(imported))throw Error('Invalid save');
     }catch(e){notify('The save data is invalid.');return;}
-    imported.scionUnlocked ||= scionUnlockedForAll();
     $('#dialog').close();
     enterCharacter(imported);
     notify('Game save imported.');

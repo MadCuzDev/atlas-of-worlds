@@ -12,8 +12,10 @@
  *   - once a switch has started, save() is silent until reload, so the autosave
  *     ticker cannot write the departing character into the slot being switched to;
  *   - a slot the page plays cannot be deleted, an empty slot deletes to nothing;
- *   - a Scion freed by one character is freed for every character and the flag is
- *     persisted once, so creation and canRescueScion agree across slots.
+ *   - the Scion is an ordinary class: a new character may be one, and an old save
+ *     that recorded her as locked still validates after migration;
+ *   - a character wears a ring in each of the two ring slots, and a save written when
+ *     there was only one ring slot gains the second ring on load.
  */
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -111,26 +113,60 @@ localStorage.setItem(SAVE_KEY+'-3',JSON.stringify({v:1}));
 assert(readSlot(3)===null);
 `, {});
 
-// The Scion: freed by one character, freed for the browser - creation offers her in
-// every slot, and a character who has not freed her herself no longer gets the deed.
+// The Scion is an ordinary class: a fresh character may be one with no flag set
+// anywhere, and an old save that recorded her as locked still validates after
+// migration, which forces the legacy field true.
 run(`
-localStorage.setItem(SAVE_KEY,JSON.stringify(starter('One','marauder',false)));
-assert(scionUnlockedForAll()===false);
-state=restore();
-localStorage.setItem(SAVE_KEY+'-2',JSON.stringify(starter('Two','marauder',true)));
-assert(scionUnlockedForAll()===true);
-assert(localStorage.getItem(SCION_KEY)==='1');
-assert(canRescueScion()===false);
+const her=starter('Her','scion');
+assert(her.passiveTree.classId==='scion'&&her.scionUnlocked===true);
+assert(validSave(her));
+localStorage.setItem(SAVE_KEY,JSON.stringify(her));
+assert(readSlot(1).passiveTree.classId==='scion');
 `);
 run(`
-localStorage.setItem(SAVE_KEY,JSON.stringify(starter('One','marauder',false)));
-state=restore();
-state.act=SCION_UNLOCK_ACT;state.clears[SCION_UNLOCK_ACT]=SCION_STAGE;
-assert(canRescueScion()===true);
-grantScionUnlock();
-assert(state.scionUnlocked===true&&localStorage.getItem(SCION_KEY)==='1');
-assert(canRescueScion()===false);
-assert(scionUnlockedForAll()===true);
+const old=starter('Old','scion');
+old.scionUnlocked=false;
+const moved=migrate(old);
+assert(moved.scionUnlocked===true&&moved.passiveTree.classId==='scion');
+assert(validSave(moved));
+`);
+
+// Two ring slots: a new character wears a ring in each, the second behaves exactly
+// like jewellery (no socket, no colour, and the ring affix pool), and a save written
+// when there was only one ring slot gains the second one on load.
+run(`
+assert(Object.hasOwn(SLOT,'ring2')&&Object.keys(SLOT).length===8);
+const fresh=starter('Fresh','marauder');
+assert(Object.keys(fresh.gear).join()==='weapon,helmet,body,gloves,boots,ring,ring2,amulet');
+assert(fresh.gear.ring.slot==='ring'&&fresh.gear.ring2.slot==='ring2');
+assert(fresh.gear.ring.id!==fresh.gear.ring2.id);
+assert(fresh.gear.ring2.sockets===0&&fresh.gear.ring2.colors.length===0);
+assert(BASES.ring.length===BASES.ring2.length&&BASES.ring.every((b,i)=>BASES.ring2[i].level===b.level));
+assert(validSave(fresh));
+const ring=makeItem('ring2',50,'rare');
+ring.mods=[];
+assert(affixPool(ring,null,key=>key==='leech').includes('leech'));
+const twin=makeItem('ring',50,'rare');
+twin.mods=[];
+assert(affixPool(twin,null,key=>key==='leech').includes('leech'));
+assert(homeSlots({slot:'ring'}).join()==='ring,ring2'&&homeSlots({slot:'ring2'}).join()==='ring2,ring');
+assert(homeSlots({slot:'weapon'}).join()==='weapon'&&homeSlots({slot:'amulet'}).join()==='amulet');
+// Equipping asks where the item goes: the chosen slot when it is a legal home, the slot
+// on screen when that is one, otherwise the item's own slot.
+assert(equipTarget({slot:'ring'},'ring2','ring')==='ring2');
+assert(equipTarget({slot:'ring2'},'ring','ring2')==='ring');
+assert(equipTarget({slot:'ring'},'','ring2')==='ring2');
+assert(equipTarget({slot:'ring'},'amulet','ring2')==='ring2');
+assert(equipTarget({slot:'ring'},'ring','weapon')==='ring');
+assert(equipTarget({slot:'boots'},'ring','ring2')==='boots');
+`);
+run(`
+const solo=starter('Solo','witch');
+delete solo.gear.ring2;
+assert(!validSave(solo));
+const fixed=migrate(solo);
+assert(fixed.gear.ring2.slot==='ring2'&&fixed.gear.ring2.ilvl===1);
+assert(validSave(fixed));
 `);
 
 // starter() and validSave still round-trip through a slot, so a created character is

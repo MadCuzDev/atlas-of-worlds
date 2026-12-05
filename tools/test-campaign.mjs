@@ -87,7 +87,10 @@ run(`
   assert(validSave(state));
   assert.equal(state.active.stage,CAMPAIGN[2].chain[SCION_STAGE]);
   assert.equal(JSON.stringify(passiveQuestTotals()),'[5,4]');
-  assert(canRescueScion());
+  assert.equal(CAMPAIGN[2].stages.find(s=>s.step===SCION_STAGE).area,'The Upper Sceptre of God');
+   // The Scion's stage is a plain area: nothing is granted for reaching it, and a
+   // character who is one from creation is legal anywhere in the campaign.
+   assert(validSave({...state,characterName:'Her',passiveTree:initialPassiveTree('scion')}));
   const piety=CAMPAIGN[2].stages.findIndex(s=>s.quest==='pets');
   assert.equal(claimCampaignQuest(2,piety),'');
   assert.equal(JSON.stringify(passiveQuestTotals()),'[6,4]');
