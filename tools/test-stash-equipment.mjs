@@ -1,8 +1,9 @@
-// Gate: the Stash Equipment section renders as one category panel per slot group (Weapons,
-// Helms, Body Armour, Gloves, Boots, Rings, Amulets), in the same panel style as the currency
-// sections, with per-panel counts and every bag item in exactly one panel. The other suites
-// never load src/ui.js, so this renders the real stash() in a vm with a DOM shim: a section
-// that drops a category, double-counts an item, or loses the open-the-item wiring fails here.
+// Gate: the Stash Equipment section renders a glyph tab bar (All plus Weapons, Helms,
+// Body Armour, Gloves, Boots, Rings, Amulets) with corner counts, and one category panel
+// per slot group in the currency-section style, with per-panel counts and every bag item
+// in exactly one panel. Selecting a tab filters to that category. The other suites never
+// load src/ui.js, so this renders the real stash() in a vm with a DOM shim: a section that
+// drops a category, double-counts an item, or loses the open-the-item wiring fails here.
 import { readFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import vm from 'node:vm';
@@ -57,8 +58,14 @@ const render = vm.runInContext(`(() => {
   state.bag = ['weapon', 'helmet', 'body', 'gloves', 'boots', 'ring', 'ring2', 'amulet']
     .map(slot => makeItem(slot, 80, 'rare', true));
   const filled = stash();
+  stashEquipTab = 'Gloves';
+  const glovesView = stash();
   state.bag = [];
-  return { filled, empty: stash() };
+  stashEquipTab = 'Rings';
+  const emptyRings = stash();
+  stashEquipTab = 'all';
+  const empty = stash();
+  return { filled, glovesView, emptyRings, empty };
 })()`, context);
 
 // Split the rendered page into <section class="panel"> blocks and key each by its panel title.
@@ -106,7 +113,8 @@ assert.equal(wired.length, 8, 'every equipment tile opens the item through forge
 // 5. Currency sections are untouched (Essences is the reference style this copied).
 assert.equal(byTitle('Essences').length, 1, 'the currency sections still render as before');
 
-// 6. Empty bag: no category clutter, the old fallback text survives.
+// 6. Empty bag: no category clutter, the old fallback text survives, the tab bar stays
+// so the shelves can still be browsed.
 const empty = sections(render.empty);
 assert.equal(empty.filter(s => s.body.includes('class="equipTile"')).length, 0, 'an empty bag renders no tiles');
 assert.ok(empty.some(s => s.title === 'Equipment'
@@ -115,4 +123,36 @@ assert.ok(empty.some(s => s.title === 'Equipment'
 assert.ok(!empty.some(s => ['Weapons', 'Helms', 'Rings'].includes(s.title)),
   'empty categories render no panels at all');
 
-console.log('Stash equipment category tests passed: 7 category panels, per-panel counts, rings merged, empty-bag fallback.');
+// 7. The tab bar: All plus one glyph tab per category, each wired to stash-equip-tab.
+const tabButtons = html => String(html).match(/<button type="button" class="equipTab(?: active)?" data-action="stash-equip-tab" data-value="[^"]+"/g) || [];
+const allTabs = tabButtons(render.filled);
+assert.equal(allTabs.length, 8, 'the tab bar holds All plus the seven categories');
+assert.ok(allTabs.some(t => t.includes('data-value="all"') && t.includes('equipTab active')),
+  'the All tab is pressed in the default view');
+for (const name of ['Weapons', 'Helms', 'Body Armour', 'Gloves', 'Boots', 'Rings', 'Amulets'])
+  assert.ok(allTabs.some(t => t.includes(`data-value="${name}"`)), `the ${name} glyph tab exists`);
+// Corner counts: All shows the whole bag, Rings merges both ring slots.
+assert.match(render.filled, /data-value="all"[^>]*>.*?<i class="tabCount" aria-hidden="true">8<\/i>/s,
+  'the All tab counts the whole bag');
+assert.match(render.filled, /data-value="Rings"[^>]*>.*?<i class="tabCount" aria-hidden="true">2<\/i>/s,
+  'the Rings tab counts both ring slots together');
+
+// 8. Selecting a tab filters to that one category and presses its glyph.
+const gloves = sections(render.glovesView);
+assert.equal(gloves.filter(s => ['Weapons', 'Helms', 'Body Armour', 'Boots', 'Rings', 'Amulets'].includes(s.title)).length, 0,
+  'the Gloves tab hides every other category panel');
+assert.equal(gloves.filter(s => s.title === 'Gloves').length, 1, 'the Gloves tab shows the Gloves panel');
+assert.ok(/data-value="Gloves"[^>]*equipTab active|class="equipTab active" data-action="stash-equip-tab" data-value="Gloves"/.test(render.glovesView),
+  'the Gloves glyph is pressed while the Gloves shelf is open');
+assert.equal(tabButtons(render.glovesView).length, 8, 'the tab bar stays available inside a category');
+
+// 9. A selected empty category still renders its shelf (with the empty note), and the
+// drop-hint fallback only belongs to the All view.
+const rings = sections(render.emptyRings);
+assert.equal(rings.filter(s => s.title === 'Rings').length, 1, 'a selected empty category still renders its panel');
+assert.ok(rings.some(s => s.title === 'Rings' && s.body.includes('Nothing here yet.')),
+  'the selected empty category says so instead of vanishing');
+assert.ok(!render.emptyRings.includes('Equipment drops appear here after successful encounters.'),
+  'the drop-hint fallback shows only in the All view');
+
+console.log('Stash equipment category tests passed: 7 category panels, glyph tab bar with counts, tab filtering, rings merged, empty-shelf states.');

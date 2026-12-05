@@ -30,7 +30,7 @@ const STASH_EQUIPMENT=[
  ['Amulets','◇',['amulet']]
 ];
 const roman=ROMAN;
-let view='campaign', selectedItem='weapon', craftGroup=RECIPE_GROUPS[0], selectedDonor='', stashFilter='All', tipTimer;
+let view='campaign', selectedItem='weapon', craftGroup=RECIPE_GROUPS[0], selectedDonor='', stashFilter='All', stashEquipTab='all', tipTimer;
 const fmt=(n)=>Math.round(n).toLocaleString('en-US');
 const decimal=(n,d=1)=>n.toFixed(d);
 const pct=n=>decimal(n*100,1)+'%';
@@ -268,18 +268,30 @@ function stash(){
  // One bag item as a compact tile: slot glyph, revealed name, rarity and item level.
  // Same data-action as the old two-line rows, so opening the item is unchanged.
  const equipmentTile=i=>`<button type="button" class="equipTile" data-action="forge-item" data-value="${i.id}"><span class="itemIcon" aria-hidden="true">${SLOT[i.slot][1]}</span><span><strong class="rar-${i.rarity}">${revealName(i)}</strong><small>${rarityLabel(i)} · ilvl ${i.ilvl}</small></span></button>`;
- const equipmentSection=([name,symbol,slots])=>{
-  const items=state.bag.filter(i=>slots.includes(i.slot));
-  if(!items.length)return '';
-  return `<section class="panel">${panelTitle(name,symbol,`<span class="tag">${items.length}</span>`)}<div class="equipGrid">${items.map(equipmentTile).join('')}</div></section>`;
+ const itemsOf=([,,slots])=>state.bag.filter(i=>slots.includes(i.slot));
+ // PoE-styled tab row: square glyph buttons with corner counts - All plus one per category.
+ // Clicking a glyph filters the section to that category; the All tab keeps the stacked panels.
+ const tab=(label,symbol,key)=>{
+  const count=key==='all'?state.bag.length:itemsOf(STASH_EQUIPMENT.find(([name])=>name===key)).length;
+  const on=stashEquipTab===key;
+  return `<button type="button" class="equipTab${on?' active':''}" data-action="stash-equip-tab" data-value="${key}" aria-pressed="${on}" title="${label}" aria-label="${label}${count?', '+count+' items':''}"><span aria-hidden="true">${symbol}</span>${count?`<i class="tabCount" aria-hidden="true">${count}</i>`:''}</button>`;
  };
- const panels=STASH_EQUIPMENT.map(equipmentSection).join('');
+ const tabRow=`<div class="equipTabs" role="group" aria-label="Equipment categories">${tab('All equipment','⛁','all')}${STASH_EQUIPMENT.map(([name,symbol])=>tab(name,symbol,name)).join('')}</div>`;
+ const equipmentSection=([name,symbol,slots])=>{
+  const items=itemsOf([name,symbol,slots]);
+  // The selected category always renders its panel, empty included; the All view hides
+  // empty shelves so the page stays short.
+  if(!items.length&&stashEquipTab==='all')return '';
+  return `<section class="panel">${panelTitle(name,symbol,`<span class="tag">${items.length}</span>`)}${items.length?`<div class="equipGrid">${items.map(equipmentTile).join('')}</div>`:'<p class="summaryText">Nothing here yet.</p>'}</section>`;
+ };
+ const shown=stashEquipTab==='all'?STASH_EQUIPMENT:STASH_EQUIPMENT.filter(([name])=>name===stashEquipTab);
+ const panels=shown.map(equipmentSection).join('');
  return screenTitle('Stash','Browse currencies, essences, fossils, Scarabs, invitations, and equipment.')+
  `<div class="buttonrow">${btn(stashFilter==='All'?'Show Owned':'Show All','stash-filter','small')}</div>`+
  sections.map(currencySection).join('')+
- (state.bag.length
-  ? `<section class="panel">${panelTitle('Equipment','⛁','<span class="tag">'+state.bag.length+' / 42</span>')}<p class="notice">Dropped equipment is sorted into its category below.</p></section>`+panels
-  : `<section class="panel">${panelTitle('Equipment','⚔','<span class="tag">0 / 42</span>')}<p class="summaryText">Equipment drops appear here after successful encounters.</p></section>`)+
+ (state.bag.length||stashEquipTab!=='all'
+  ? `<section class="panel">${panelTitle('Equipment','⛁','<span class="tag">'+state.bag.length+' / 42</span>')}${tabRow}</section>`+panels
+  : `<section class="panel">${panelTitle('Equipment','⛁','<span class="tag">0 / 42</span>')}${tabRow}<p class="summaryText">Equipment drops appear here after successful encounters.</p></section>`)+
   gemComparisonPanel();
 }
 
@@ -663,6 +675,7 @@ document.addEventListener('click',event=>{
    save();renderLive();refreshTreeCounters();refreshTreeSelection();return;
   }
   case 'stash-filter':stashFilter=stashFilter==='All'?'Owned':'All';break;
+  case 'stash-equip-tab':stashEquipTab=value;break;
   case 'settings':openDialog(settings());return;
   case 'log':openDialog(panelTitle('Activity History','✧',btn('Close','close-dialog','small'))+logPanel(30).match(/<ul[\s\S]*<\/ul>/)[0]);return;
   case 'close-dialog':$('#dialog').close();return;
