@@ -38,12 +38,12 @@ const consumed = new Set(readKeys);
 // allocated Mastery belongs to, so a key the tree layer reads by name is consumed as well.
 for (const match of treeLayer.matchAll(/\bstats\.([a-zA-Z]+)/g)) consumed.add(match[1]);
 for (const element of elements) {
-  for (const suffix of ['Damage', 'Attack']) consumed.add(element + suffix);
+  for (const suffix of ['Damage', 'Attack', 'Dot']) consumed.add(element + suffix);
   for (const suffix of ['Cap', 'Res']) if (element !== 'physical') consumed.add(element + suffix);
 }
 // Rules whose key is only a dispatcher: simulatorStats rewrites these into real keys.
 const dispatchers = ['attributes', 'allAttributes', 'armourEvasion', 'bothSpeed',
-  'typedAttack', 'typedDamage', 'elementResistance', 'elementCap'];
+  'typedAttack', 'typedDamage', 'elementResistance', 'elementCap', 'typedDot'];
 
 const nodes = Object.values(tree.nodes);
 const effects = nodes.flatMap(node => node.e || []);
@@ -93,9 +93,9 @@ expect([...readKeys].filter(key => !produced.has(key)), [],
 assert.equal(nodes.length, 2357, 'expected the 2357 playable nodes of the shipped export');
 assert.equal(effects.length, 1837, 'expected the 1837 Mastery effects of the shipped export');
 assert.ok(totalLines >= 5227, 'expected the full official stat line set, saw ' + totalLines);
-assert.ok(mappedLines >= 1563, 'mapped stat lines regressed to ' + mappedLines);
-assert.ok(nodesWithStats >= 982, 'nodes with live stats regressed to ' + nodesWithStats);
-assert.ok(effectsWithStats >= 258, 'Mastery effects with live stats regressed to ' + effectsWithStats);
+assert.ok(mappedLines >= 1818, 'mapped stat lines regressed to ' + mappedLines);
+assert.ok(nodesWithStats >= 1149, 'nodes with live stats regressed to ' + nodesWithStats);
+assert.ok(effectsWithStats >= 282, 'Mastery effects with live stats regressed to ' + effectsWithStats);
 // 7. rules that match nothing in the shipped export need a reason to stay: they only cover
 // official wordings the current export does not use.
 expect(rules.filter(rule => !hits.get(rule)).map(rule => rule[1]),

@@ -137,6 +137,8 @@ dialog{width:min(530px,calc(100% - 30px));max-height:85vh;overflow:auto;border:1
 .passiveTooltip strong{display:block;color:#f2e7d6;font:700 18px/1.16 var(--serif);margin-top:3px}
 .passiveTooltip ul{list-style:none;padding:0;margin:7px 0 0}
 .passiveTooltip li+li{margin-top:4px}
+.passiveTooltip li.treeLineOff,.treeEffectList li.treeLineOff{color:#8f938e}
+.treeLineMark{display:inline-block;margin-right:6px;color:#c2685c;font-size:10px}
 .passiveTooltip p{border-top:1px solid #44413a;margin-top:7px;padding-top:6px;color:#bcb9ac;font-size:12px}
 
 .treeNode.is-pob-match::after{content:'';position:absolute;inset:-6px;border:2px dashed #93c9f3;border-radius:inherit;pointer-events:none}

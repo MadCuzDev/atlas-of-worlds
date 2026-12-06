@@ -190,6 +190,66 @@ const results = vm.runInContext(`
    dps: physical.dps, dpsPlusFire: physicalPlusFire.dps, dpsConverted: converted.dps,
    dpsConvertedPlusFire: convertedPlusFire.dps };
 
+  // 8b. The skill-kind families must land on the gem whose PoEDB tag the wording names, and be
+  // exactly inert on a gem that lacks the tag. The same source node is allocated in both arms,
+  // so "the untagged arm did not move one bit" is the proof of the gate. The "flat" arms are
+  // the cross-checks where even the matching tag must not fire: an attack-speed wording on a
+  // spell Totem, a Physical Damage over Time Multiplier on a gem whose stream is Chaos.
+  report.kind = [];
+  const kindProbe = (key, onSlug, offSlug, read, dir, ignore = []) => {
+   const s = source(key, ignore);
+   assert.ok(s, 'no single-stat source node for ' + key);
+   equipGem(onSlug);
+   const onBase = build(gear, tree());
+   const on = apply(s);
+   equipGem(offSlug);
+   const offBase = build(gear, tree());
+   const off = apply(s);
+   report.kind.push({ key, gem: onSlug, tags: GEM_DATA[onSlug].t, off: offSlug,
+    offTags: GEM_DATA[offSlug].t, node: s.label, keys: s.keys, value: s.value, dir,
+    on: read(on), onBase: read(onBase), off: read(off), offBase: read(offBase) });
+  };
+  const dpsOf = b => b.dps, speedOf = b => b.speed, critOf = b => b.crit,
+   clearOf = b => b.clearTimeFactor, accuracyOf = b => b.accuracy;
+  kindProbe('minionDamage', 'holy-strike', 'cleave', dpsOf, 'up');
+  kindProbe('minionSpeed', 'holy-strike', 'cleave', speedOf, 'up');
+  kindProbe('minionCrit', 'holy-strike', 'cleave', critOf, 'up');
+  kindProbe('minionArea', 'holy-strike', 'cleave', clearOf, 'down');
+  kindProbe('totemDamage', 'holy-flame-totem', 'cleave', dpsOf, 'up');
+  kindProbe('totemCastSpeed', 'holy-flame-totem', 'cleave', speedOf, 'up', ['totemAttackSpeed']);
+  kindProbe('totemAttackSpeed', 'holy-flame-totem', 'cleave', speedOf, 'flat');
+  kindProbe('totemCrit', 'holy-flame-totem', 'cleave', critOf, 'up');
+  kindProbe('totemMulti', 'ancestral-protector', 'cleave', dpsOf, 'up');
+  kindProbe('trapDamage', 'explosive-trap', 'fireball', dpsOf, 'up');
+  kindProbe('trapCrit', 'explosive-trap', 'fireball', critOf, 'up', ['trapMulti']);
+  kindProbe('trapMulti', 'explosive-trap', 'fireball', dpsOf, 'up', ['trapCrit']);
+  kindProbe('trapSpeed', 'explosive-trap', 'fireball', speedOf, 'up');
+  kindProbe('mineDamage', 'stormblast-mine', 'fireball', dpsOf, 'up');
+  kindProbe('mineCrit', 'stormblast-mine', 'fireball', critOf, 'up');
+  kindProbe('mineMulti', 'stormblast-mine', 'fireball', dpsOf, 'up');
+  kindProbe('mineSpeed', 'stormblast-mine', 'fireball', speedOf, 'up');
+  kindProbe('auraArea', 'discipline', 'cleave', clearOf, 'down');
+  kindProbe('curseArea', 'punishment', 'cleave', clearOf, 'down');
+  kindProbe('curseSpeed', 'punishment', 'fireball', speedOf, 'up');
+  kindProbe('warcryArea', 'enduring-cry', 'cleave', clearOf, 'down');
+  kindProbe('warcrySpeed', 'enduring-cry', 'fireball', speedOf, 'up');
+  kindProbe('retaliationDamage', 'crushing-fist', 'cleave', dpsOf, 'up');
+  kindProbe('retaliationSpeed', 'crushing-fist', 'cleave', speedOf, 'up');
+  kindProbe('bowDamage', 'burning-arrow', 'cleave', dpsOf, 'up');
+  kindProbe('bowSpeed', 'burning-arrow', 'cleave', speedOf, 'up');
+  kindProbe('bowCrit', 'burning-arrow', 'cleave', critOf, 'up');
+  kindProbe('bowMulti', 'burning-arrow', 'cleave', dpsOf, 'up', ['bowCrit']);
+  kindProbe('bowAccuracy', 'burning-arrow', 'cleave', accuracyOf, 'up');
+  // Damage over Time Multipliers scale only the perSecond stream: they lift gems that publish
+  // one (essence-drain, fire-trap), leave a pure per-hit gem (fireball) exactly equal, and
+  // honour the element - the Fire Multiplier never touches a Chaos stream, and the Physical
+  // Multiplier leaves both of them alone.
+  kindProbe('dotGlobal', 'essence-drain', 'fireball', dpsOf, 'up');
+  kindProbe('dotIncrease', 'essence-drain', 'fireball', dpsOf, 'up');
+  kindProbe('chaosDot', 'essence-drain', 'fireball', dpsOf, 'up');
+  kindProbe('fireDot', 'fire-trap', 'essence-drain', dpsOf, 'up');
+  kindProbe('physicalDot', 'essence-drain', 'fireball', dpsOf, 'flat');
+
   // 9. Honesty of the "Not implemented" badge: a node with no mapped stat changes nothing.
   const deadNode = Object.values(PASSIVE_NODES).find(n => n.kind === 'small' &&
    !Object.keys(n.stats || {}).length && (n.text || []).length);
@@ -557,6 +617,17 @@ assert.ok(Math.abs(r.masteryThreshold.life.met - r.masteryThreshold.life.expecte
 assert.ok(r.masteryThreshold.life.met > r.masteryThreshold.life.below,
   'meeting the requirement must raise maximum Life');
 assert.ok(r.labels.includes('Converted to'), 'Damage Conversion needs a readable tooltip line');
+// The skill-kind and Damage over Time gates: each family key must move the gem whose PoEDB tag
+// (or damage stream) its wording names, and must leave the untagged gem exactly equal, bit for
+// bit - the only difference between the two arms is the tag on the equipped gem.
+for (const p of r.kind) {
+ const where = p.key + ' vs ' + p.gem + ' [' + p.tags.join('|') + ']';
+ if (p.dir === 'up') assert.ok(p.on > p.onBase, where + ' must lift the measured number');
+ if (p.dir === 'down') assert.ok(p.on < p.onBase, where + " must shorten the gem's clear");
+ if (p.dir === 'flat') assert.equal(p.on, p.onBase, where + ' must not fire, even with the tag');
+ assert.equal(p.off, p.offBase,
+  p.key + ' must not touch ' + p.off + ' [' + p.offTags.join('|') + ']');
+}
 
 console.log('Passive behaviour tests passed.');
 if (process.env.PASSIVE_EFFECTS_DEBUG) {

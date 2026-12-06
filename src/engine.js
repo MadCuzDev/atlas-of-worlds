@@ -508,7 +508,26 @@ function build(gear=state.gear,tree=state.passiveTree){
  const lifePerAllocated=mod('lifePerAllocated');
  const life=ci?1:(130+level*22+baseLife+a.life+mod('life')+Math.floor(strength/2)+(bandit==='oak'?40:0))*
   (1+(lifeIncrease+mod('lifePct')+lifePerAllocated)/100)*(blood?1+keystoneValues.bloodLife/100:1);
- const accuracy=Math.max(0,(baseAccuracy+level*4+dexterity*Math.max(2,mod('dexAccuracy'))+mod('accuracy')+level*mod('accuracyLevel')+intelligence*mod('intAccuracy'))*(1+mod('accuracyPct')/100));
+  const gemStats = computeGemStats({ level, strength, dexterity, intelligence });
+  const gemEhpMult = 1.0;
+ // The active skill gem decides how the character fights. A gem tagged Spell casts, so
+ // Cast Speed drives the action rate and Spell Damage / Spell Critical Strike Chance drive
+ // its hits; an attack gem swings the weapon, so Attack Speed, the melee families and
+ // Attack Physical Damage drive it. gemDamage publishes each gem's own base damage split by
+ // element, so a passive damage multiplier only ever meets damage of the type it describes.
+ const gemTags=gemStats.tags||[];
+ const casts=!!gemStats.isSpell;
+ const gemSpeedMod=gemStats.speedMod||1;
+ // Skill-kind wordings ("Minions deal increased Damage", "with Bows", "of Aura Skills")
+ // land only while the active gem carries that PoEDB skill tag, the same way the Projectile
+ // and AoE credits read gemTags. The model simulates the skill's own output rather than a
+ // separate Minion, Totem, Trap or Mine entity, so the multiplier scales the tagged gem.
+ const kindAny=(...tags)=>tags.some(tag=>gemTags.includes(tag))?1:0;
+ const kMinion=kindAny('Minion'),kBow=kindAny('Bow'),kTotem=kindAny('Totem'),
+  kTrap=kindAny('Trap'),kMine=kindAny('Mine'),kAura=kindAny('Aura'),
+  kCursed=kindAny('Hex','Curse'),kWarcry=kindAny('Warcry'),kRetaliation=kindAny('Retaliation');
+ // "increased Accuracy Rating with Bows" only lifts the accuracy a Bow-tagged gem swings with.
+ const accuracy=Math.max(0,(baseAccuracy+level*4+dexterity*Math.max(2,mod('dexAccuracy'))+mod('accuracy')+level*mod('accuracyLevel')+intelligence*mod('intAccuracy')+kBow*mod('bowAccuracy'))*(1+mod('accuracyPct')/100));
  const enemyEvasion=14+level*2.4;
  const hitChance=rating=>resolute?1:clamp(1.25*rating/(rating+(enemyEvasion/5)**.9),.05,1);
  // The "against Unique Enemies" wordings never touch the plain fight: uniqueAccuracy lifts only
@@ -533,16 +552,6 @@ function build(gear=state.gear,tree=state.passiveTree){
   (1+(mod('es')+Math.floor(intelligence/5))/100);
  const fullEnergyShield=energyShield>0?fullEnergyShieldWindow:0;
 
-  const gemStats = computeGemStats({ level, strength, dexterity, intelligence });
-  const gemEhpMult = 1.0;
- // The active skill gem decides how the character fights. A gem tagged Spell casts, so
- // Cast Speed drives the action rate and Spell Damage / Spell Critical Strike Chance drive
- // its hits; an attack gem swings the weapon, so Attack Speed, the melee families and
- // Attack Physical Damage drive it. gemDamage publishes each gem's own base damage split by
- // element, so a passive damage multiplier only ever meets damage of the type it describes.
- const gemTags=gemStats.tags||[];
- const casts=!!gemStats.isSpell;
- const gemSpeedMod=gemStats.speedMod||1;
  // Blood Magic pays a flat 7 Life per action. The "Cost Life" masteries instead replace part of
  // the gem's Mana cost, and the unqualified "Skills Cost Life" wording covers spells too; this
  // sits after casts is known so both branches can see it. The model pays the Life side of the
@@ -554,9 +563,13 @@ function build(gear=state.gear,tree=state.passiveTree){
  // The per-enemy close-range Mastery bonus is paid for a pack of this many enemies, which is
  // the average the model assumes for a clear.
  const closeEnemies=2;
- const speed=casts?1.25*gemSpeedMod*(1+mod('castSpeed')/100):
+ const speed=casts?1.25*gemSpeedMod*(1+(mod('castSpeed')+kMinion*mod('minionSpeed')+
+  kTotem*mod('totemCastSpeed')+kTrap*mod('trapSpeed')+kMine*mod('mineSpeed')+
+  kCursed*mod('curseSpeed')+kWarcry*mod('warcrySpeed')+kRetaliation*mod('retaliationSpeed'))/100):
   attackRate*gemSpeedMod*(1+(a.speed+mod('speed')+mod('twoHandSpeed')+
-   mod('closeAttackSpeed')*closeEnemies+mod('fullLifeSpeed')*fullLifeWindow)/100);
+   mod('closeAttackSpeed')*closeEnemies+mod('fullLifeSpeed')*fullLifeWindow+kBow*mod('bowSpeed')+
+  kMinion*mod('minionSpeed')+kTotem*mod('totemAttackSpeed')+kTrap*mod('trapSpeed')+
+  kMine*mod('mineSpeed')+kWarcry*mod('warcrySpeed')+kRetaliation*mod('retaliationSpeed'))/100);
  const typed=gemStats.typed||{};
  // A spell gem that publishes no base damage of its own still scales off the weapon, which
  // is what the PoEDB effectiveness and damage-percentage columns describe. That hit is
@@ -583,6 +596,8 @@ function build(gear=state.gear,tree=state.passiveTree){
  // Melee Weapons" line stays in the physical branch below.
  const twoHandedHits=casts?0:mod('twoHandHit');
  const sharedIncrease=a.damage+mod('globalDamage')+mod('fullEsDamage')*fullEnergyShield+
+  kMinion*mod('minionDamage')+kTotem*mod('totemDamage')+kTrap*mod('trapDamage')+
+  kMine*mod('mineDamage')+kRetaliation*mod('retaliationDamage')+kBow*mod('bowDamage')+
   (casts?mod('spellDamage')
    :mod('attackDamage')+mod('meleeDamageAll')+
     twoHandedHits+Math.floor(strength/5));
@@ -591,13 +606,20 @@ function build(gear=state.gear,tree=state.passiveTree){
    sharedIncrease+mod('damage')+(casts?0:mod('meleeDamage')+mod('twoHandPhys'))+projectileDamage:
   type==='chaos'?sharedIncrease+mod('chaosDamage')+projectileDamage:
    sharedIncrease+mod('elementalDamage')+mod(type+'Damage')+(casts?0:mod('elementalAttack')+mod(type+'Attack'))+projectileDamage)/100;
+ // Damage over Time Multipliers scale only the perSecond half of each element: the per-hit
+ // half is a hit, not a damage-over-time stream. The per-type Multiplier keys reach mod()
+ // through the element name, the same route the per-type Damage and Attack keys take.
+ const dotScale=type=>(mod('dotIncrease')+mod('dotGlobal')+mod(type+'Dot'))/100;
  const attackBase=Object.keys(typed).reduce((total,type)=>{
    const bucket=typed[type]||{perHit:0,perSecond:0};
-   return total+((bucket.perHit||0)*speed+(bucket.perSecond||0))*(1+typeIncrease(type));
+   return total+((bucket.perHit||0)*speed+(bucket.perSecond||0)*(1+dotScale(type)))*(1+typeIncrease(type));
   },0)*(1+support);
- const criticalScale=.05*(1+(mod('crit')+(casts?mod('spellCrit'):mod('attackCrit')))/100)+a.crit/100;
+ const criticalScale=.05*(1+(mod('crit')+(casts?mod('spellCrit'):mod('attackCrit'))+
+  kMinion*mod('minionCrit')+kTotem*mod('totemCrit')+kTrap*mod('trapCrit')+
+  kMine*mod('mineCrit')+kBow*mod('bowCrit'))/100)+a.crit/100;
  const crit=resolute||precise?0:clamp(criticalScale,0,1);
- const critMulti=1.5+(a.multi+mod('multi')+(casts?mod('spellMulti'):mod('meleeMulti')))/100;
+ const critMulti=1.5+(a.multi+mod('multi')+(casts?mod('spellMulti'):mod('meleeMulti'))+
+  kTotem*mod('totemMulti')+kTrap*mod('trapMulti')+kMine*mod('mineMulti')+kBow*mod('bowMulti'))/100;
  const dps=attackBase*hit*(1+crit*(critMulti-1));
  const dpsUnique=attackBase*uniqueHit*(1+crit*(critMulti+mod('uniqueMulti')/100-1));
 
@@ -659,7 +681,9 @@ function build(gear=state.gear,tree=state.passiveTree){
   incoming*clamp(mod('manaRecoup'),0,50)/100+(casts?0:attackBase*hit*clamp(mod('manaLeech'),0,50)/100);
  const armourMovement=mod('ignoreArmourMovement')||!BASES.body[gear.body.base].armour||gear.body.rarity==='relic'?1:1.035;
  // Area of effect shortens a clear only when the active gem actually covers an area.
- const areaBonus=gemTags.includes('AoE')?mod('areaOfEffect')+mod('aoeSpell')*(casts?1:0)+mod('aoeMelee')*(casts?0:1):0;
+ const areaBonus=(gemTags.includes('AoE')?mod('areaOfEffect')+mod('aoeSpell')*(casts?1:0)+
+  mod('aoeMelee')*(casts?0:1):0)+kAura*mod('auraArea')+kCursed*mod('curseArea')+
+  kWarcry*mod('warcryArea')+kMinion*mod('minionArea');
  const clearTimeFactor=armourMovement/
   ((1+clamp(mod('movementSpeed')+mod('undamagedMovement')*notDamagedRecentlyWindow,0,300)*.0035)*
    (1+clamp(areaBonus,0,60)*.002))/(bandit==='kraityn'?1.08:1);

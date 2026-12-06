@@ -67,6 +67,44 @@ const PASSIVE_STATS={
  fullLifeSpeed:['increased Attack Speed when on Full Life',true],
  undamagedMovement:['increased Movement Speed if you have not taken Damage Recently',true],
  hitRecentlyEvasion:['increased Evasion Rating if you have been Hit Recently',true],
+ // Skill-kind families: build() credits each one only while the active gem carries that
+ // PoEDB skill tag.
+ minionDamage:['increased Damage with Minion Skills',true],
+ minionSpeed:['increased Minion Attack and Cast Speed',true],
+ minionCrit:['increased Minion Critical Strike Chance',true],
+ minionArea:['increased Area of Effect of Minion Skills',true],
+ totemDamage:['increased Totem Damage',true],
+ totemAttackSpeed:['increased Attack Speed of Totem Attacks',true],
+ totemCastSpeed:['increased Cast Speed of Totem Spells',true],
+ totemCrit:['increased Critical Strike Chance with Totem Skills',true],
+ totemMulti:['to Critical Strike Multiplier with Totem Skills',true],
+ trapDamage:['increased Trap Damage',true],
+ mineDamage:['increased Mine Damage',true],
+ trapCrit:['increased Critical Strike Chance with Traps',true],
+ mineCrit:['increased Critical Strike Chance with Mines',true],
+ trapMulti:['to Critical Strike Multiplier with Traps',true],
+ mineMulti:['to Critical Strike Multiplier with Mines',true],
+ trapSpeed:['increased Trap Throwing Speed',true],
+ mineSpeed:['increased Mine Throwing Speed',true],
+ auraArea:['increased Area of Effect of Aura Skills',true],
+ curseArea:['increased Area of Effect of Curse and Hex Skills',true],
+ warcryArea:['increased Area of Effect of Warcry Skills',true],
+ curseSpeed:['increased Cast Speed of Curse Skills',true],
+ retaliationDamage:['increased Retaliation Skill Damage',true],
+ retaliationSpeed:['increased Retaliation Skill Speed',true],
+ warcrySpeed:['increased Warcry Speed',true],
+ bowDamage:['increased Damage with Bows',true],
+ bowSpeed:['increased Attack Speed with Bows',true],
+ bowCrit:['increased Critical Strike Chance with Bows',true],
+ bowMulti:['to Critical Strike Multiplier with Bows',true],
+ bowAccuracy:['increased Accuracy Rating with Bows',true],
+ // Damage over Time Multiplier families: they scale the perSecond half of each element.
+ dotGlobal:['to Damage over Time Multiplier',true],
+ dotIncrease:['increased Damage over Time',true],
+ physicalDot:['to Physical Damage over Time Multiplier',true],
+ fireDot:['to Fire Damage over Time Multiplier',true],
+ coldDot:['to Cold Damage over Time Multiplier',true],
+ chaosDot:['to Chaos Damage over Time Multiplier',true],
  conversion:['Damage Conversion',false]
 };
 const {keystoneValues}=POE_PASSIVE_REFERENCE;
@@ -82,14 +120,14 @@ function createPassiveGraph(){
  for(const [id,entry] of Object.entries(PASSIVE_TREE.nodes)){
   nodes[id]={
    id,kind:entry.k,name:entry.n,x:entry.x,y:entry.y,color:entry.c,stats:entry.s||{},
-   text:entry.l||[],links:[],icon:PASSIVE_ICONS[entry.k],implemented:entry.m||0
+   text:entry.l||[],textFlags:entry.f||'',links:[],icon:PASSIVE_ICONS[entry.k],implemented:entry.m||0
   };
   if(entry.cls)nodes[id].classId=entry.cls;
   if(entry.i)nodes[id].sprite=entry.i;
   if(entry.q)nodes[id].spriteOff=entry.q;
   if(entry.ks)nodes[id].keystone=entry.ks;
   if(entry.d)nodes[id].description=entry.d;
-  if(entry.e)nodes[id].effects=entry.e.map(effect=>({id:effect.i,text:effect.t,stats:effect.s||{},implemented:effect.m||0}));
+  if(entry.e)nodes[id].effects=entry.e.map(effect=>({id:effect.i,text:effect.t,textFlags:effect.f||'',stats:effect.s||{},implemented:effect.m||0}));
  }
  const edges=PASSIVE_TREE.edges.map(edge=>[edge.a,edge.b]);
  for(const [a,b] of edges){nodes[a].links.push(b);nodes[b].links.push(a);}

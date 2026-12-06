@@ -167,12 +167,57 @@ const rules = [
   [/^\+(\d+)% chance to Suppress Spell Damage while on Full Energy Shield$/, 'fullEsSuppress'],
   [/^(\d+)% increased Attack Speed when on Full Life$/, 'fullLifeSpeed'],
   [/^(\d+)% increased Movement Speed if you haven't taken Damage Recently$/, 'undamagedMovement'],
-  [/^(\d+)% increased Evasion Rating if you have been Hit Recently$/, 'hitRecentlyEvasion']
+  [/^(\d+)% increased Evasion Rating if you have been Hit Recently$/, 'hitRecentlyEvasion'],
+  // Skill-kind wordings. build() credits these only when the active gem actually carries the
+  // PoEDB skill tag the wording names, the same rule the Projectile and AoE credits follow;
+  // the model simulates the skill's own output rather than a separate minion, Totem or Trap
+  // entity, so the multiplier lands on the tagged gem's damage stream.
+  [/^Minions deal (\d+)% increased Damage$/, 'minionDamage'],
+  [/^Minions have (\d+)% increased (?:Attack Speed|Cast Speed|Attack and Cast Speed)$/, 'minionSpeed'],
+  [/^Minions have (\d+)% increased Critical Strike Chance$/, 'minionCrit'],
+  [/^Minions have (\d+)% increased Area of Effect$/, 'minionArea'],
+  [/^(\d+)% increased Totem Damage$/, 'totemDamage'],
+  [/^Attacks used by Totems have (\d+)% increased Attack Speed$/, 'totemAttackSpeed'],
+  [/^Spells Cast by Totems have (\d+)% increased Cast Speed$/, 'totemCastSpeed'],
+  [/^(\d+)% increased Critical Strike Chance with Totem Skills$/, 'totemCrit'],
+  [/^\+(\d+)% to Critical Strike Multiplier with Totem Skills$/, 'totemMulti'],
+  [/^(\d+)% increased Trap Damage$/, 'trapDamage'],
+  [/^(\d+)% increased Mine Damage$/, 'mineDamage'],
+  [/^(\d+)% increased (?:Critical Strike Chance with Traps|Trap Critical Strike Chance)$/, 'trapCrit'],
+  [/^(\d+)% increased Critical Strike Chance with Mines$/, 'mineCrit'],
+  [/^\+(\d+)% to Critical Strike Multiplier with Traps$/, 'trapMulti'],
+  [/^\+(\d+)% to Critical Strike Multiplier with Mines$/, 'mineMulti'],
+  [/^(\d+)% increased Trap Throwing Speed$/, 'trapSpeed'],
+  [/^(\d+)% increased Mine Throwing Speed$/, 'mineSpeed'],
+  [/^(\d+)% increased Area of Effect of Aura Skills$/, 'auraArea'],
+  [/^(\d+)% increased Area of Effect of (?:Hex|Curse) Skills$/, 'curseArea'],
+  [/^Warcry Skills have (\d+)% increased Area of Effect$/, 'warcryArea'],
+  [/^Curse Skills have (\d+)% increased Cast Speed$/, 'curseSpeed'],
+  [/^Retaliation Skills deal (\d+)% increased Damage$/, 'retaliationDamage'],
+  [/^Retaliation Skills have (\d+)% increased Speed$/, 'retaliationSpeed'],
+  [/^(\d+)% increased Warcry Speed$/, 'warcrySpeed'],
+  [/^(\d+)% increased Damage with Bows$/, 'bowDamage'],
+  [/^(\d+)% increased Attack Speed with Bows$/, 'bowSpeed'],
+  [/^(\d+)% increased Critical Strike Chance with Bows$/, 'bowCrit'],
+  [/^\+(\d+)% to Critical Strike Multiplier with Bows$/, 'bowMulti'],
+  [/^(\d+)% increased Accuracy Rating with Bows$/, 'bowAccuracy'],
+  // Damage over Time wordings land on the perSecond half of the typed buckets, where each gem's
+  // own sustained damage sits; the per-hit half never sees them. Multipliers scoped to an
+  // ailment, a Charge or another untracked condition ("for Poison", "per Frenzy Power Charge")
+  // stay unmapped, because the model tracks none of those.
+  [/^\+(\d+)% to (?:Global )?Damage over Time Multiplier$/, 'dotGlobal'],
+  [/^(\d+)% increased Damage [Oo]ver [Tt]ime$/, 'dotIncrease'],
+  [/^\+(\d+)% to (Physical|Fire|Cold|Lightning|Chaos) Damage over Time Multiplier$/, 'typedDot']
 ];
 function simulatorStats(lines) {
   const stats = {};
+  // One flag per stat line: 1 when a rule implements it, 0 when the line does nothing to the
+  // character. The Passive UI draws a small marker on every 0 so the honest answer to "does
+  // this stat do anything?" sits on the line itself, not just on the node badge.
+  const flags = [];
   let mapped = 0;
   for (const line of lines) {
+    let implemented = false;
     for (const [pattern, key] of rules) {
       const match = line.match(pattern);
       if (!match) continue;
@@ -199,14 +244,18 @@ function simulatorStats(lines) {
       } else if (key === 'accuracyLevel') {
         // "-2 to Accuracy Rating per Level" is a penalty, so the sign in the text is kept.
         stats.accuracyLevel = line.trimStart().startsWith('-') ? -Number(value) : Number(value);
+      } else if (key === 'typedDot') {
+        stats[first.toLowerCase() + 'Dot'] = Number(value);
       } else {
         stats[key] = value === undefined ? 1 : Number(value);
       }
       mapped++;
+      implemented = true;
       break;
     }
+    flags.push(implemented ? '1' : '0');
   }
-  return { stats, mapped };
+  return { stats, mapped, flags: flags.join('') };
 }
 function statLines(node) {
   return (node.stats || []).flatMap(line => String(line).split('\n').map(text => text.trim()).filter(Boolean));
@@ -335,17 +384,17 @@ for (const node of mainNodes) {
   if (node.icon) entry.i = node.icon;
   if (node.isMastery && node.inactiveIcon) entry.q = node.inactiveIcon;
   const lines = statLines(node);
-  const { stats, mapped } = simulatorStats(lines);
+  const { stats, mapped, flags } = simulatorStats(lines);
   if (Object.keys(stats).length) entry.s = stats;
-  if (lines.length) entry.l = lines;
+  if (lines.length) { entry.l = lines; entry.f = flags; }
   if (mapped) entry.m = mapped;
   if (node.isMastery) {
     entry.e = (node.masteryEffects || []).map(effect => {
       const effectSource = nodesById.get(effect.effect);
       const text = (effect.stats || (effectSource ? effectSource.stats : []) || [])
         .flatMap(line => String(line).split('\n').map(value => value.trim()).filter(Boolean));
-      const { stats: mods, mapped: effectMapped } = simulatorStats(text);
-      const out = { i: String(effect.effect), t: text };
+      const { stats: mods, mapped: effectMapped, flags: effectFlags } = simulatorStats(text);
+      const out = { i: String(effect.effect), t: text, f: effectFlags };
       if (Object.keys(mods).length) out.s = mods;
       if (effectMapped) out.m = effectMapped;
       return out;

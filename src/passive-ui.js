@@ -126,6 +126,25 @@ function passiveTooltipLines(node){
  }
  return passiveNodeLines(node);
 }
+// One entry per official stat line, with a small mark on every line the character model
+// does not read yet. The generator stores textFlags as a 0/1 string aligned with the
+// lines, so the honest answer to "does this stat do anything?" sits on the line itself
+// instead of only in the node's badge.
+function passiveFlaggedLines(text,flags){
+ return text.map((line,index)=>
+  flags&&flags.length===text.length&&flags[index]==='0'
+   ?'<li class="treeLineOff"><span class="treeLineMark" aria-hidden="true">\u2715</span>'+escapeHTML(line)+'</li>'
+   :'<li>'+escapeHTML(line)+'</li>').join('');
+}
+function passiveTooltipItems(node){
+ const tree=state.passiveTree;
+ if(node.kind==='mastery'){
+  const chosen=passiveMasteryEffect(node,tree.masteries[node.id]);
+  if(chosen)return passiveFlaggedLines(chosen.text,chosen.textFlags);
+ }else if(node.kind!=='start'&&node.kind!=='socket'&&node.text.length)
+  return passiveFlaggedLines(node.text,node.textFlags);
+ return passiveTooltipLines(node).map(line=>'<li>'+escapeHTML(line)+'</li>').join('');
+}
 function hidePassiveTooltip(){
  clearTimeout(passiveTooltipDismiss);
  if(!passiveTooltipAnchor)return;
@@ -139,7 +158,7 @@ function showPassiveTooltip(anchor){
  hidePassiveTooltip();
  const tooltip=$('#passiveTooltip'),note=passiveNote(node);
  tooltip.innerHTML=`<div class="passiveTooltipKind">${passiveKind[node.kind]}</div><strong>${escapeHTML(node.name)}</strong>
-  <ul>${passiveTooltipLines(node).map(line=>'<li>'+escapeHTML(line)+'</li>').join('')}</ul>
+  <ul>${passiveTooltipItems(node)}</ul>
   ${note?'<p class="treeNote">'+escapeHTML(note)+'</p>':''}
   ${node.keystone==='precise'?'<p>'+escapeHTML(preciseTechniqueStatus())+'</p>':''}`;
  tooltip.hidden=false;
@@ -198,7 +217,8 @@ function treeDetails(){
   n.kind==='keystone'&&n.description?'This character simulates it as: '+n.description:'';
  const options=n.kind==='mastery'?n.effects.map(effect=>{
   const active=choice===effect.id;
-  return `<button type="button" class="treeOption ${active?'selected':''}" data-action="tree-option" data-value="${effect.id}" aria-pressed="${active}" ${allocated?'disabled':''}>${effect.text.map(escapeHTML).join('<br>')}${effect.implemented?'':'<small>Not implemented</small>'}</button>`;
+  return `<button type="button" class="treeOption ${active?'selected':''}" data-action="tree-option" data-value="${effect.id}" aria-pressed="${active}" ${allocated?'disabled':''}>${effect.text.map((line,index)=>(effect.textFlags&&effect.textFlags[index]==='0'
+  ?'<span class="treeLineMark" aria-hidden="true">\u2715</span>':'')+escapeHTML(line)).join('<br>')}</button>`;
  }).join(''):'';
  const usedJewels=new Set(Object.values(tree.socketed));
  const jewelSelect=n.kind==='socket'&&allocated?`<div class="field"><label for="treeJewel">Socketed Jewel</label>
@@ -217,7 +237,7 @@ function treeDetails(){
  return `<div class="treeDetailHeader"><span class="tag">${passiveKind[n.kind]}</span><h2>${escapeHTML(n.name)}</h2>${costInfo?'<small>'+costInfo+'</small>':''}</div>
  ${info?'<p class="treeCopy">'+escapeHTML(info)+'</p>':''}
  ${n.keystone==='precise'?'<p class="treeCopy">'+escapeHTML(preciseTechniqueStatus())+'</p>':''}
- ${descriptions.length?`<ul class="treeEffectList">${descriptions.map(text=>'<li>'+escapeHTML(text)+'</li>').join('')}</ul>`:''}
+ ${descriptions.length?`<ul class="treeEffectList">${n.text.length&&n.textFlags?passiveFlaggedLines(n.text,n.textFlags):descriptions.map(text=>'<li>'+escapeHTML(text)+'</li>').join('')}</ul>`:''}
  ${options?`<div class="treeOptions">${options}</div>`:''}${jewelSelect}${projection}
  ${note?`<p class="treeNote">${escapeHTML(note)}</p>`:''}
  ${action?`<div class="treeDetailActions">${btn(action,allocated?'tree-refund':'tree-allocate',allocated?'warn':'primary',Boolean(blocked),n.id)}
