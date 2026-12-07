@@ -235,7 +235,11 @@ const results = vm.runInContext(`
   kindProbe('warcrySpeed', 'enduring-cry', 'fireball', speedOf, 'up');
   kindProbe('retaliationDamage', 'crushing-fist', 'cleave', dpsOf, 'up');
   kindProbe('retaliationSpeed', 'crushing-fist', 'cleave', speedOf, 'up');
-  kindProbe('bowDamage', 'burning-arrow', 'cleave', dpsOf, 'up');
+  // Every shipped Bow Damage node also states a Bow Damage over Time line, so the chosen source
+  // carries bowDot along. It is listed as ignored because a DoT Multiplier cannot reach a gem
+  // whose damage arrives per hit: a lone Bow DoT node leaves burning-arrow's numbers bit-for bit
+  // equal and only lifts caustic-arrow, which publishes a per-second stream (see bowDot below).
+  kindProbe('bowDamage', 'burning-arrow', 'cleave', dpsOf, 'up', ['bowDot']);
   kindProbe('bowSpeed', 'burning-arrow', 'cleave', speedOf, 'up');
   kindProbe('bowCrit', 'burning-arrow', 'cleave', critOf, 'up');
   kindProbe('bowMulti', 'burning-arrow', 'cleave', dpsOf, 'up', ['bowCrit']);
@@ -249,6 +253,20 @@ const results = vm.runInContext(`
   kindProbe('chaosDot', 'essence-drain', 'fireball', dpsOf, 'up');
   kindProbe('fireDot', 'fire-trap', 'essence-drain', dpsOf, 'up');
   kindProbe('physicalDot', 'essence-drain', 'fireball', dpsOf, 'flat');
+  // A DoT wording that also names a skill kind pays both gates at once, so the proof is the same
+  // source node in a tagged arm and an untagged arm: the Bow Multiplier is exactly inert on a
+  // Chaos spell carrying the very same stream, the Spell Multiplier is inert on the Bow, and the
+  // Attack-scoped Fire Multiplier is inert on a Fire spell that casts.
+  kindProbe('bowDot', 'caustic-arrow', 'essence-drain', dpsOf, 'up');
+  kindProbe('spellDot', 'reap', 'caustic-arrow', dpsOf, 'up');
+  kindProbe('fireAttackDot', 'conflagration', 'searing-bond', dpsOf, 'up');
+  // Area of Effect and Cast Speed wordings that name a skill kind read the PoEDB tag of the
+  // active gem: the off arm is an otherwise identical AoE or casting gem without that tag.
+  kindProbe('retaliationArea', 'crushing-fist', 'cleave', clearOf, 'down');
+  kindProbe('heraldArea', 'herald-of-ash', 'reap', clearOf, 'down');
+  kindProbe('linkCastSpeed', 'flame-link', 'fireball', speedOf, 'up');
+  kindProbe('markCastSpeed', 'assassins-mark', 'fireball', speedOf, 'up');
+  kindProbe('brandCastSpeed', 'wintertide-brand', 'fireball', speedOf, 'up');
 
   // 9. Honesty of the "Not implemented" badge: a node with no mapped stat changes nothing.
   const deadNode = Object.values(PASSIVE_NODES).find(n => n.kind === 'small' &&

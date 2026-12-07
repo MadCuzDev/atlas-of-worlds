@@ -525,7 +525,8 @@ function build(gear=state.gear,tree=state.passiveTree){
  const kindAny=(...tags)=>tags.some(tag=>gemTags.includes(tag))?1:0;
  const kMinion=kindAny('Minion'),kBow=kindAny('Bow'),kTotem=kindAny('Totem'),
   kTrap=kindAny('Trap'),kMine=kindAny('Mine'),kAura=kindAny('Aura'),
-  kCursed=kindAny('Hex','Curse'),kWarcry=kindAny('Warcry'),kRetaliation=kindAny('Retaliation');
+  kCursed=kindAny('Hex','Curse'),kWarcry=kindAny('Warcry'),kRetaliation=kindAny('Retaliation'),
+  kHerald=kindAny('Herald'),kLink=kindAny('Link'),kMark=kindAny('Mark'),kBrand=kindAny('Brand');
  // "increased Accuracy Rating with Bows" only lifts the accuracy a Bow-tagged gem swings with.
  const accuracy=Math.max(0,(baseAccuracy+level*4+dexterity*Math.max(2,mod('dexAccuracy'))+mod('accuracy')+level*mod('accuracyLevel')+intelligence*mod('intAccuracy')+kBow*mod('bowAccuracy'))*(1+mod('accuracyPct')/100));
  const enemyEvasion=14+level*2.4;
@@ -565,7 +566,8 @@ function build(gear=state.gear,tree=state.passiveTree){
  const closeEnemies=2;
  const speed=casts?1.25*gemSpeedMod*(1+(mod('castSpeed')+kMinion*mod('minionSpeed')+
   kTotem*mod('totemCastSpeed')+kTrap*mod('trapSpeed')+kMine*mod('mineSpeed')+
-  kCursed*mod('curseSpeed')+kWarcry*mod('warcrySpeed')+kRetaliation*mod('retaliationSpeed'))/100):
+  kCursed*mod('curseSpeed')+kWarcry*mod('warcrySpeed')+kRetaliation*mod('retaliationSpeed')+
+  kLink*mod('linkCastSpeed')+kMark*mod('markCastSpeed')+kBrand*mod('brandCastSpeed'))/100):
   attackRate*gemSpeedMod*(1+(a.speed+mod('speed')+mod('twoHandSpeed')+
    mod('closeAttackSpeed')*closeEnemies+mod('fullLifeSpeed')*fullLifeWindow+kBow*mod('bowSpeed')+
   kMinion*mod('minionSpeed')+kTotem*mod('totemAttackSpeed')+kTrap*mod('trapSpeed')+
@@ -608,8 +610,12 @@ function build(gear=state.gear,tree=state.passiveTree){
    sharedIncrease+mod('elementalDamage')+mod(type+'Damage')+(casts?0:mod('elementalAttack')+mod(type+'Attack'))+projectileDamage)/100;
  // Damage over Time Multipliers scale only the perSecond half of each element: the per-hit
  // half is a hit, not a damage-over-time stream. The per-type Multiplier keys reach mod()
- // through the element name, the same route the per-type Damage and Attack keys take.
- const dotScale=type=>(mod('dotIncrease')+mod('dotGlobal')+mod(type+'Dot'))/100;
+ // through the element name, the same route the per-type Damage and Attack keys take. A DoT
+ // wording that also names a skill kind pays both gates: the stream of its element and the tag
+ // of the active gem, so "+X% to Fire Damage over Time Multiplier with Attack Skills" is inert
+ // on a spell and "Damage Over Time with Spell Skills" is inert on a Bow.
+ const dotScale=type=>(mod('dotIncrease')+mod('dotGlobal')+mod(type+'Dot')+
+ kBow*mod('bowDot')+(casts?mod('spellDot'):mod(type+'AttackDot')))/100;
  const attackBase=Object.keys(typed).reduce((total,type)=>{
    const bucket=typed[type]||{perHit:0,perSecond:0};
    return total+((bucket.perHit||0)*speed+(bucket.perSecond||0)*(1+dotScale(type)))*(1+typeIncrease(type));
@@ -683,7 +689,8 @@ function build(gear=state.gear,tree=state.passiveTree){
  // Area of effect shortens a clear only when the active gem actually covers an area.
  const areaBonus=(gemTags.includes('AoE')?mod('areaOfEffect')+mod('aoeSpell')*(casts?1:0)+
   mod('aoeMelee')*(casts?0:1):0)+kAura*mod('auraArea')+kCursed*mod('curseArea')+
-  kWarcry*mod('warcryArea')+kMinion*mod('minionArea');
+  kWarcry*mod('warcryArea')+kMinion*mod('minionArea')+
+  kRetaliation*mod('retaliationArea')+kHerald*mod('heraldArea');
  const clearTimeFactor=armourMovement/
   ((1+clamp(mod('movementSpeed')+mod('undamagedMovement')*notDamagedRecentlyWindow,0,300)*.0035)*
    (1+clamp(areaBonus,0,60)*.002))/(bandit==='kraityn'?1.08:1);

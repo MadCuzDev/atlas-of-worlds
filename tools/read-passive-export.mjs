@@ -207,7 +207,20 @@ const rules = [
   // stay unmapped, because the model tracks none of those.
   [/^\+(\d+)% to (?:Global )?Damage over Time Multiplier$/, 'dotGlobal'],
   [/^(\d+)% increased Damage [Oo]ver [Tt]ime$/, 'dotIncrease'],
-  [/^\+(\d+)% to (Physical|Fire|Cold|Lightning|Chaos) Damage over Time Multiplier$/, 'typedDot']
+  [/^\+(\d+)% to (Physical|Fire|Cold|Lightning|Chaos) Damage over Time Multiplier$/, 'typedDot'],
+  // DoT and speed wordings that also name a skill kind ride the same two gates at once: the
+  // element's perSecond stream and the PoEDB tag of the active gem. "with Bow Skills" is paid
+  // only to a Bow-tagged gem, "with Attack Skills" only to a gem that attacks, so a Bow DoT
+  // multiplier stays exactly inert on a Chaos spell and vice versa.
+  [/^(\d+)% increased Damage [Oo]ver [Tt]ime with Bow Skills$/, 'bowDot'],
+  [/^(\d+)% increased Damage [Oo]ver [Tt]ime with Spell Skills$/, 'spellDot'],
+  [/^\+(\d+)% to Damage [Oo]ver [Tt]ime Multiplier with Spell Skills$/, 'spellDot'],
+  [/^\+(\d+)% to (Physical|Fire|Cold|Lightning|Chaos) Damage [Oo]ver [Tt]ime Multiplier with Attack Skills$/, 'typedAttackDot'],
+  [/^Retaliation Skills have (\d+)% increased Area of Effect$/, 'retaliationArea'],
+  [/^Herald Skills have (\d+)% increased Area of Effect$/, 'heraldArea'],
+  [/^Link Skills have (\d+)% increased Cast Speed$/, 'linkCastSpeed'],
+  [/^Mark Skills have (\d+)% increased Cast Speed$/, 'markCastSpeed'],
+  [/^(\d+)% increased Cast Speed with Brand Skills$/, 'brandCastSpeed']
 ];
 function simulatorStats(lines) {
   const stats = {};
@@ -244,8 +257,10 @@ function simulatorStats(lines) {
       } else if (key === 'accuracyLevel') {
         // "-2 to Accuracy Rating per Level" is a penalty, so the sign in the text is kept.
         stats.accuracyLevel = line.trimStart().startsWith('-') ? -Number(value) : Number(value);
-      } else if (key === 'typedDot') {
-        stats[first.toLowerCase() + 'Dot'] = Number(value);
+      } else if (key === 'typedDot' || key === 'typedAttackDot') {
+        // "with Attack Skills" keeps its own suffix so the engine can gate it on the gem type
+        // as well as the element.
+        stats[first.toLowerCase() + (key === 'typedDot' ? 'Dot' : 'AttackDot')] = Number(value);
       } else {
         stats[key] = value === undefined ? 1 : Number(value);
       }

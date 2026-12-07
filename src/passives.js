@@ -105,6 +105,18 @@ const PASSIVE_STATS={
  fireDot:['to Fire Damage over Time Multiplier',true],
  coldDot:['to Cold Damage over Time Multiplier',true],
  chaosDot:['to Chaos Damage over Time Multiplier',true],
+ // The same Multipliers when the wording also names a skill kind: they pay the element stream
+ // and the gem tag, and the table lists a key only when the export can actually produce it.
+ bowDot:['increased Damage over Time with Bows',true],
+ spellDot:['increased Damage over Time with Spell Skills',true],
+ // The export only ever phrases the Attack-scoped Multiplier for Fire, so only Fire is
+ // labelled - the engine still reads the other elements through the same element loop.
+ fireAttackDot:['to Fire Damage over Time Multiplier with Attack Skills',true],
+ retaliationArea:['increased Area of Effect of Retaliation Skills',true],
+ heraldArea:['increased Area of Effect of Herald Skills',true],
+ linkCastSpeed:['increased Cast Speed of Link Skills',true],
+ markCastSpeed:['increased Cast Speed of Mark Skills',true],
+ brandCastSpeed:['increased Cast Speed of Brand Skills',true],
  conversion:['Damage Conversion',false]
 };
 const {keystoneValues}=POE_PASSIVE_REFERENCE;
