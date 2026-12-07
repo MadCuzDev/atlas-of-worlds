@@ -76,6 +76,17 @@ for (const [slug, entries] of Object.entries(quality)) {
   }
 }
 console.log(`GEM_QUALITY: ${Object.keys(quality).length} gems, ${rows} lines, ${hooked} engine hooks.`);
+// The parser itself, with no cache needed: a <br> inside a quality block is a line separator, not a
+// character to delete.
+const brFixture = parseQualityBlock('<span>Additional Effects From Quality:</span>'
+  + '<div class="qualityMod">Supported Skills have <span class=\'mod-value\'>(0<span class="ndash">—</span>5)'
+  + '</span>% increased Mine Throwing Speed<br>Supported Skills have <span class=\'mod-value\'>(0'
+  + '<span class="ndash">—</span>5)</span>% increased Trap Throwing Speed</div>');
+assert.ok(brFixture && brFixture.length === 1, 'the <br> fixture parses as one quality block');
+assert.equal(brFixture[0].ranges.length, 2, 'the <br> fixture keeps both number ranges');
+assert.match(brFixture[0].text, /Throwing Speed Supported Skills have/,
+  `a <br> between two quality sentences has to leave a space: ${JSON.stringify(brFixture[0].text)}`);
+
 // Mapping-rule floors: the classification census measured on 2026-12-04, minus slack.
 assert.ok(rows >= 560, `line floor: ${rows}`);
 assert.ok(hooked >= 35, `hook floor: ${hooked}`);
