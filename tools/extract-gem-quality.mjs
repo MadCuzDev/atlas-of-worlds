@@ -87,7 +87,9 @@ export function parseQualityBlock(html) {
     let raw = match[1].replace(/<span class="ndash">—<\/span>/g, '—');
     raw = raw.replace(/<span class=['"]mod-value['"]>([\s\S]*?)<\/span>/g,
       (_, inner) => '\u0001' + inner.replace(/<[^>]+>/g, '') + '\u0002');
-    raw = decode(raw.replace(/<[^>]+>/g, '').replace(/<br\s*\/?>/gi, ' ')).replace(/\s+/g, ' ').trim();
+    // <br> first: the two sentences of a multi-line quality block are separate lines on PoEDB, and
+    // dropping the tag before turning it into a space welds them into one run-on word.
+    raw = decode(raw.replace(/<br\s*\/?>/gi, ' ').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ')).trim();
     if (!raw) continue;
     const filled = raw.match(/\u0001([\s\S]*?)\u0002/g) || [];
     const text = raw.replace(/\u0001[\s\S]*?\u0002/g, '@').trim();

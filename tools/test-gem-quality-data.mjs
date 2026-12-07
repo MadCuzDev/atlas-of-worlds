@@ -64,6 +64,10 @@ for (const [slug, entries] of Object.entries(quality)) {
       assert.ok(Number.isFinite(range[0]) && Number.isFinite(range[1]), `${slug}: finite bounds`);
     }
     assert.equal(text.split('@').length - 1, ranges.length, `${slug}: placeholders vs ranges in "${text}"`);
+    // Two official sentences must never be welded into one word. The generator used to strip the
+    // <br> between them without leaving a space, printing "…Throwing SpeedSupported Skills have…"
+    // on screen; no real PoEDB sentence has a lowercase letter meeting a capital.
+    assert.ok(!/[a-z)][A-Z]/.test(text), `${slug}: run-on quality text: "${text}"`);
     if (kind !== 'other') {
       hooked++;
       assert.equal(ranges.length, 1, `${slug}: hooked line must have one range: "${text}"`);
