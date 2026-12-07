@@ -1362,24 +1362,19 @@ function supportRules(entry, skill, who) {
     }
     status.applies = true;
     status.why = '';
-    // Support's own quality (from Gemcutter's Prisms) scales its effect numerically.
-    // gemQualityEffects returns { more, dmg, speed, byType, lines } from GEM_QUALITY[slug].
+    // A support's own quality (from a Gemcutter's Prism) is a modifier in its own right, so it
+    // lands in the same channel its official sentence already writes: an "@% increased Damage"
+    // quality line adds to this support's increased damage, an "@% increased Attack Speed" line
+    // adds to its increased action rate. Scaling the support's own value instead - the shape a
+    // multiplier tempts you into - understates it: Faster Attacks Support at +20% quality is 30
+    // increased attack speed, not 20 x 1.1 = 22. The interpolated sentence the player reads is
+    // printed by src/ui.js from the same rows, so the number shown and the number applied agree.
     if (gem.quality > 0) {
-      const qe = typeof gemQualityEffects === 'function'
-        ? gemQualityEffects({ ...gem, level: status.level, quality: gem.quality })
-        : null;
-      if (qe) {
-        // Apply the quality 'more' multiplier to the support's overall more and per-type more
-        if (qe.more !== 1) {
-          out.more *= qe.more;
-          for (const [type, mult] of Object.entries(qe.byType)) {
-            out.moreType[type] = (out.moreType[type] || 1) * mult;
-          }
-        }
-        // Apply the quality speed multiplier
-        if (qe.speed !== 1) out.speed *= qe.speed;
-        // Quality-interpolated lines are shown via UI separately from supportRules so they
-        // appear once, not both here and in src/ui.js; the numeric hooks above do the scaling.
+      const qc = typeof gemQualityChannels === 'function' ? gemQualityChannels(gem) : null;
+      if (qc) {
+        out.inc += qc.inc;
+        out.speed += qc.speed;
+        out.more *= qc.more;
       }
     }
     // A support can bite on one line and be refused on another ("Awakened Brutality" gives the

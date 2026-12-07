@@ -3638,24 +3638,19 @@ function supportRules(entry, skill, who) {
     }
     status.applies = true;
     status.why = '';
-    // Support's own quality (from Gemcutter's Prisms) scales its effect numerically.
-    // gemQualityEffects returns { more, dmg, speed, byType, lines } from GEM_QUALITY[slug].
+    // A support's own quality (from a Gemcutter's Prism) is a modifier in its own right, so it
+    // lands in the same channel its official sentence already writes: an "@% increased Damage"
+    // quality line adds to this support's increased damage, an "@% increased Attack Speed" line
+    // adds to its increased action rate. Scaling the support's own value instead - the shape a
+    // multiplier tempts you into - understates it: Faster Attacks Support at +20% quality is 30
+    // increased attack speed, not 20 x 1.1 = 22. The interpolated sentence the player reads is
+    // printed by src/ui.js from the same rows, so the number shown and the number applied agree.
     if (gem.quality > 0) {
-      const qe = typeof gemQualityEffects === 'function'
-        ? gemQualityEffects({ ...gem, level: status.level, quality: gem.quality })
-        : null;
-      if (qe) {
-        // Apply the quality 'more' multiplier to the support's overall more and per-type more
-        if (qe.more !== 1) {
-          out.more *= qe.more;
-          for (const [type, mult] of Object.entries(qe.byType)) {
-            out.moreType[type] = (out.moreType[type] || 1) * mult;
-          }
-        }
-        // Apply the quality speed multiplier
-        if (qe.speed !== 1) out.speed *= qe.speed;
-        // Quality-interpolated lines are shown via UI separately from supportRules so they
-        // appear once, not both here and in src/ui.js; the numeric hooks above do the scaling.
+      const qc = typeof gemQualityChannels === 'function' ? gemQualityChannels(gem) : null;
+      if (qc) {
+        out.inc += qc.inc;
+        out.speed += qc.speed;
+        out.more *= qc.more;
       }
     }
     // A support can bite on one line and be refused on another ("Awakened Brutality" gives the
@@ -5405,11 +5400,15 @@ function gemPanelBody(){
   const desc=gemDescription(gem.slug);
   const q=Math.max(0,Math.min(20,gem.quality||0)),qualityRows=typeof GEM_QUALITY==='object'?GEM_QUALITY[gem.slug]:null;
   const qe=gemQualityEffects(gem);
+  // A support's quality sentence is applied only where this game has a channel for it. Where it
+  // has none, the sentence is still the gem's official text, so it is printed - but it has to say
+  // it changes no number, or the player reads a bonus they are not getting.
+  const qDead=!!(q&&qe&&qe.lines.length)&&gemIsSupport(gem.slug)&&typeof gemQualityLive==='function'&&!qe.lines.some(gemQualityLive);
   // The requirement is printed only when the character does not meet it: that row already carries a
   // warning line, and a gem that works has nothing to apologise for. Where the character is the
   // reason a gem stopped levelling, the XP readout says so instead.
   const unmet=gemUnmet(gem,who),wants=unmet.length?gemRequirementText(gemRequirements(gem.slug,gem.level)):'';
-  return `<div class="gemRow${active?' active':''}${unmet.length?' blocked':''}">${icon?`<img class="gemicon" src="${icon}" alt="">`:''}<span><strong>${d.n}</strong><small>Lvl ${gem.level} · ${slot} socket ${socket+1} (${GEM_SOCKET_NAMES[item.colors[socket]]||item.colors[socket]}) · ${xpText}${d.c==='X'?' · colourless':(gemMatchesSocket(gem.slug,item.colors[socket])?'':' · off-colour')}${wants?' · wants '+wants:''} · Quality +${q}%</small>${unmet.length?`<small class="gemWarn">You still need ${unmet.join(', ')} to use this gem. It is socketed but does nothing.</small>`:''}${q&&qe?`<small class="gemDesc">Quality +${q}% · ${qe.lines.join(' · ')}</small>`:''}${desc?`<small class="gemDesc">${desc}</small>`:''}${gemSupportNotes(item,socket,gem,who)}</span><span class="buttonrow gemActions">${gemIsSupport(gem.slug)?'<span class="tag">Support</span>':unmet.length?'<span class="tag failure">Cannot be used</span>':(active?'<span class="tag">Active</span>':btn('Set Active','gem-activate','primary',false,gem.id))}${q<20&&qualityRows&&qualityRows.length&&amount('prism')>0?btn('Use Prism','gem-prism','small',false,item.id+'#'+socket):''}${btn('Remove','gem-remove','warn',false,item.id+'#'+socket)}</span></div>`;
+  return `<div class="gemRow${active?' active':''}${unmet.length?' blocked':''}">${icon?`<img class="gemicon" src="${icon}" alt="">`:''}<span><strong>${d.n}</strong><small>Lvl ${gem.level} · ${slot} socket ${socket+1} (${GEM_SOCKET_NAMES[item.colors[socket]]||item.colors[socket]}) · ${xpText}${d.c==='X'?' · colourless':(gemMatchesSocket(gem.slug,item.colors[socket])?'':' · off-colour')}${wants?' · wants '+wants:''} · Quality +${q}%</small>${unmet.length?`<small class="gemWarn">You still need ${unmet.join(', ')} to use this gem. It is socketed but does nothing.</small>`:''}${q&&qe?`<small class="gemDesc">Quality +${q}% · ${qe.lines.join(' · ')}${qDead?' · shown only: no number of this build changes yet':''}</small>`:''}${desc?`<small class="gemDesc">${desc}</small>`:''}${gemSupportNotes(item,socket,gem,who)}</span><span class="buttonrow gemActions">${gemIsSupport(gem.slug)?'<span class="tag">Support</span>':unmet.length?'<span class="tag failure">Cannot be used</span>':(active?'<span class="tag">Active</span>':btn('Set Active','gem-activate','primary',false,gem.id))}${q<20&&qualityRows&&qualityRows.length&&amount('prism')>0?btn('Use Prism','gem-prism','small',false,item.id+'#'+socket):''}${btn('Remove','gem-remove','warn',false,item.id+'#'+socket)}</span></div>`;
  }).join('');
  const free=freeGemSockets();
  const empty=free.map(({item,socket:i})=>`<button type="button" class="stageBtn" data-action="gem-pick" data-value="${item.id}#${i}"><span><strong>Socket a Gem</strong><small>${revealName(item)} · socket ${i+1} (${GEM_SOCKET_NAMES[item.colors[i]]||item.colors[i]})</small></span></button>`);
@@ -5419,12 +5418,13 @@ function gemPanelBody(){
   const d=GEM_DATA[gem.slug];if(!d)return '';
   const icon=gemIcon(gem.slug),q=Math.max(0,Math.min(20,gem.quality||0)),qualityRows=typeof GEM_QUALITY==='object'?GEM_QUALITY[gem.slug]:null;
   const qe=gemQualityEffects(gem);
+  const qDead=!!(q&&qe&&qe.lines.length)&&gemIsSupport(gem.slug)&&typeof gemQualityLive==='function'&&!qe.lines.some(gemQualityLive);
   // The requirement is printed only when the character does not meet it: that row already carries a
   // warning line, and a gem that works has nothing to apologise for. Where the character is the
   // reason a gem stopped levelling, the XP readout says so instead.
   const unmet=gemUnmet(gem,who),wants=unmet.length?gemRequirementText(gemRequirements(gem.slug,gem.level)):'';
   const places=free.map(({item,socket})=>btn('Into '+revealName(item)+' #'+(socket+1),'gem-keep-socket','small',false,gem.id+'#'+item.id+'#'+socket)).join('');
-  return `<div class="gemRow${unmet.length?' blocked':''}">${icon?`<img class="gemicon" src="${icon}" alt="">`:''}<span><strong>${d.n}</strong><small>Lvl ${gem.level} · in your gem stash · ${gemXpLabel(gemXpProgress(gem.slug,gem.level,gem.xp,who))}${wants?' · wants '+wants:''} · Quality +${q}%</small>${unmet.length?`<small class="gemWarn">You still need ${unmet.join(', ')} before this gem can be used.</small>`:''}${q&&qe?`<small class="gemDesc">Quality +${q}% · ${qe.lines.join(' · ')}</small>`:''}</span><span class="buttonrow gemActions">${places}${q<20&&qualityRows&&qualityRows.length&&amount('prism')>0?btn('Use Prism','gem-keep-prism','small',false,gem.id):''}${btn('Destroy','gem-keep-discard','warn',false,gem.id)}</span></div>`;
+  return `<div class="gemRow${unmet.length?' blocked':''}">${icon?`<img class="gemicon" src="${icon}" alt="">`:''}<span><strong>${d.n}</strong><small>Lvl ${gem.level} · in your gem stash · ${gemXpLabel(gemXpProgress(gem.slug,gem.level,gem.xp,who))}${wants?' · wants '+wants:''} · Quality +${q}%</small>${unmet.length?`<small class="gemWarn">You still need ${unmet.join(', ')} before this gem can be used.</small>`:''}${q&&qe?`<small class="gemDesc">Quality +${q}% · ${qe.lines.join(' · ')}${qDead?' · shown only: no number of this build changes yet':''}</small>`:''}</span><span class="buttonrow gemActions">${places}${q<20&&qualityRows&&qualityRows.length&&amount('prism')>0?btn('Use Prism','gem-keep-prism','small',false,gem.id):''}${btn('Destroy','gem-keep-discard','warn',false,gem.id)}</span></div>`;
  }).join('');
  return `<div class="gemList">${rows||'<p class="notice">No gems socketed yet. Use a socket below to choose any of the '+Object.keys(GEM_DATA).length+' PoEDB skill gems.</p>'}</div>`+
   (empty.length?`<div class="grid2 gemSocketGrid">${empty.join('')}</div>`:'')+
@@ -5994,6 +5994,47 @@ function gemQualityEffects(gem) {
     }
   }
   return { more, dmg, speed, byType, lines };
+}
+
+// Which of a gem's quality sentences this game can actually turn into a number. A quality row is
+// one official sentence plus the ranges that interpolate its "@", and the engine only reads the
+// kinds it has a channel for, in the one-sentence-per-row shape:
+//   dmg    "Supported Skills deal @% increased Damage"  -> the support's increased-damage channel
+//   speed  "Supported Skills have @% increased Attack Speed" -> the action-rate channel
+//   more   a standalone "gain @% more Damage" on a skill gem
+// A row with two range groups is one sentence whose number depends on a condition this model does
+// not track, so it is display only, and 'other' rows name mechanics with no channel at all.
+// gemQualityChannels() below is the consumer; this is the same test, so the UI can say honestly
+// when a quality sentence is printed but changes nothing.
+function gemQualityLive(row) {
+  return row[1].length === 1 && (row[0] === 'dmg' || row[0] === 'speed' || row[0] === 'more');
+}
+
+// A support gem's quality line is its OWN separate modifier, in the channel its official
+// sentence names: "Supported Skills have @% increased Attack Speed" is another increased
+// action rate, "Supported Skills deal @% increased Damage" is another increased damage. So it
+// is added to that channel, not used to scale the support's own value - Faster Attacks Support
+// at +20% quality is 30 increased attack speed, not 20 scaled by 10%. One support can write two
+// scoped sentences ("Supported Channelling Skills deal @% increased Damage" and "Supported
+// Triggered Spells deal @% increased Damage"); this model cannot tell which half the supported
+// skill belongs to, so only the largest single row per channel is taken. A sum would grant both
+// halves to one skill, which is a number the official text never offers for a single skill.
+function gemQualityChannels(gem) {
+  if (typeof GEM_QUALITY !== 'object' || !gem || gem.kind !== 'gem') return null;
+  const rows = GEM_QUALITY[gem.slug];
+  if (!rows || !rows.length) return null;
+  const q = Math.max(0, Math.min(20, Number(gem.quality) || 0));
+  const out = { inc: 0, speed: 0, more: 1, consumed: false };
+  for (const [kind, ranges] of rows) {
+    if (ranges.length !== 1) continue;
+    const value = ranges[0][0] + (ranges[0][1] - ranges[0][0]) * q / 20;
+    if (kind === 'dmg') out.inc = Math.max(out.inc, value);
+    else if (kind === 'speed') out.speed = Math.max(out.speed, value);
+    else if (kind === 'more') { out.more *= 1 + value / 100; out.consumed = true; }
+    else continue;
+    out.consumed = true;
+  }
+  return out;
 }
 
 // PoEDB prints one "Experience" cell per gem level: the experience a gem needs to take the step

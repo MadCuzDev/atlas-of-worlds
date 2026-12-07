@@ -143,6 +143,47 @@ function gemQualityEffects(gem) {
   return { more, dmg, speed, byType, lines };
 }
 
+// Which of a gem's quality sentences this game can actually turn into a number. A quality row is
+// one official sentence plus the ranges that interpolate its "@", and the engine only reads the
+// kinds it has a channel for, in the one-sentence-per-row shape:
+//   dmg    "Supported Skills deal @% increased Damage"  -> the support's increased-damage channel
+//   speed  "Supported Skills have @% increased Attack Speed" -> the action-rate channel
+//   more   a standalone "gain @% more Damage" on a skill gem
+// A row with two range groups is one sentence whose number depends on a condition this model does
+// not track, so it is display only, and 'other' rows name mechanics with no channel at all.
+// gemQualityChannels() below is the consumer; this is the same test, so the UI can say honestly
+// when a quality sentence is printed but changes nothing.
+function gemQualityLive(row) {
+  return row[1].length === 1 && (row[0] === 'dmg' || row[0] === 'speed' || row[0] === 'more');
+}
+
+// A support gem's quality line is its OWN separate modifier, in the channel its official
+// sentence names: "Supported Skills have @% increased Attack Speed" is another increased
+// action rate, "Supported Skills deal @% increased Damage" is another increased damage. So it
+// is added to that channel, not used to scale the support's own value - Faster Attacks Support
+// at +20% quality is 30 increased attack speed, not 20 scaled by 10%. One support can write two
+// scoped sentences ("Supported Channelling Skills deal @% increased Damage" and "Supported
+// Triggered Spells deal @% increased Damage"); this model cannot tell which half the supported
+// skill belongs to, so only the largest single row per channel is taken. A sum would grant both
+// halves to one skill, which is a number the official text never offers for a single skill.
+function gemQualityChannels(gem) {
+  if (typeof GEM_QUALITY !== 'object' || !gem || gem.kind !== 'gem') return null;
+  const rows = GEM_QUALITY[gem.slug];
+  if (!rows || !rows.length) return null;
+  const q = Math.max(0, Math.min(20, Number(gem.quality) || 0));
+  const out = { inc: 0, speed: 0, more: 1, consumed: false };
+  for (const [kind, ranges] of rows) {
+    if (ranges.length !== 1) continue;
+    const value = ranges[0][0] + (ranges[0][1] - ranges[0][0]) * q / 20;
+    if (kind === 'dmg') out.inc = Math.max(out.inc, value);
+    else if (kind === 'speed') out.speed = Math.max(out.speed, value);
+    else if (kind === 'more') { out.more *= 1 + value / 100; out.consumed = true; }
+    else continue;
+    out.consumed = true;
+  }
+  return out;
+}
+
 // PoEDB prints one "Experience" cell per gem level: the experience a gem needs to take the step
 // FROM that level, not a running total - in 407 of the 822 listings the cells dip at bracket
 // boundaries, which a running total never does. A blank cell means there is no step from that
