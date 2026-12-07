@@ -241,6 +241,15 @@ function makeTabula(item){
 }
 function migrate(x){
  if(!x||x.v!==1)return x;
+ // A save whose fixed-length arrays are SHORT is repaired, not refused. validSave demands
+ // exactly 10 clears, 17 map tiers and 5 boss wins, and a refusal is not a warning: restore()
+ // answers null, the page opens character creation, and creating writes over the only copy of
+ // that character. One missing trailing entry (the 2026-12-07 report: 16 mapWins) must never
+ // cost a player their exile. Only a short array is padded with zeros - an array that is
+ // longer than the engine has slots for is still a save this build cannot honour.
+ for(const [key,count] of [['clears',10],['mapWins',17],['bossWins',5]]){
+  if(Array.isArray(x[key])&&x[key].length<count)x[key]=[...x[key],...Array(count-x[key].length).fill(0)];
+ }
  if(Array.isArray(x.atlas)){
   // Saves from before the Atlas tree used the official export had a short list
   // of hand-made Atlas modifiers. Their points go back to the player.
