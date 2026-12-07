@@ -5303,13 +5303,37 @@ function openDialog(html){
 // it, because switching only moves the active-slot key and reloads - boot already
 // offers creation when the booted slot holds no save. Delete is offered only for a
 // slot the page is not playing.
+// A save is readable only in the browser storage of the address it was written from, and
+// every address has its own: the deployed site, a local preview on a port, and a downloaded
+// copy opened as a file are three separate, mutually invisible sets. Naming which one this
+// page is reading is the only way a player can tell an empty set from a lost character.
+function saveHome(){
+ // The page script is also loaded headless in the test vm, where there is no location at
+ // all, so read it defensively rather than assume a browser.
+ const here=typeof location==='object'?location:{};
+ if(here.protocol==='file:')return 'a copy opened from a file on this computer';
+ return here.host||'this browser';
+}
+// The raw bytes under a slot key, without judging them. A save this version refuses still
+// occupies the key, and the difference between an empty slot and a refused one is the
+// difference between a free slot and the only copy of a character.
+const slotBytes=n=>{try{return localStorage.getItem(slotKey(n));}catch(e){return null;}};
 function characterRows(){
  const active=activeSlot();
  const rows=[];
  for(let n=1;n<=CHARACTER_SLOTS;n++){
   const held=readSlot(n);
-  const info=held?`${escapeHTML(held.characterName)} · Level ${held.level} · Act ${roman[Math.min(held.act,9)]} · ${PASSIVE_CLASSES[held.passiveTree?.classId]?.name||'Exile'}`:'Not yet created';
-  const actions=n===active?'<span class="tag running">Playing</span>'
+  // Never call a refused save "not yet created": that is the label that talks a player into
+  // creating over the only copy. Say what the slot actually holds.
+  const unreadable=!held&&slotBytes(n)!==null;
+  const info=held?`${escapeHTML(held.characterName)} · Level ${held.level} · Act ${roman[Math.min(held.act,9)]} · ${PASSIVE_CLASSES[held.passiveTree?.classId]?.name||'Exile'}`
+   :unreadable?'Holds data this version cannot read. Creating here would replace it.'
+   :'Not yet created';
+  // An unreadable slot still has to be reachable, so it keeps a way in - but the copy
+  // of its bytes comes first, and the create button is marked as the destructive one.
+  const actions=n===active?(state?'<span class="tag running">Playing</span>':'<span class="tag">Booted into this slot</span>')
+   :unreadable?btn('Save a copy','slot-dump','',false,String(n))
+     +btn('Create here','character-play','warn',false,String(n))
    :btn(held?'Play':'Create','character-play','',false,String(n))
     +(held?btn('Delete','character-delete','warn',false,String(n)):'');
   rows.push(`<div class="characterRow${n===active?' active':''}"><span><strong>Character ${n}</strong><small>${info}</small></span><div class="buttonrow">${actions}</div></div>`);
@@ -5318,8 +5342,8 @@ function characterRows(){
 }
 function settings(){
  return `${panelTitle(state?'Save & Settings':'Import Save','⚙',btn('Close','close-dialog','small'))}
- ${state?`<p class="summaryText">Progress is saved in this browser. Active areas can generate up to eight hours of offline progress.</p>
- <div class="subHead">Characters</div>${characterRows()}`:''}
+ ${state?`<p class="summaryText">Progress is saved in this browser for <strong>${escapeHTML(saveHome())}</strong>. Every web address and every browser keeps its own set of saves, so a downloaded copy of this page starts empty. Active areas can generate up to eight hours of offline progress.</p>`:`<p class="summaryText">No save was found in Character ${activeSlot()} of <strong>${escapeHTML(saveHome())}</strong>. Every web address and every browser keeps its own set of saves, so a downloaded copy of this page starts empty. The slots below show what this address does hold; Import Save brings a save in from anywhere.</p>`}
+ <div class="subHead">Characters</div>${characterRows()}
  <label for="saveData">Save data</label><textarea id="saveData" aria-label="Save data" spellcheck="false" placeholder="Paste saved JSON here to import."></textarea><div class="buttonrow">
  ${state?btn('Show Save Data','export')+btn('Download Save','download'):''}${btn('Import Save','import')}${location.protocol!=='file:'?btn('Download HTML Game','download-game'):''}${state?btn('New Character','reset-confirm','warn'):''}</div>`;
 }
@@ -5428,13 +5452,18 @@ function showCharacterCreation(){
  hidePassiveTooltip();
  hideAtlasTooltip();
  $('.shell').hidden=true;
+ // The slot being created into can still hold save data this version refuses to read.
+ // That warning belongs at the one place holding the button which would replace it, so the
+ // copy is offered before the destructive step, not after.
+ const stuck=slotBytes(activeSlot())!==null;
  creation.innerHTML=`<header class="hero creationHero"><span class="eyebrow">✧ Atlas of Worlds</span><h1 tabindex="-1">Create your exile</h1><p>Your class sets your starting attributes and where you begin on the shared Passive Skill Tree.</p></header>
+ ${stuck?`<div class="panel">Character ${activeSlot()} of <strong>${escapeHTML(saveHome())}</strong> already holds save data that this version cannot read. Save that copy before creating here, so none of it is lost. ${btn('Save a copy','slot-dump','',false,String(activeSlot()))}</div>`:''}
  <form id="characterForm" class="panel">
  <fieldset class="classField"><legend class="sectionTitle">Choose a class</legend><div class="classGrid">${classes}</div></fieldset>
  <div class="field creationName"><label for="characterName">Character name</label>
  <input id="characterName" name="characterName" type="text" maxlength="23" required pattern="${CHARACTER_NAME_PATTERN}" aria-describedby="characterNameHint" autocomplete="off" spellcheck="false">
  <small id="characterNameHint">3–23 letters or underscores.</small></div>
- ${state?`<p class="summaryText">Creating this character replaces ${escapeHTML(state.characterName)} in Character ${activeSlot()}. The other slots keep their own saves.</p>`:''}
+ ${state?`<p class="summaryText">Creating this character replaces ${escapeHTML(state.characterName)} in Character ${activeSlot()}. The other slots keep their own saves.</p>`:(stuck?'':`<p class="summaryText">No character was found in Character ${activeSlot()} of <strong>${escapeHTML(saveHome())}</strong>. Slots, web addresses and browsers each hold their own set of saves: another slot is listed under ⚙, and Import Save brings a save over from anywhere.</p>`)}
  <div class="buttonrow"><button type="submit" class="btn primary">Create Character</button>
  ${state?btn('Cancel','cancel-creation','subtle'):btn('Import an existing save','settings','subtle')}</div></form>`;
  creation.hidden=false;
@@ -5641,6 +5670,16 @@ document.addEventListener('click',event=>{
   case 'download':{
    save();const a=document.createElement('a');
    a.href=URL.createObjectURL(new Blob([JSON.stringify(state,null,2)],{type:'application/json'}));a.download='atlas-of-worlds-save.json';
+   a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000);return;
+  }
+  // A slot holding bytes this version refuses still holds the only copy of a character.
+  // Handing over those exact bytes keeps that copy while a later version may read it again,
+  // which is what creating in that slot would destroy.
+  case 'slot-dump':{
+   const n=Number(value),raw=heldSlot(n)?slotBytes(n):null;
+   if(raw===null){notify('That slot holds no save data.');return;}
+   const a=document.createElement('a');
+   a.href=URL.createObjectURL(new Blob([raw],{type:'application/json'}));a.download='atlas-of-worlds-character-'+n+'-as-saved.json';
    a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000);return;
   }
    case 'import':{
