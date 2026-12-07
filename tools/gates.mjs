@@ -92,6 +92,15 @@ if (!noBuild) {
     console.log(`${parity ? 'ok  ' : 'FAIL'}  ${'build parity'.padEnd(28)} two ${python} build.py runs, ${built[1].slice(0, 12)}${parity ? '' : ' != ' + built[0].slice(0, 12)}`);
     build = { python, sha256: built[1], bytes: readFileSync(`${root}dist/index.html`).length, parity };
     if (parity) run('dist syntax', 'node', ['tools/check-dist-script.mjs', 'dist/index.html']);
+    // Parity between two fresh builds says nothing about the bytes that were committed: CI runs
+    // only this suite, so a dist/index.html that no longer matches src would sail through and get
+    // published. When no source input is dirty, the shipped file must be exactly what HEAD builds.
+    const dirtySrc = spawnSync('git', ['status', '--porcelain', '--', 'src', 'build.py'], { cwd: root, encoding: 'utf8' }).stdout.trim();
+    const dirtyDist = spawnSync('git', ['status', '--porcelain', '--', 'dist/index.html'], { cwd: root, encoding: 'utf8' }).stdout.trim();
+    const shipped = dirtySrc ? true : !dirtyDist;
+    if (!shipped) failures++;
+    results.push({ name: 'committed dist', ok: shipped, seconds: 0, ...(dirtySrc ? { unchecked: 'src or build.py modified' } : {}) });
+    console.log(`${shipped ? 'ok  ' : 'FAIL'}  ${'committed dist'.padEnd(28)} ${dirtySrc ? 'src/build.py dirty - not checked' : dirtyDist ? 'dist/index.html differs from a fresh build' : 'equals what HEAD builds'}`);
   }
 }
 
