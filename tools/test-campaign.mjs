@@ -137,6 +137,9 @@ run(`
    state.act=1;
    state.clears[0]=chainLength(0);
    state.clears[1]=APEX_STAGE;
+   // Clearing the other bandits now awards real experience and levels the character up, and the
+   // life baseline grows 22 per level. Pin the level so these deltas measure only the reward.
+   state.level=1;state.xp=0;
    const stats=build();
    assert.match(start('campaign',1),/Apex/);
    assert.equal(chooseBandit(choice),'');
@@ -144,6 +147,7 @@ run(`
    assert.match(start('campaign',1),/Apex/);
    if(choice!=='eramir')assert.match(start('campaign',1,state.map,quest(1,choice)),/sided/);
    for(const bandit of BANDITS.filter(key=>key!==choice))finish(1,quest(1,bandit));
+   state.level=1;state.xp=0;
    assert.equal(banditOutcome(state),choice);
    assert.equal(passiveQuestTotals()[0],choice==='eramir'?1:0);
    if(choice==='alira')assert(Math.abs(build().resistance-stats.resistance-.15)<1e-10);

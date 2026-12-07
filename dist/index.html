@@ -214,7 +214,7 @@ square in the middle of the tile in every font. */
 <div class="journey"><div class="navlabel">ACT PROGRESS</div><div class="journeyContent"><strong id="journeyName">Act I</strong><span id="journeyCount">0 / 10 acts</span></div><div class="track"><i id="journeyBar"></i></div></div>
 <div class="sidefoot"><span>✧</span> ATLAS OF WORLDS <b>v1.0</b></div>
 </aside>
-<main id="main"><div id="stats" class="stats"></div><div id="screen"></div></main>
+<main id="main"><div id="stats" class="stats"></div><div id="liveSlot"></div><div id="screen"></div></main>
 <aside id="rail" class="rail" aria-label="Stash and equipment"></aside>
 </div>
 <dialog id="dialog"></dialog>
@@ -1681,6 +1681,9 @@ function allocatePassive(id,choice){
  const t=state.passiveTree;
  t.allocated.push(id);
  if(PASSIVE_NODES[id].kind==='mastery')t.masteries[id]=choice;
+ // Attributes come from this tree, and a gem is never levelled past what the character can use, so
+ // the node that pays a gem's missing Strength is also the node that releases its held levels.
+ if(typeof syncGemLevels==='function')syncGemLevels();
  return '';
 }
 function passiveRefundProblem(id){
@@ -3094,6 +3097,19 @@ function completeQuest(key,level){
  }else if(items)for(const [currency,count] of Object.entries(items))give(currency,count);
  log(name+' complete'+(reward?' · '+reward:'')+'.','✦','green');
 }
+// Experience requirements are the published Path of Exile numbers: XP_TOTAL[n-1] is the TOTAL
+// experience needed to reach level n, so the experience for the next level is the difference of
+// two neighbours - the published "XP to Gain" column. Written out rather than fetched because
+// the game is one offline file. Cached copy for the gate: tools/data/xp-table.json.
+const XP_TOTAL=[0,525,1760,3781,7184,12186,19324,29377,43181,61693,85990,117506,157384,207736,269997,346462,439268,551295,685171,843709,1030734,1249629,1504995,1800847,2142652,2535122,2984677,3496798,4080655,4742836,5490247,6334393,7283446,8348398,9541110,10874351,12361842,14018289,15859432,17905634,20171471,22679999,25456123,28517857,31897771,35621447,39721017,44225461,49176560,54607467,60565335,67094245,74247659,82075627,90631041,99984974,110197515,121340161,133497202,146749362,161191120,176922628,194049893,212684946,232956711,255001620,278952403,304972236,333233648,363906163,397194041,433312945,472476370,514937180,560961898,610815862,664824416,723298169,786612664,855129128,929261318,1009443795,1096169525,1189918242,1291270350,1400795257,1519130326,1646943474,1784977296,1934009687,2094900291,2268549086,2455921256,2658074992,2876116901,3111280300,3364828162,3638186694,3932818530,4250334444];
+// Experience that takes the character from `level` to `level`+1; 0 at the cap.
+function xpStep(level){
+ const l=Math.max(1,Math.min(MAX_LEVEL,Math.floor(Number(level)||1)));
+ return l>=MAX_LEVEL?0:XP_TOTAL[l]-XP_TOTAL[l-1];
+}
+// One area pays a share of the step for the area's own level, the way the source game scales
+// experience with monster level: a low-level area stops paying as the character grows.
+function areaXp(referenceLevel,share){return Math.round(Math.max(0,share)*xpStep(referenceLevel));}
 function getXP(xp){
  state.xp+=xp;
  let gained=0;
@@ -3102,8 +3118,27 @@ function getXP(xp){
  }
  if(state.level>=MAX_LEVEL)state.xp=0;
  if(gained)log('Reached level '+state.level+' · '+gained+' skill '+(gained===1?'point':'points')+' earned.','✚','green');
+ // Levels a socketed gem was held at because the character could not use them become legal here,
+ // so the gem catches up in the same moment the character grows.
+ if(gained&&typeof syncGemLevels==='function')syncGemLevels();
 }
-function xpNeed(){return Math.round(32+state.level**1.15*8);}
+function xpNeed(){return xpStep(state.level);}
+// How much of one level's requirement a single area pays. Tuned so one clean campaign run ends
+// close to the area levels it walks through, and endgame tiers stay in a band.
+const CAMPAIGN_XP_SHARE=0.62;
+const CAMPAIGN_XP_KIND={area:1,side:0.85,unique:1.15,bandit:1.3,boss:1.6,claim:0};
+const MAX_MAP_TIER=MAPS.length;
+const MAP_XP_MONSTER_LEVEL=tier=>82+clamp(Number(tier)||1,1,MAX_MAP_TIER);
+const MAP_XP_SHARE=0.07;
+const MAP_XP_BOX=0.06; // an Atlas box adds monster packs, so it adds experience
+const MAP_XP_ESSENCE=0.03;
+const BOSS_XP_SHARE=0.22;
+function endgameXp(mode,index,active){
+ if(mode==='boss')return areaXp(90+2*index,BOSS_XP_SHARE);
+ const map=active?.map||{};
+ const bonus=1+MAP_XP_BOX*(Number(map.boxes)||0)+MAP_XP_ESSENCE*(Number(map.essences)||0);
+ return areaXp(MAP_XP_MONSTER_LEVEL(map.tier||index+1),MAP_XP_SHARE*bonus);
+}
 function rewardItems(data,active,firstClear){
  const d=data.stage, map=active.mode==='map', boss=active.mode==='boss';
  const campaign=data.campaignArea, actBoss=campaign?.kind==='boss';
@@ -3175,7 +3210,7 @@ function completeRun(active,data){
   completeCampaignRun(index,stage,firstClear);
   return;
  }
- getXP(23+data.stage*16+(mode==='boss'?130:0));
+ getXP(endgameXp(mode,index,active));
  if(mode==='map'){
   state.mapWins[index]++;
   log(data.name+' cleared'+(atlasPointBudget()>=ATLAS_TREE.points?' · Atlas points complete.':' · Atlas point earned.'),'✧','green');
@@ -3189,11 +3224,10 @@ function completeRun(active,data){
  }
 }
 function completeCampaignRun(index,stage,firstClear){
- // Spread roughly the old three encounters' XP across each act. Bosses
- // are worth more, revisits are worth less, and maps keep their old rates.
- const xp=23+16*index;
- const stageXp=xp*(stage.kind==='boss'?.54:2.7/(chainLength(index)-1));
- getXP(Math.max(1,Math.round(stageXp*(firstClear||!stage.required?1:.5))));
+ // One clear pays a share of the step for the area's own level, so the campaign follows the
+ // official requirement curve instead of a flat act bonus. Bosses pay more, revisits pay half.
+ const share=CAMPAIGN_XP_SHARE*(CAMPAIGN_XP_KIND[stage.kind]??1);
+ getXP(Math.max(1,Math.round(areaXp(stage.level,share)*(firstClear||!stage.required?1:.5))));
  if(stage.kind==='bandit'){
   state.campaign.defeated.push(stage.quest);
   log(stage.target+' defeated.','✧','green');
@@ -4922,6 +4956,15 @@ function screenTitle(name,desc){
 function meter(rows){
  return `<div class="meterList">${rows.map(([label,value])=>`<div><span>${label}</span><strong>${value}</strong></div>`).join('')}</div>`;
 }
+// Character experience, the same readout the gem rows use: exact numbers where there is room, a
+// percentage in the sidebar. The requirement for the next level is the published table in
+// src/engine.js, so this line is what makes the level curve visible while playing.
+function xpReadout(short){
+ if(state.level>=MAX_LEVEL)return short?'Level cap':'Level 100 · level cap reached';
+ const need=xpNeed();
+ return short?Math.floor(state.xp/need*100)+'% to Level '+(state.level+1)
+  :fmt(state.xp)+' / '+fmt(need)+' XP to Level '+(state.level+1);
+}
 function cur(key){
  const [name,symbol,tone]=CURRENCY[key];
  return `<div class="currencyRow"><span aria-hidden="true" class="currencyIcon ${tone}">${symbol}</span><span class="currencyLabel">${ref(name,currencyUrl(key))}</span><strong>${fmt(amount(key))}</strong></div>`;
@@ -4940,7 +4983,7 @@ function equipButtons(item){
 function renderShell(){
  const completed=CAMPAIGN.filter((a,i)=>actComplete(i)).length;
  $('#profileName').textContent=state.characterName;
- $('#profileLevel').textContent='Level '+state.level+' · '+PASSIVE_CLASSES[state.passiveTree.classId].name;
+ $('#profileLevel').textContent='Level '+state.level+' · '+xpReadout(true)+' · '+PASSIVE_CLASSES[state.passiveTree.classId].name;
  $('#journeyName').textContent=campaignDone()?'Atlas unlocked':actStatus().name;
  $('#journeyCount').textContent=completed+' / 10 acts';
  $('#journeyBar').style.width=completed*10+'%';
@@ -4951,8 +4994,15 @@ function renderShell(){
  const s=build();
  const rows=[['⚔','Effective DPS',fmt(s.dps),'gold'],['◈','Effective HP',fmt(s.ehp),'green'],['♥','Max Life',fmt(s.life),'red'],['✦','Character Level',state.level,'blue']];
  $('#stats').innerHTML=rows.map(([icon,label,value,tone])=>`<div class="stat"><div class="statIcon ${tone}" aria-hidden="true">${icon}</div><div><div class="statLabel">${label}</div><strong>${value}</strong></div></div>`).join('');
+ // The live run panel lives in the shell, not in the individual screens, so the current area and
+ // its progress bar stay on screen whatever page is open (user request 2026-12-07). It sits in
+ // #liveSlot, directly under the stat row in the main column, so it also survives the mobile
+ // layout where the rail moves below the page. livePanel() writes the markup once per shell
+ // render; renderLive() then fills the fields it is given.
+ $('#liveSlot').innerHTML=livePanel();
  $('#rail').innerHTML=`<section class="panel">${panelTitle('Currency Stash Tab','◈','<button class="textbtn" data-action="nav" data-value="stash">View all</button>')}<div class="currencyList">${rectKeys.map(cur).join('')}</div></section><section class="panel">${panelTitle('Equipped Gear','⚔','<button class="textbtn" data-action="nav" data-value="forge">Crafting Bench</button>')}<div class="equipList">${Object.keys(SLOT).map(equipRow).join('')}</div></section>`;
  $('#save').innerHTML=storageOK?'<i></i> Autosave on':'Saving unavailable';
+ renderLive();
 }
 function livePanel(){
  return `<section class="panel" id="livePanel">${panelTitle('Current Area','⚔','<span id="liveTag" class="tag">Idle</span>')}
@@ -5024,7 +5074,7 @@ function campaign(){
  }).join('');
  const objective=current===undefined?'Act complete. Revisit any area or return for unfinished quests.':gate||act.stages[entry].objective||'Follow the route from '+act.town+'.';
  return `<section class="hero"><span class="eyebrow"><span aria-hidden="true">✧</span> ${name} · ${act.region} · ${act.town}</span><h1>${name}</h1><p>${objective}</p><div class="buttonrow">${btn(state.active?'■ &nbsp; Leave Area':'▶ &nbsp; '+label,state.active?'stop':'run-area','primary',!state.active&&Boolean(gate),entry)}${next?btn('Continue to Act '+roman[index+1],'act','subtle',false,index+1):campaignDone()?btn('Open Atlas of Worlds','nav','subtle',false,'atlas'):btn('View Acts','view-stages','subtle')}${btn('Quest Tracker','view-tracker','subtle')}</div></section>
- ${livePanel()}${logPanel()}<section id="stages" class="panel">${panelTitle('Acts','⚑','<span class="tag">'+CAMPAIGN.filter((a,i)=>actComplete(i)).length+' / 10 complete</span>')}<div class="stageList">${acts}</div></section>
+ ${logPanel()}<section id="stages" class="panel">${panelTitle('Acts','⚑','<span class="tag">'+CAMPAIGN.filter((a,i)=>actComplete(i)).length+' / 10 complete</span>')}<div class="stageList">${acts}</div></section>
  <section class="panel">${panelTitle(name+' · Area Chain','⚔','<span class="tag">'+cleared+' / '+chainLength(index)+' cleared</span>')}<div class="areaList">${areas}</div></section>
  ${banditPanel()}${optional?`<section class="panel">${panelTitle('Quests & Optional Encounters','✦')}<div class="stageList">${optional}</div></section>`:''}`;
 }
@@ -5040,7 +5090,7 @@ function estimate(d){
 function atlas(){
  if(!campaignDone())return lockedScreen('Atlas of Worlds');
  return screenTitle('Atlas of Worlds','Choose map tier, rarity, quality, and Scarabs before activating the Map Device, then spend the Atlas points its clears grant on the official Atlas tree.')+
-  `<div id="atlasMapPanels">${atlasMapPanels()}</div>${atlasTreePanel()}${livePanel()}<div id="atlasLog">${logPanel()}</div>`;
+  `<div id="atlasMapPanels">${atlasMapPanels()}</div>${atlasTreePanel()}${logPanel()}<div id="atlasLog">${logPanel()}</div>`;
 }
 function atlasMapPanels(){
  const m=state.map,d=encounterData('map',m.tier-1);
@@ -5066,7 +5116,7 @@ function bossScreen(){
  <div class="atlasGrid">${BOSSES.map(([name,tier,key,,,area],i)=>{
   const unlocked=state.mapWins[tier-1],data=encounterData('boss',i);
   return `<article class="panel" style="margin:0;padding:10px"><h3 class="sectionTitle" style="font-size:16px">${name}</h3><p class="summaryText">${area} · ${state.bossWins[i]} defeated</p><p class="summaryText">${ref(CURRENCY[key][0],currencyUrl(key))} (${amount(key)}) · Tier ${tier}</p><p class="summaryText">${Math.ceil(data.time)}s estimated · ${pct(data.survival)} effective HP coverage</p>${btn('Activate','boss-run','small primary',!unlocked||amount(key)<1,i)}</article>`;
- }).join('')}</div></section>${state.active?btn('Leave Area','stop','warn') : ''}${livePanel()}${logPanel()}`;
+ }).join('')}</div></section>${state.active?btn('Leave Area','stop','warn') : ''}${logPanel()}`;
 }
 function affixText(mod){
  if(mod.tag==='veiled')return 'Unidentified Veiled Modifier';
@@ -5115,7 +5165,7 @@ function forge(){
 }
 function buildScreen(){
  const b=build(), points=passivePoints();
- return screenTitle(escapeHTML(state.characterName),`Level ${state.level} · ${PASSIVE_CLASSES[state.passiveTree.classId].name}`)+
+ return screenTitle(escapeHTML(state.characterName),`Level ${state.level} · ${PASSIVE_CLASSES[state.passiveTree.classId].name} · ${xpReadout()}`)+
  `<section class="panel">${panelTitle('Active Skill Gems','⚔')}${gemPanelBody()}</section>
  <section class="panel">${panelTitle('Passive Skill Tree','✧','<span class="tag">'+points+' available</span>')}<p class="summaryText">${PASSIVE_CLASSES[state.passiveTree.classId].name} · ${state.passiveTree.allocated.length} allocated</p>${btn('Open Passive Skill Tree','nav','primary',false,'passives')}</section>
  <section class="panel">${panelTitle('Attributes','◈')}${meter([['Strength',fmt(b.strength)],['Dexterity',fmt(b.dexterity)],['Intelligence',fmt(b.intelligence)]])}</section>
@@ -5203,7 +5253,7 @@ function gemComparisonPanel(){
   const verdict=unmet.length?'<span class="tag failure">Cannot be used</span>'
    :delta===null?'<span class="tag">No socket to compare</span>'
    :`<span class="tag ${delta>0?'running':delta<0?'failure':''}">${delta>0?'+':''}${(delta*100).toFixed(1)}% DPS</span>`;
-  return `<div class="gemRow${unmet.length?' blocked':''}">${icon?`<img class="gemicon" src="${icon}" alt="">`:''}<span><strong>${d.n}</strong><small>Lvl ${gem.level} · ${gemXpLabel(gemXpProgress(gem.slug,gem.level,gem.xp))} · Quality +${q}% · in your gem stash</small></span><span class="buttonrow gemActions">${verdict}</span></div>`;
+  return `<div class="gemRow${unmet.length?' blocked':''}">${icon?`<img class="gemicon" src="${icon}" alt="">`:''}<span><strong>${d.n}</strong><small>Lvl ${gem.level} · ${gemXpLabel(gemXpProgress(gem.slug,gem.level,gem.xp,gemCharacter()))} · Quality +${q}% · in your gem stash</small></span><span class="buttonrow gemActions">${verdict}</span></div>`;
  }).join('');
  const more=kept.length>16?`<p class="notice">${kept.length-16} more kept gems are listed on the Build screen.</p>`:'';
  return `<section class="panel">${panelTitle('Kept Gems vs Active Gem','⚔',current?`<span class="tag">${(GEM_DATA[current.gem.slug]||{}).n||'Gem'} · ${fmt(b.dps)} DPS</span>`:'<span class="tag">No active gem</span>')}<div class="gemList">${rows}</div>${more}<p class="notice">Each tag is the effective DPS this gem would give in place of your active gem. Socket them from the gem panel on the Build screen.</p><div class="buttonrow">${btn('Manage Gems','nav','small',false,'build')}</div></section>`;
@@ -5307,11 +5357,14 @@ function gemPanelBody(){
  const who=gemCharacter();
  const rows=socketed.map(({item,slot,socket,gem})=>{
   const d=GEM_DATA[gem.slug];if(!d)return '';
-  const icon=gemIcon(gem.slug),active=state.activeGemId===gem.id,xpText=gemXpLabel(gemXpProgress(gem.slug,gem.level,gem.xp));
+  const icon=gemIcon(gem.slug),active=state.activeGemId===gem.id,xpText=gemXpLabel(gemXpProgress(gem.slug,gem.level,gem.xp,who));
   const desc=gemDescription(gem.slug);
   const q=Math.max(0,Math.min(20,gem.quality||0)),qualityRows=typeof GEM_QUALITY==='object'?GEM_QUALITY[gem.slug]:null;
   const qe=gemQualityEffects(gem);
-  const need=gemRequirements(gem.slug,gem.level),unmet=gemUnmet(gem,who),wants=gemRequirementText(need);
+  // The requirement is printed only when the character does not meet it: that row already carries a
+  // warning line, and a gem that works has nothing to apologise for. Where the character is the
+  // reason a gem stopped levelling, the XP readout says so instead.
+  const unmet=gemUnmet(gem,who),wants=unmet.length?gemRequirementText(gemRequirements(gem.slug,gem.level)):'';
   return `<div class="gemRow${active?' active':''}${unmet.length?' blocked':''}">${icon?`<img class="gemicon" src="${icon}" alt="">`:''}<span><strong>${d.n}</strong><small>Lvl ${gem.level} · ${slot} socket ${socket+1} (${GEM_SOCKET_NAMES[item.colors[socket]]||item.colors[socket]}) · ${xpText}${d.c==='X'?' · colourless':(gemMatchesSocket(gem.slug,item.colors[socket])?'':' · off-colour')}${wants?' · wants '+wants:''} · Quality +${q}%</small>${unmet.length?`<small class="gemWarn">You still need ${unmet.join(', ')} to use this gem. It is socketed but does nothing.</small>`:''}${q&&qe?`<small class="gemDesc">${qe.lines.join(' · ')}</small>`:''}${desc?`<small class="gemDesc">${desc}</small>`:''}${gemSupportNotes(item,socket,gem,who)}</span><span class="buttonrow gemActions">${gemIsSupport(gem.slug)?'<span class="tag">Support</span>':unmet.length?'<span class="tag failure">Cannot be used</span>':(active?'<span class="tag">Active</span>':btn('Set Active','gem-activate','primary',false,gem.id))}${q<20&&qualityRows&&qualityRows.length&&amount('prism')>0?btn('Use Prism','gem-prism','small',false,item.id+'#'+socket):''}${btn('Remove','gem-remove','warn',false,item.id+'#'+socket)}</span></div>`;
  }).join('');
  const free=freeGemSockets();
@@ -5322,9 +5375,12 @@ function gemPanelBody(){
   const d=GEM_DATA[gem.slug];if(!d)return '';
   const icon=gemIcon(gem.slug),q=Math.max(0,Math.min(20,gem.quality||0)),qualityRows=typeof GEM_QUALITY==='object'?GEM_QUALITY[gem.slug]:null;
   const qe=gemQualityEffects(gem);
-  const need=gemRequirements(gem.slug,gem.level),unmet=gemUnmet(gem,who),wants=gemRequirementText(need);
+  // The requirement is printed only when the character does not meet it: that row already carries a
+  // warning line, and a gem that works has nothing to apologise for. Where the character is the
+  // reason a gem stopped levelling, the XP readout says so instead.
+  const unmet=gemUnmet(gem,who),wants=unmet.length?gemRequirementText(gemRequirements(gem.slug,gem.level)):'';
   const places=free.map(({item,socket})=>btn('Into '+revealName(item)+' #'+(socket+1),'gem-keep-socket','small',false,gem.id+'#'+item.id+'#'+socket)).join('');
-  return `<div class="gemRow${unmet.length?' blocked':''}">${icon?`<img class="gemicon" src="${icon}" alt="">`:''}<span><strong>${d.n}</strong><small>Lvl ${gem.level} · in your gem stash · ${gemXpLabel(gemXpProgress(gem.slug,gem.level,gem.xp))}${wants?' · wants '+wants:''} · Quality +${q}%</small>${unmet.length?`<small class="gemWarn">You still need ${unmet.join(', ')} before this gem can be used.</small>`:''}${q&&qe?`<small class="gemDesc">${qe.lines.join(' · ')}</small>`:''}</span><span class="buttonrow gemActions">${places}${q<20&&qualityRows&&qualityRows.length&&amount('prism')>0?btn('Use Prism','gem-keep-prism','small',false,gem.id):''}${btn('Destroy','gem-keep-discard','warn',false,gem.id)}</span></div>`;
+  return `<div class="gemRow${unmet.length?' blocked':''}">${icon?`<img class="gemicon" src="${icon}" alt="">`:''}<span><strong>${d.n}</strong><small>Lvl ${gem.level} · in your gem stash · ${gemXpLabel(gemXpProgress(gem.slug,gem.level,gem.xp,who))}${wants?' · wants '+wants:''} · Quality +${q}%</small>${unmet.length?`<small class="gemWarn">You still need ${unmet.join(', ')} before this gem can be used.</small>`:''}${q&&qe?`<small class="gemDesc">${qe.lines.join(' · ')}</small>`:''}</span><span class="buttonrow gemActions">${places}${q<20&&qualityRows&&qualityRows.length&&amount('prism')>0?btn('Use Prism','gem-keep-prism','small',false,gem.id):''}${btn('Destroy','gem-keep-discard','warn',false,gem.id)}</span></div>`;
  }).join('');
  return `<div class="gemList">${rows||'<p class="notice">No gems socketed yet. Use a socket below to choose any of the '+Object.keys(GEM_DATA).length+' PoEDB skill gems.</p>'}</div>`+
   (empty.length?`<div class="grid2 gemSocketGrid">${empty.join('')}</div>`:'')+
@@ -5931,11 +5987,36 @@ function gemCanLevel(slug, level) {
   return level < gemXpCeiling(slug);
 }
 
+// The highest level of this gem the character could actually use right now. Requirements rise with
+// the gem's own level, so any automatic level past this line would switch the skill off. XP is not
+// lost by stopping here: it is banked, and syncGemLevels() hands back the held levels the moment
+// the character can carry them. Without a character to compare against there is nothing to hold.
+function gemUsableCeiling(slug, who) {
+  const top = gemXpCeiling(slug);
+  if (!who) return top;
+  for (let level = top; level >= 1; level--) {
+    if (!gemUnmet({ kind: 'gem', slug, level }, who).length) return level;
+  }
+  return 1;
+}
+
+// A short "Level 68, 105 Int" for the row and the log, built from the same requirement cells
+// gemUnmet reads, so the reason the gem stopped and the reason it cannot be used never disagree.
+function gemRequirementBrief(need) {
+  if (!need) return '';
+  const parts = [];
+  if (need.level) parts.push('Level ' + need.level);
+  if (need.str) parts.push(need.str + ' Str');
+  if (need.dex) parts.push(need.dex + ' Dex');
+  if (need.int) parts.push(need.int + ' Int');
+  return parts.join(', ');
+}
+
 // Where a gem stands on the step it is actually on, using exactly the thresholds addGemXp uses, so
 // the screen can never promise a level the engine would not grant. The official step costs run
 // from 70 experience to well past a billion, so the panel shows the current step rather than a
 // gem's lifetime total against some other level's threshold.
-function gemXpProgress(slug, level, xp) {
+function gemXpProgress(slug, level, xp, who) {
   const data = GEM_DATA[slug];
   if (!data) return null;
   const { totals, top } = gemXpTable(slug);
@@ -5943,7 +6024,13 @@ function gemXpProgress(slug, level, xp) {
   if (!(at < top)) return { maxed: true, level: at, have: 0, need: 0, next: 0 };
   const from = totals[at], need = totals[at + 1] - from;
   const have = Math.max(0, Math.min(need, (xp || 0) - from));
-  return { maxed: false, level: at, next: at + 1, have, need };
+  // Held means the experience for the next level is already banked but addGemXp refused the level
+  // because the character could not use it. The row says that instead of a bar that is full and
+  // never fills. `who` is optional: without a character to compare against nothing can be held.
+  const paid = (xp || 0) >= totals[at + 1];
+  const held = paid && !!who && gemUnmet({ kind: 'gem', slug, level: at + 1 }, who).length > 0;
+  return { maxed: false, level: at, next: at + 1, have, need, held,
+    want: held ? gemRequirementBrief(gemRequirements(slug, at + 1)) : '' };
 }
 
 // The cached xp cells of the exceptional supports run past a billion, so a plain number would
@@ -5960,8 +6047,17 @@ function gemXpLabel(prog) {
   if (!prog) return '';
   if (prog.maxed) return 'gem level maxed';
   if (!(prog.need > 0)) return '';
+  if (prog.held) return `held at Lvl ${prog.level}${prog.want ? ` · Lvl ${prog.next} needs ${prog.want}` : ''}`;
   return `${gemXpNumber(prog.have)} / ${gemXpNumber(prog.need)} XP to Lvl ${prog.next}`;
 }
+
+// A gem that is being held says so once per character, not on every clear; the row on the Gem and
+// Stash screens carries the reason from then on. Keyed on the gem object, so it costs the save
+// nothing - there is no new field in a saved character.
+const gemHeldNotice = new WeakSet();
+// Set while syncGemLevels() pays out held levels, so a catch-up is one log line instead of one
+// line for every level the character just unlocked.
+let gemCatchingUp = false;
 
 function addGemXp(gem, amount) {
   if (!gem || gem.kind !== 'gem') return;
@@ -5972,20 +6068,40 @@ function addGemXp(gem, amount) {
   // The step table ends where the official listing ends, so a gem simply stops earning levels
   // there instead of running on to the last row of its listing.
   const { totals } = gemXpTable(gem.slug);
-  while (totals[gem.level + 1] !== undefined && gem.xp >= totals[gem.level + 1]) {
+  // A gem never takes a level the character cannot use. Its requirements climb with its own level,
+  // so an automatic level past gemUsableCeiling would switch the skill off - the penalty this rule
+  // exists to remove. The experience is banked, not spent, and syncGemLevels() hands the held
+  // levels back when the character grows. A gem already above the ceiling (an older save, or a
+  // respec that took the attributes away) is left exactly where it is: this only ever raises.
+  const who = gemCharacter();
+  const usable = gemUsableCeiling(gem.slug, who);
+  while (totals[gem.level + 1] !== undefined && gem.xp >= totals[gem.level + 1] && gem.level < usable) {
     gem.level++;
-    log(`Your ${data.n} gem is now level ${gem.level}.`, '✚', 'green');
+    if (!gemCatchingUp) log(`Your ${data.n} gem is now level ${gem.level}.`, '✚', 'green');
   }
   if (gem.level > data.mx) gem.level = data.mx;
-  // A gem keeps levelling even when it runs ahead of the character, exactly as in Path of
-  // Exile, and then it can no longer be used. That has to be announced: the alternative is a
-  // player watching their damage fall with nothing saying why. Only the crossing is logged,
-  // so a gem that has already outrun the character does not report every further level.
-  if (gem.level !== before) {
-    const who = gemCharacter();
-    if (who && gemUnmet(gem, who).length && !gemUnmet({ kind: 'gem', slug: gem.slug, level: before }, who).length) {
-      log(`${data.n} gem now needs ${gemUnmet(gem, who).join(', ')} to be used.`, '⚠', 'red');
-    }
+  if (gemCatchingUp) {
+    if (gem.level !== before) log(`Your ${data.n} gem catches up to level ${gem.level}.`, '✚', 'green');
+    return;
+  }
+  // Saying why it stopped is the whole point: a level that quietly refuses to rise reads as broken.
+  if (gem.level !== before && gem.level === usable && totals[gem.level + 1] !== undefined
+    && gem.xp >= totals[gem.level + 1] && !gemHeldNotice.has(gem)) {
+    gemHeldNotice.add(gem);
+    log(`${data.n} gem stops at level ${gem.level} · level ${gem.level + 1} needs `
+      + `${gemRequirementBrief(gemRequirements(gem.slug, gem.level + 1))}, which you do not have.`, '⚑', 'gold');
+  }
+}
+
+// The character just gained a level (or the attributes that come with it), so the levels a socketed
+// gem was held at became legal. They are granted in one line per gem.
+function syncGemLevels() {
+  if (!state || typeof getSocketedGems !== 'function') return;
+  gemCatchingUp = true;
+  try {
+    for (const entry of getSocketedGems()) addGemXp(entry.gem, 0);
+  } finally {
+    gemCatchingUp = false;
   }
 }
 
@@ -6320,7 +6436,7 @@ function gemTooltip(gem) {
   let lines = [];
   const iconData = typeof gemIcon === 'function' ? gemIcon(gem.slug) : null;
   if (iconData) lines.push(`<img src="${iconData}" alt="" style="width:32px;height:32px;image-rendering:pixelated">`);
-  lines.push(`${data.n} (Level ${gem.level})`, `Color: ${data.c}`, `XP: ${gemXpLabel(gemXpProgress(gem.slug, gem.level, gem.xp)) || 'gem level maxed'}`, `Quality: +${Math.max(0, Math.min(20, Number(gem.quality) || 0))}%`);
+  lines.push(`${data.n} (Level ${gem.level})`, `Color: ${data.c}`, `XP: ${gemXpLabel(gemXpProgress(gem.slug, gem.level, gem.xp, gemCharacter())) || 'gem level maxed'}`, `Quality: +${Math.max(0, Math.min(20, Number(gem.quality) || 0))}%`);
   const desc = gemDescription(gem.slug);
   if (desc) lines.push(desc);
   for (const col of data.cols) {

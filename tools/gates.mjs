@@ -34,6 +34,7 @@ const gates = [
   { name: 'stash shelves', file: 'test-stash-equipment.mjs' },
   { name: 'orb of regret reachability', file: 'test-regret.mjs' },
   { name: 'gem xp pace', file: 'test-gem-xp-pace.mjs' },
+  { name: 'character xp pace', file: 'test-xp-pace.mjs' },
   { name: 'essences', file: 'test-essences.mjs' },
   { name: 'campaign', file: 'test-campaign.mjs' },
   { name: 'character slots', file: 'test-characters.mjs' },

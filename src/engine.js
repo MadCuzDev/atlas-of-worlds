@@ -821,6 +821,19 @@ function completeQuest(key,level){
  }else if(items)for(const [currency,count] of Object.entries(items))give(currency,count);
  log(name+' complete'+(reward?' · '+reward:'')+'.','✦','green');
 }
+// Experience requirements are the published Path of Exile numbers: XP_TOTAL[n-1] is the TOTAL
+// experience needed to reach level n, so the experience for the next level is the difference of
+// two neighbours - the published "XP to Gain" column. Written out rather than fetched because
+// the game is one offline file. Cached copy for the gate: tools/data/xp-table.json.
+const XP_TOTAL=[0,525,1760,3781,7184,12186,19324,29377,43181,61693,85990,117506,157384,207736,269997,346462,439268,551295,685171,843709,1030734,1249629,1504995,1800847,2142652,2535122,2984677,3496798,4080655,4742836,5490247,6334393,7283446,8348398,9541110,10874351,12361842,14018289,15859432,17905634,20171471,22679999,25456123,28517857,31897771,35621447,39721017,44225461,49176560,54607467,60565335,67094245,74247659,82075627,90631041,99984974,110197515,121340161,133497202,146749362,161191120,176922628,194049893,212684946,232956711,255001620,278952403,304972236,333233648,363906163,397194041,433312945,472476370,514937180,560961898,610815862,664824416,723298169,786612664,855129128,929261318,1009443795,1096169525,1189918242,1291270350,1400795257,1519130326,1646943474,1784977296,1934009687,2094900291,2268549086,2455921256,2658074992,2876116901,3111280300,3364828162,3638186694,3932818530,4250334444];
+// Experience that takes the character from `level` to `level`+1; 0 at the cap.
+function xpStep(level){
+ const l=Math.max(1,Math.min(MAX_LEVEL,Math.floor(Number(level)||1)));
+ return l>=MAX_LEVEL?0:XP_TOTAL[l]-XP_TOTAL[l-1];
+}
+// One area pays a share of the step for the area's own level, the way the source game scales
+// experience with monster level: a low-level area stops paying as the character grows.
+function areaXp(referenceLevel,share){return Math.round(Math.max(0,share)*xpStep(referenceLevel));}
 function getXP(xp){
  state.xp+=xp;
  let gained=0;
@@ -829,8 +842,27 @@ function getXP(xp){
  }
  if(state.level>=MAX_LEVEL)state.xp=0;
  if(gained)log('Reached level '+state.level+' · '+gained+' skill '+(gained===1?'point':'points')+' earned.','✚','green');
+ // Levels a socketed gem was held at because the character could not use them become legal here,
+ // so the gem catches up in the same moment the character grows.
+ if(gained&&typeof syncGemLevels==='function')syncGemLevels();
 }
-function xpNeed(){return Math.round(32+state.level**1.15*8);}
+function xpNeed(){return xpStep(state.level);}
+// How much of one level's requirement a single area pays. Tuned so one clean campaign run ends
+// close to the area levels it walks through, and endgame tiers stay in a band.
+const CAMPAIGN_XP_SHARE=0.62;
+const CAMPAIGN_XP_KIND={area:1,side:0.85,unique:1.15,bandit:1.3,boss:1.6,claim:0};
+const MAX_MAP_TIER=MAPS.length;
+const MAP_XP_MONSTER_LEVEL=tier=>82+clamp(Number(tier)||1,1,MAX_MAP_TIER);
+const MAP_XP_SHARE=0.07;
+const MAP_XP_BOX=0.06; // an Atlas box adds monster packs, so it adds experience
+const MAP_XP_ESSENCE=0.03;
+const BOSS_XP_SHARE=0.22;
+function endgameXp(mode,index,active){
+ if(mode==='boss')return areaXp(90+2*index,BOSS_XP_SHARE);
+ const map=active?.map||{};
+ const bonus=1+MAP_XP_BOX*(Number(map.boxes)||0)+MAP_XP_ESSENCE*(Number(map.essences)||0);
+ return areaXp(MAP_XP_MONSTER_LEVEL(map.tier||index+1),MAP_XP_SHARE*bonus);
+}
 function rewardItems(data,active,firstClear){
  const d=data.stage, map=active.mode==='map', boss=active.mode==='boss';
  const campaign=data.campaignArea, actBoss=campaign?.kind==='boss';
@@ -902,7 +934,7 @@ function completeRun(active,data){
   completeCampaignRun(index,stage,firstClear);
   return;
  }
- getXP(23+data.stage*16+(mode==='boss'?130:0));
+ getXP(endgameXp(mode,index,active));
  if(mode==='map'){
   state.mapWins[index]++;
   log(data.name+' cleared'+(atlasPointBudget()>=ATLAS_TREE.points?' · Atlas points complete.':' · Atlas point earned.'),'✧','green');
@@ -916,11 +948,10 @@ function completeRun(active,data){
  }
 }
 function completeCampaignRun(index,stage,firstClear){
- // Spread roughly the old three encounters' XP across each act. Bosses
- // are worth more, revisits are worth less, and maps keep their old rates.
- const xp=23+16*index;
- const stageXp=xp*(stage.kind==='boss'?.54:2.7/(chainLength(index)-1));
- getXP(Math.max(1,Math.round(stageXp*(firstClear||!stage.required?1:.5))));
+ // One clear pays a share of the step for the area's own level, so the campaign follows the
+ // official requirement curve instead of a flat act bonus. Bosses pay more, revisits pay half.
+ const share=CAMPAIGN_XP_SHARE*(CAMPAIGN_XP_KIND[stage.kind]??1);
+ getXP(Math.max(1,Math.round(areaXp(stage.level,share)*(firstClear||!stage.required?1:.5))));
  if(stage.kind==='bandit'){
   state.campaign.defeated.push(stage.quest);
   log(stage.target+' defeated.','✧','green');

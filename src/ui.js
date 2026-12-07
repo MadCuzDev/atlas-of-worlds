@@ -55,6 +55,15 @@ function screenTitle(name,desc){
 function meter(rows){
  return `<div class="meterList">${rows.map(([label,value])=>`<div><span>${label}</span><strong>${value}</strong></div>`).join('')}</div>`;
 }
+// Character experience, the same readout the gem rows use: exact numbers where there is room, a
+// percentage in the sidebar. The requirement for the next level is the published table in
+// src/engine.js, so this line is what makes the level curve visible while playing.
+function xpReadout(short){
+ if(state.level>=MAX_LEVEL)return short?'Level cap':'Level 100 · level cap reached';
+ const need=xpNeed();
+ return short?Math.floor(state.xp/need*100)+'% to Level '+(state.level+1)
+  :fmt(state.xp)+' / '+fmt(need)+' XP to Level '+(state.level+1);
+}
 function cur(key){
  const [name,symbol,tone]=CURRENCY[key];
  return `<div class="currencyRow"><span aria-hidden="true" class="currencyIcon ${tone}">${symbol}</span><span class="currencyLabel">${ref(name,currencyUrl(key))}</span><strong>${fmt(amount(key))}</strong></div>`;
@@ -73,7 +82,7 @@ function equipButtons(item){
 function renderShell(){
  const completed=CAMPAIGN.filter((a,i)=>actComplete(i)).length;
  $('#profileName').textContent=state.characterName;
- $('#profileLevel').textContent='Level '+state.level+' · '+PASSIVE_CLASSES[state.passiveTree.classId].name;
+ $('#profileLevel').textContent='Level '+state.level+' · '+xpReadout(true)+' · '+PASSIVE_CLASSES[state.passiveTree.classId].name;
  $('#journeyName').textContent=campaignDone()?'Atlas unlocked':actStatus().name;
  $('#journeyCount').textContent=completed+' / 10 acts';
  $('#journeyBar').style.width=completed*10+'%';
@@ -84,8 +93,15 @@ function renderShell(){
  const s=build();
  const rows=[['⚔','Effective DPS',fmt(s.dps),'gold'],['◈','Effective HP',fmt(s.ehp),'green'],['♥','Max Life',fmt(s.life),'red'],['✦','Character Level',state.level,'blue']];
  $('#stats').innerHTML=rows.map(([icon,label,value,tone])=>`<div class="stat"><div class="statIcon ${tone}" aria-hidden="true">${icon}</div><div><div class="statLabel">${label}</div><strong>${value}</strong></div></div>`).join('');
+ // The live run panel lives in the shell, not in the individual screens, so the current area and
+ // its progress bar stay on screen whatever page is open (user request 2026-12-07). It sits in
+ // #liveSlot, directly under the stat row in the main column, so it also survives the mobile
+ // layout where the rail moves below the page. livePanel() writes the markup once per shell
+ // render; renderLive() then fills the fields it is given.
+ $('#liveSlot').innerHTML=livePanel();
  $('#rail').innerHTML=`<section class="panel">${panelTitle('Currency Stash Tab','◈','<button class="textbtn" data-action="nav" data-value="stash">View all</button>')}<div class="currencyList">${rectKeys.map(cur).join('')}</div></section><section class="panel">${panelTitle('Equipped Gear','⚔','<button class="textbtn" data-action="nav" data-value="forge">Crafting Bench</button>')}<div class="equipList">${Object.keys(SLOT).map(equipRow).join('')}</div></section>`;
  $('#save').innerHTML=storageOK?'<i></i> Autosave on':'Saving unavailable';
+ renderLive();
 }
 function livePanel(){
  return `<section class="panel" id="livePanel">${panelTitle('Current Area','⚔','<span id="liveTag" class="tag">Idle</span>')}
@@ -157,7 +173,7 @@ function campaign(){
  }).join('');
  const objective=current===undefined?'Act complete. Revisit any area or return for unfinished quests.':gate||act.stages[entry].objective||'Follow the route from '+act.town+'.';
  return `<section class="hero"><span class="eyebrow"><span aria-hidden="true">✧</span> ${name} · ${act.region} · ${act.town}</span><h1>${name}</h1><p>${objective}</p><div class="buttonrow">${btn(state.active?'■ &nbsp; Leave Area':'▶ &nbsp; '+label,state.active?'stop':'run-area','primary',!state.active&&Boolean(gate),entry)}${next?btn('Continue to Act '+roman[index+1],'act','subtle',false,index+1):campaignDone()?btn('Open Atlas of Worlds','nav','subtle',false,'atlas'):btn('View Acts','view-stages','subtle')}${btn('Quest Tracker','view-tracker','subtle')}</div></section>
- ${livePanel()}${logPanel()}<section id="stages" class="panel">${panelTitle('Acts','⚑','<span class="tag">'+CAMPAIGN.filter((a,i)=>actComplete(i)).length+' / 10 complete</span>')}<div class="stageList">${acts}</div></section>
+ ${logPanel()}<section id="stages" class="panel">${panelTitle('Acts','⚑','<span class="tag">'+CAMPAIGN.filter((a,i)=>actComplete(i)).length+' / 10 complete</span>')}<div class="stageList">${acts}</div></section>
  <section class="panel">${panelTitle(name+' · Area Chain','⚔','<span class="tag">'+cleared+' / '+chainLength(index)+' cleared</span>')}<div class="areaList">${areas}</div></section>
  ${banditPanel()}${optional?`<section class="panel">${panelTitle('Quests & Optional Encounters','✦')}<div class="stageList">${optional}</div></section>`:''}`;
 }
@@ -173,7 +189,7 @@ function estimate(d){
 function atlas(){
  if(!campaignDone())return lockedScreen('Atlas of Worlds');
  return screenTitle('Atlas of Worlds','Choose map tier, rarity, quality, and Scarabs before activating the Map Device, then spend the Atlas points its clears grant on the official Atlas tree.')+
-  `<div id="atlasMapPanels">${atlasMapPanels()}</div>${atlasTreePanel()}${livePanel()}<div id="atlasLog">${logPanel()}</div>`;
+  `<div id="atlasMapPanels">${atlasMapPanels()}</div>${atlasTreePanel()}${logPanel()}<div id="atlasLog">${logPanel()}</div>`;
 }
 function atlasMapPanels(){
  const m=state.map,d=encounterData('map',m.tier-1);
@@ -199,7 +215,7 @@ function bossScreen(){
  <div class="atlasGrid">${BOSSES.map(([name,tier,key,,,area],i)=>{
   const unlocked=state.mapWins[tier-1],data=encounterData('boss',i);
   return `<article class="panel" style="margin:0;padding:10px"><h3 class="sectionTitle" style="font-size:16px">${name}</h3><p class="summaryText">${area} · ${state.bossWins[i]} defeated</p><p class="summaryText">${ref(CURRENCY[key][0],currencyUrl(key))} (${amount(key)}) · Tier ${tier}</p><p class="summaryText">${Math.ceil(data.time)}s estimated · ${pct(data.survival)} effective HP coverage</p>${btn('Activate','boss-run','small primary',!unlocked||amount(key)<1,i)}</article>`;
- }).join('')}</div></section>${state.active?btn('Leave Area','stop','warn') : ''}${livePanel()}${logPanel()}`;
+ }).join('')}</div></section>${state.active?btn('Leave Area','stop','warn') : ''}${logPanel()}`;
 }
 function affixText(mod){
  if(mod.tag==='veiled')return 'Unidentified Veiled Modifier';
@@ -248,7 +264,7 @@ function forge(){
 }
 function buildScreen(){
  const b=build(), points=passivePoints();
- return screenTitle(escapeHTML(state.characterName),`Level ${state.level} · ${PASSIVE_CLASSES[state.passiveTree.classId].name}`)+
+ return screenTitle(escapeHTML(state.characterName),`Level ${state.level} · ${PASSIVE_CLASSES[state.passiveTree.classId].name} · ${xpReadout()}`)+
  `<section class="panel">${panelTitle('Active Skill Gems','⚔')}${gemPanelBody()}</section>
  <section class="panel">${panelTitle('Passive Skill Tree','✧','<span class="tag">'+points+' available</span>')}<p class="summaryText">${PASSIVE_CLASSES[state.passiveTree.classId].name} · ${state.passiveTree.allocated.length} allocated</p>${btn('Open Passive Skill Tree','nav','primary',false,'passives')}</section>
  <section class="panel">${panelTitle('Attributes','◈')}${meter([['Strength',fmt(b.strength)],['Dexterity',fmt(b.dexterity)],['Intelligence',fmt(b.intelligence)]])}</section>
@@ -336,7 +352,7 @@ function gemComparisonPanel(){
   const verdict=unmet.length?'<span class="tag failure">Cannot be used</span>'
    :delta===null?'<span class="tag">No socket to compare</span>'
    :`<span class="tag ${delta>0?'running':delta<0?'failure':''}">${delta>0?'+':''}${(delta*100).toFixed(1)}% DPS</span>`;
-  return `<div class="gemRow${unmet.length?' blocked':''}">${icon?`<img class="gemicon" src="${icon}" alt="">`:''}<span><strong>${d.n}</strong><small>Lvl ${gem.level} · ${gemXpLabel(gemXpProgress(gem.slug,gem.level,gem.xp))} · Quality +${q}% · in your gem stash</small></span><span class="buttonrow gemActions">${verdict}</span></div>`;
+  return `<div class="gemRow${unmet.length?' blocked':''}">${icon?`<img class="gemicon" src="${icon}" alt="">`:''}<span><strong>${d.n}</strong><small>Lvl ${gem.level} · ${gemXpLabel(gemXpProgress(gem.slug,gem.level,gem.xp,gemCharacter()))} · Quality +${q}% · in your gem stash</small></span><span class="buttonrow gemActions">${verdict}</span></div>`;
  }).join('');
  const more=kept.length>16?`<p class="notice">${kept.length-16} more kept gems are listed on the Build screen.</p>`:'';
  return `<section class="panel">${panelTitle('Kept Gems vs Active Gem','⚔',current?`<span class="tag">${(GEM_DATA[current.gem.slug]||{}).n||'Gem'} · ${fmt(b.dps)} DPS</span>`:'<span class="tag">No active gem</span>')}<div class="gemList">${rows}</div>${more}<p class="notice">Each tag is the effective DPS this gem would give in place of your active gem. Socket them from the gem panel on the Build screen.</p><div class="buttonrow">${btn('Manage Gems','nav','small',false,'build')}</div></section>`;
@@ -440,11 +456,14 @@ function gemPanelBody(){
  const who=gemCharacter();
  const rows=socketed.map(({item,slot,socket,gem})=>{
   const d=GEM_DATA[gem.slug];if(!d)return '';
-  const icon=gemIcon(gem.slug),active=state.activeGemId===gem.id,xpText=gemXpLabel(gemXpProgress(gem.slug,gem.level,gem.xp));
+  const icon=gemIcon(gem.slug),active=state.activeGemId===gem.id,xpText=gemXpLabel(gemXpProgress(gem.slug,gem.level,gem.xp,who));
   const desc=gemDescription(gem.slug);
   const q=Math.max(0,Math.min(20,gem.quality||0)),qualityRows=typeof GEM_QUALITY==='object'?GEM_QUALITY[gem.slug]:null;
   const qe=gemQualityEffects(gem);
-  const need=gemRequirements(gem.slug,gem.level),unmet=gemUnmet(gem,who),wants=gemRequirementText(need);
+  // The requirement is printed only when the character does not meet it: that row already carries a
+  // warning line, and a gem that works has nothing to apologise for. Where the character is the
+  // reason a gem stopped levelling, the XP readout says so instead.
+  const unmet=gemUnmet(gem,who),wants=unmet.length?gemRequirementText(gemRequirements(gem.slug,gem.level)):'';
   return `<div class="gemRow${active?' active':''}${unmet.length?' blocked':''}">${icon?`<img class="gemicon" src="${icon}" alt="">`:''}<span><strong>${d.n}</strong><small>Lvl ${gem.level} · ${slot} socket ${socket+1} (${GEM_SOCKET_NAMES[item.colors[socket]]||item.colors[socket]}) · ${xpText}${d.c==='X'?' · colourless':(gemMatchesSocket(gem.slug,item.colors[socket])?'':' · off-colour')}${wants?' · wants '+wants:''} · Quality +${q}%</small>${unmet.length?`<small class="gemWarn">You still need ${unmet.join(', ')} to use this gem. It is socketed but does nothing.</small>`:''}${q&&qe?`<small class="gemDesc">${qe.lines.join(' · ')}</small>`:''}${desc?`<small class="gemDesc">${desc}</small>`:''}${gemSupportNotes(item,socket,gem,who)}</span><span class="buttonrow gemActions">${gemIsSupport(gem.slug)?'<span class="tag">Support</span>':unmet.length?'<span class="tag failure">Cannot be used</span>':(active?'<span class="tag">Active</span>':btn('Set Active','gem-activate','primary',false,gem.id))}${q<20&&qualityRows&&qualityRows.length&&amount('prism')>0?btn('Use Prism','gem-prism','small',false,item.id+'#'+socket):''}${btn('Remove','gem-remove','warn',false,item.id+'#'+socket)}</span></div>`;
  }).join('');
  const free=freeGemSockets();
@@ -455,9 +474,12 @@ function gemPanelBody(){
   const d=GEM_DATA[gem.slug];if(!d)return '';
   const icon=gemIcon(gem.slug),q=Math.max(0,Math.min(20,gem.quality||0)),qualityRows=typeof GEM_QUALITY==='object'?GEM_QUALITY[gem.slug]:null;
   const qe=gemQualityEffects(gem);
-  const need=gemRequirements(gem.slug,gem.level),unmet=gemUnmet(gem,who),wants=gemRequirementText(need);
+  // The requirement is printed only when the character does not meet it: that row already carries a
+  // warning line, and a gem that works has nothing to apologise for. Where the character is the
+  // reason a gem stopped levelling, the XP readout says so instead.
+  const unmet=gemUnmet(gem,who),wants=unmet.length?gemRequirementText(gemRequirements(gem.slug,gem.level)):'';
   const places=free.map(({item,socket})=>btn('Into '+revealName(item)+' #'+(socket+1),'gem-keep-socket','small',false,gem.id+'#'+item.id+'#'+socket)).join('');
-  return `<div class="gemRow${unmet.length?' blocked':''}">${icon?`<img class="gemicon" src="${icon}" alt="">`:''}<span><strong>${d.n}</strong><small>Lvl ${gem.level} · in your gem stash · ${gemXpLabel(gemXpProgress(gem.slug,gem.level,gem.xp))}${wants?' · wants '+wants:''} · Quality +${q}%</small>${unmet.length?`<small class="gemWarn">You still need ${unmet.join(', ')} before this gem can be used.</small>`:''}${q&&qe?`<small class="gemDesc">${qe.lines.join(' · ')}</small>`:''}</span><span class="buttonrow gemActions">${places}${q<20&&qualityRows&&qualityRows.length&&amount('prism')>0?btn('Use Prism','gem-keep-prism','small',false,gem.id):''}${btn('Destroy','gem-keep-discard','warn',false,gem.id)}</span></div>`;
+  return `<div class="gemRow${unmet.length?' blocked':''}">${icon?`<img class="gemicon" src="${icon}" alt="">`:''}<span><strong>${d.n}</strong><small>Lvl ${gem.level} · in your gem stash · ${gemXpLabel(gemXpProgress(gem.slug,gem.level,gem.xp,who))}${wants?' · wants '+wants:''} · Quality +${q}%</small>${unmet.length?`<small class="gemWarn">You still need ${unmet.join(', ')} before this gem can be used.</small>`:''}${q&&qe?`<small class="gemDesc">${qe.lines.join(' · ')}</small>`:''}</span><span class="buttonrow gemActions">${places}${q<20&&qualityRows&&qualityRows.length&&amount('prism')>0?btn('Use Prism','gem-keep-prism','small',false,gem.id):''}${btn('Destroy','gem-keep-discard','warn',false,gem.id)}</span></div>`;
  }).join('');
  return `<div class="gemList">${rows||'<p class="notice">No gems socketed yet. Use a socket below to choose any of the '+Object.keys(GEM_DATA).length+' PoEDB skill gems.</p>'}</div>`+
   (empty.length?`<div class="grid2 gemSocketGrid">${empty.join('')}</div>`:'')+

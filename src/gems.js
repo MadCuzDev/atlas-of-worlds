@@ -193,11 +193,36 @@ function gemCanLevel(slug, level) {
   return level < gemXpCeiling(slug);
 }
 
+// The highest level of this gem the character could actually use right now. Requirements rise with
+// the gem's own level, so any automatic level past this line would switch the skill off. XP is not
+// lost by stopping here: it is banked, and syncGemLevels() hands back the held levels the moment
+// the character can carry them. Without a character to compare against there is nothing to hold.
+function gemUsableCeiling(slug, who) {
+  const top = gemXpCeiling(slug);
+  if (!who) return top;
+  for (let level = top; level >= 1; level--) {
+    if (!gemUnmet({ kind: 'gem', slug, level }, who).length) return level;
+  }
+  return 1;
+}
+
+// A short "Level 68, 105 Int" for the row and the log, built from the same requirement cells
+// gemUnmet reads, so the reason the gem stopped and the reason it cannot be used never disagree.
+function gemRequirementBrief(need) {
+  if (!need) return '';
+  const parts = [];
+  if (need.level) parts.push('Level ' + need.level);
+  if (need.str) parts.push(need.str + ' Str');
+  if (need.dex) parts.push(need.dex + ' Dex');
+  if (need.int) parts.push(need.int + ' Int');
+  return parts.join(', ');
+}
+
 // Where a gem stands on the step it is actually on, using exactly the thresholds addGemXp uses, so
 // the screen can never promise a level the engine would not grant. The official step costs run
 // from 70 experience to well past a billion, so the panel shows the current step rather than a
 // gem's lifetime total against some other level's threshold.
-function gemXpProgress(slug, level, xp) {
+function gemXpProgress(slug, level, xp, who) {
   const data = GEM_DATA[slug];
   if (!data) return null;
   const { totals, top } = gemXpTable(slug);
@@ -205,7 +230,13 @@ function gemXpProgress(slug, level, xp) {
   if (!(at < top)) return { maxed: true, level: at, have: 0, need: 0, next: 0 };
   const from = totals[at], need = totals[at + 1] - from;
   const have = Math.max(0, Math.min(need, (xp || 0) - from));
-  return { maxed: false, level: at, next: at + 1, have, need };
+  // Held means the experience for the next level is already banked but addGemXp refused the level
+  // because the character could not use it. The row says that instead of a bar that is full and
+  // never fills. `who` is optional: without a character to compare against nothing can be held.
+  const paid = (xp || 0) >= totals[at + 1];
+  const held = paid && !!who && gemUnmet({ kind: 'gem', slug, level: at + 1 }, who).length > 0;
+  return { maxed: false, level: at, next: at + 1, have, need, held,
+    want: held ? gemRequirementBrief(gemRequirements(slug, at + 1)) : '' };
 }
 
 // The cached xp cells of the exceptional supports run past a billion, so a plain number would
@@ -222,8 +253,17 @@ function gemXpLabel(prog) {
   if (!prog) return '';
   if (prog.maxed) return 'gem level maxed';
   if (!(prog.need > 0)) return '';
+  if (prog.held) return `held at Lvl ${prog.level}${prog.want ? ` · Lvl ${prog.next} needs ${prog.want}` : ''}`;
   return `${gemXpNumber(prog.have)} / ${gemXpNumber(prog.need)} XP to Lvl ${prog.next}`;
 }
+
+// A gem that is being held says so once per character, not on every clear; the row on the Gem and
+// Stash screens carries the reason from then on. Keyed on the gem object, so it costs the save
+// nothing - there is no new field in a saved character.
+const gemHeldNotice = new WeakSet();
+// Set while syncGemLevels() pays out held levels, so a catch-up is one log line instead of one
+// line for every level the character just unlocked.
+let gemCatchingUp = false;
 
 function addGemXp(gem, amount) {
   if (!gem || gem.kind !== 'gem') return;
@@ -234,20 +274,40 @@ function addGemXp(gem, amount) {
   // The step table ends where the official listing ends, so a gem simply stops earning levels
   // there instead of running on to the last row of its listing.
   const { totals } = gemXpTable(gem.slug);
-  while (totals[gem.level + 1] !== undefined && gem.xp >= totals[gem.level + 1]) {
+  // A gem never takes a level the character cannot use. Its requirements climb with its own level,
+  // so an automatic level past gemUsableCeiling would switch the skill off - the penalty this rule
+  // exists to remove. The experience is banked, not spent, and syncGemLevels() hands the held
+  // levels back when the character grows. A gem already above the ceiling (an older save, or a
+  // respec that took the attributes away) is left exactly where it is: this only ever raises.
+  const who = gemCharacter();
+  const usable = gemUsableCeiling(gem.slug, who);
+  while (totals[gem.level + 1] !== undefined && gem.xp >= totals[gem.level + 1] && gem.level < usable) {
     gem.level++;
-    log(`Your ${data.n} gem is now level ${gem.level}.`, '✚', 'green');
+    if (!gemCatchingUp) log(`Your ${data.n} gem is now level ${gem.level}.`, '✚', 'green');
   }
   if (gem.level > data.mx) gem.level = data.mx;
-  // A gem keeps levelling even when it runs ahead of the character, exactly as in Path of
-  // Exile, and then it can no longer be used. That has to be announced: the alternative is a
-  // player watching their damage fall with nothing saying why. Only the crossing is logged,
-  // so a gem that has already outrun the character does not report every further level.
-  if (gem.level !== before) {
-    const who = gemCharacter();
-    if (who && gemUnmet(gem, who).length && !gemUnmet({ kind: 'gem', slug: gem.slug, level: before }, who).length) {
-      log(`${data.n} gem now needs ${gemUnmet(gem, who).join(', ')} to be used.`, '⚠', 'red');
-    }
+  if (gemCatchingUp) {
+    if (gem.level !== before) log(`Your ${data.n} gem catches up to level ${gem.level}.`, '✚', 'green');
+    return;
+  }
+  // Saying why it stopped is the whole point: a level that quietly refuses to rise reads as broken.
+  if (gem.level !== before && gem.level === usable && totals[gem.level + 1] !== undefined
+    && gem.xp >= totals[gem.level + 1] && !gemHeldNotice.has(gem)) {
+    gemHeldNotice.add(gem);
+    log(`${data.n} gem stops at level ${gem.level} · level ${gem.level + 1} needs `
+      + `${gemRequirementBrief(gemRequirements(gem.slug, gem.level + 1))}, which you do not have.`, '⚑', 'gold');
+  }
+}
+
+// The character just gained a level (or the attributes that come with it), so the levels a socketed
+// gem was held at became legal. They are granted in one line per gem.
+function syncGemLevels() {
+  if (!state || typeof getSocketedGems !== 'function') return;
+  gemCatchingUp = true;
+  try {
+    for (const entry of getSocketedGems()) addGemXp(entry.gem, 0);
+  } finally {
+    gemCatchingUp = false;
   }
 }
 
@@ -582,7 +642,7 @@ function gemTooltip(gem) {
   let lines = [];
   const iconData = typeof gemIcon === 'function' ? gemIcon(gem.slug) : null;
   if (iconData) lines.push(`<img src="${iconData}" alt="" style="width:32px;height:32px;image-rendering:pixelated">`);
-  lines.push(`${data.n} (Level ${gem.level})`, `Color: ${data.c}`, `XP: ${gemXpLabel(gemXpProgress(gem.slug, gem.level, gem.xp)) || 'gem level maxed'}`, `Quality: +${Math.max(0, Math.min(20, Number(gem.quality) || 0))}%`);
+  lines.push(`${data.n} (Level ${gem.level})`, `Color: ${data.c}`, `XP: ${gemXpLabel(gemXpProgress(gem.slug, gem.level, gem.xp, gemCharacter())) || 'gem level maxed'}`, `Quality: +${Math.max(0, Math.min(20, Number(gem.quality) || 0))}%`);
   const desc = gemDescription(gem.slug);
   if (desc) lines.push(desc);
   for (const col of data.cols) {

@@ -9,10 +9,33 @@ const gemsRef = readFileSync(new URL('../src/gems-reference.js', import.meta.url
 const gemsJs = readFileSync(new URL('../src/gems.js', import.meta.url), 'utf8');
 
 // Build-order contract (mirrors game.html markers; see Test 15):
+// The treeHelper is fixture code, not shipped code: this game's attributes come only from the
+// passive tree, and a gem is never levelled past what the character can use, so a fixture that
+// wants an adult character has to spend its points the way the Passive screen does.
+const treeHelper = `
+function allocateNextPassive() {
+  const t = state.passiveTree, root = passiveStartId(t);
+  const seen = new Set(t.allocated.concat([root]));
+  for (const id of t.allocated.concat([root])) {
+    for (const next of PASSIVE_NODES[id].links) {
+      if (seen.has(next) || PASSIVE_NODES[next].kind === 'start') continue;
+      const node = PASSIVE_NODES[next];
+      const choice = node.kind === 'mastery' ? (node.effects[0] || {}).id : '';
+      if (!allocatePassive(next, choice)) return true;
+    }
+  }
+  return false;
+}
+function spendPointsUntil(stopWhen) {
+  while (passivePoints() > 0 && !stopWhen()) if (!allocateNextPassive()) break;
+  return stopWhen();
+}
+`;
+
 function run(code, stored = null) {
   const storage = { value: stored, getItem() { return this.value; }, setItem(_key, value) { this.value = value; } };
   const context = vm.createContext({ assert, crypto: { randomUUID }, localStorage: storage });
-  vm.runInContext(`Math.random=()=>0.5;\n${gemsRef}\n${engine}\n${gemsJs}`, context);
+  vm.runInContext(`Math.random=()=>0.5;\n${gemsRef}\n${engine}\n${gemsJs}\n${treeHelper}`, context);
   return vm.runInContext(code, context);
 }
 
@@ -161,6 +184,9 @@ console.log('makeGem tests passed.');
 // --- Test 5: XP and leveling ---
 run(`
   state = starter('Tester','marauder',true);
+  // A level 1 character deliberately holds its gems at a low level (see the requirement-hold part
+  // of tools/test-gem-xp-pace.mjs), so this fixture - about the experience ladder - is an adult.
+  state.level = 100;
   const gem = makeGem('cleave', 1, 0);
   // PoEDB's Experience cell is the cost of the step FROM that level, so a level 1 gem is 70 away
   // from level 2 and level 2 is 308 further on.
@@ -760,7 +786,7 @@ function runSup(code, stored = null) {
   const storage = { value: stored, getItem() { return this.value; }, setItem(_key, value) { this.value = value; } };
   const context = vm.createContext({ assert, crypto: { randomUUID }, localStorage: storage });
   const supports = readFileSync(new URL('../src/gem-supports.js', import.meta.url), 'utf8');
-  vm.runInContext(`Math.random=()=>0.5;\n${gemsRef}\n${supports}\n${engine}\n${gemsJs}`, context);
+  vm.runInContext(`Math.random=()=>0.5;\n${gemsRef}\n${supports}\n${engine}\n${gemsJs}\n${treeHelper}`, context);
   return vm.runInContext(code, context);
 }
 
@@ -845,7 +871,12 @@ function runSup(code, stored = null) {
 // digits, and the cached numbers themselves must stay as the scrape found them.
 {
   const measured = JSON.parse(runSup(`(() => {
-    state = starter('Leveller','scion',true);
+    state = starter('Leveller','marauder',true);
+    // The readout and the level-up log are about the experience ladder, so this fixture is a
+    // character that can carry the levels it buys (see the requirement-hold part of
+    // tools/test-gem-xp-pace.mjs for the rule that holds a weak character's gems down).
+    state.level = 100;
+    spendPointsUntil(() => gemUsableCeiling('cleave', gemCharacter()) >= 20);
     const step2 = gemXpProgress('cleave', 1, 69);
     const step3 = gemXpProgress('cleave', 2, 377);
     const top = gemXpCeiling('cleave');

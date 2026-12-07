@@ -331,6 +331,9 @@ function allocatePassive(id,choice){
  const t=state.passiveTree;
  t.allocated.push(id);
  if(PASSIVE_NODES[id].kind==='mastery')t.masteries[id]=choice;
+ // Attributes come from this tree, and a gem is never levelled past what the character can use, so
+ // the node that pays a gem's missing Strength is also the node that releases its held levels.
+ if(typeof syncGemLevels==='function')syncGemLevels();
  return '';
 }
 function passiveRefundProblem(id){
