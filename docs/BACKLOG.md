@@ -46,13 +46,21 @@ Keystone work is still the biggest single win for build identity: of the 48, 9 a
 
 ### Atlas is the next gap of the same kind
 
-| System | Total | Before | Now |
+| System | Total | Unwired | Reachable without new content |
 |---|---|---|---|
-| Atlas nodes | 1118 | 935 carry unimplemented modifiers | unchanged |
-| Atlas modifier lines | 1112 | 1084 unimplemented | unchanged |
-| Atlas keystones / gateways | 18 / 4 | none wired beyond the 15 keys in `ATLAS_STATS` (`src/atlas-graph.js:1-16`) | unchanged |
+| Atlas nodes | 1118 (968 allocatable) | 786 carry at least one line that does nothing | 67 |
+| Atlas modifier lines | 1112 | 935 | 68 |
+| Atlas stat keys | 14 in `ATLAS_STATS` (`src/atlas-graph.js:1-16`) | 18 keystones and 4 gateways carry nothing | 2 (`mapSupply`, `mapTierUp`) |
 
-Work shape is the same three levers that closed the passive gap: enumerate the missing keys, wire the highest-traffic ones into the map-effect application, and keep the label for what genuinely has no effect in the official export.
+Re-measured 2026-12-07 by `tools/atlas-line-audit.mjs`; the previous rows of this table had the line
+and node counts swapped (935 lines, 786 nodes) and counted 15 keys. `docs/ATLAS-GAPS.md` is the
+deliverable: it splits the 935 by what wiring them would cost, and the answer is that **692 lines on
+605 nodes belong to league content this game does not run** (Expedition 59, Threads 56, Mercenary 49,
+Conquerors 47, Ritual 38, Blight 37, Abyss 36, Legion 35, and 23 more families), so the Atlas tree is
+not three levers away the way the passive tree was. The measured cheap batch is 68 lines on 67 nodes,
+58 of them `X% increased Maps found in your Maps` and `Tier 1-15 Maps found have X% chance to become
+1 tier higher` - both hooking knobs the map model already computes, and both acting on the loop that
+feeds itself, since every map tier clear pays an Atlas point and character XP.
 
 ## 4. Defined but never usable
 
