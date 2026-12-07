@@ -613,6 +613,16 @@ console.log('Gem quality tests passed.');
     const free = freeGemSockets();
     assert.ok(free.some(f => f.item.id === weapon.id && f.socket === 0), 'the empty weapon socket is offered');
 
+    // Only the gear you are wearing is offered. A starter character keeps two items in the
+    // equipment stash, both with an empty socket, so this is a real fixture and not a
+    // vacuous pass: those sockets must never appear as a placement target.
+    const stashed = state.bag.filter(i => i && i.sockets > 0 && !(i.gems || []).some(Boolean));
+    assert.ok(stashed.length >= 1, 'the fixture keeps a stashed item with an empty socket');
+    assert.ok(stashed.every(i => !free.some(f => f.item.id === i.id)),
+      'a socket on an item in the equipment stash is not offered to the gem panel');
+    assert.ok(free.every(f => Object.values(state.gear).includes(f.item)),
+      'every offered socket belongs to equipped gear');
+
     // Placing a kept gem puts the SAME gem back and empties the stash entry.
     assert.equal(socketStashGem(starterGem.id, weapon.id, 0), '');
     assert.deepEqual(state.gemStash, [], 'a socketed gem is not also in the stash');

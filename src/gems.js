@@ -540,11 +540,14 @@ function findStashGem(gemId) {
   return storedGems().find(g => g.id === gemId) || null;
 }
 
-// Every empty socket on the character and in the equipment stash, in the order the
-// gem panel lists them, so a stored gem can be placed straight into one.
+// Every empty socket on the gear the character is wearing, in the order the gem panel
+// lists them, so a stored gem can be placed straight into one. Sockets on items kept in
+// the equipment stash are deliberately not offered: a gem is socketed into what you wear.
+// socketStashGem still resolves a stashed item, so a picker rendered before an item was
+// unequipped cannot fail on an old page - the rule is what we offer, not a save gate.
 function freeGemSockets() {
   const out = [];
-  for (const item of [...Object.values(state.gear), ...state.bag]) {
+  for (const item of Object.values(state.gear)) {
     if (!item || !item.sockets || !item.colors) continue;
     for (let i = 0; i < item.sockets; i++) if (!item.gems?.[i]) out.push({ item, socket: i });
   }

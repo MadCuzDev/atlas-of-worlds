@@ -5385,7 +5385,7 @@ function gemPanelBody(){
  return `<div class="gemList">${rows||'<p class="notice">No gems socketed yet. Use a socket below to choose any of the '+Object.keys(GEM_DATA).length+' PoEDB skill gems.</p>'}</div>`+
   (empty.length?`<div class="grid2 gemSocketGrid">${empty.join('')}</div>`:'')+
   (kept?`<h3 class="sectionTitle">Gem Stash</h3><div class="gemList">${kept}</div>`:'')+
-    '<p class="notice">The active gem powers your damage. Any gem fits any socket colour · the colour is only a hint about the stats a gem wants. A gem whose requirements you do not meet stays socketed but does nothing until you grow into it. Gems gain XP from runs. Spend a Gemcutter\'s Prism on a socketed gem to improve its quality up to +20% - the quality lines under each gem are what that changes. Removing a gem keeps it in the gem stash below, where it waits for a free socket and can gain quality there too.</p>'+
+    '<p class="notice">The active gem powers your damage. Any gem fits any socket colour · the colour is only a hint about the stats a gem wants. Gems are socketed into the gear you are wearing - a socket on an item kept in the Stash is not offered. A gem whose requirements you do not meet stays socketed but does nothing until you grow into it. Gems gain XP from runs. Spend a Gemcutter\'s Prism on a socketed gem to improve its quality up to +20% - the quality lines under each gem are what that changes. Removing a gem keeps it in the gem stash below, where it waits for a free socket on your equipped gear and can gain quality there too.</p>'+
   `<p class="notice">Legacy stance skills (kept for save compatibility):</p><div class="grid2">${Object.entries(SKILLS).map(([k,[name,desc]])=>`<button type="button" class="stageBtn ${k===state.skills?'active':''}" data-action="skill" data-value="${k}" aria-pressed="${k===state.skills}"><span><strong>${name}</strong><small>${desc}</small></span></button>`).join('')}</div>`;
 }
 function gemPickerDialog(){
@@ -6334,11 +6334,14 @@ function findStashGem(gemId) {
   return storedGems().find(g => g.id === gemId) || null;
 }
 
-// Every empty socket on the character and in the equipment stash, in the order the
-// gem panel lists them, so a stored gem can be placed straight into one.
+// Every empty socket on the gear the character is wearing, in the order the gem panel
+// lists them, so a stored gem can be placed straight into one. Sockets on items kept in
+// the equipment stash are deliberately not offered: a gem is socketed into what you wear.
+// socketStashGem still resolves a stashed item, so a picker rendered before an item was
+// unequipped cannot fail on an old page - the rule is what we offer, not a save gate.
 function freeGemSockets() {
   const out = [];
-  for (const item of [...Object.values(state.gear), ...state.bag]) {
+  for (const item of Object.values(state.gear)) {
     if (!item || !item.sockets || !item.colors) continue;
     for (let i = 0; i < item.sockets; i++) if (!item.gems?.[i]) out.push({ item, socket: i });
   }
