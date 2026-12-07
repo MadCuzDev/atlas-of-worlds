@@ -12,7 +12,7 @@ import vm from 'node:vm';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const code = ['passive-reference', 'passive-tree', 'atlas-tree', 'atlas-art', 'atlas-graph',
-  'passives', 'campaign', 'engine', 'gems-reference', 'gems']
+  'passives', 'campaign', 'weapon-bases', 'engine', 'gems-reference', 'gems']
   .map(name => readFileSync(path.join(root, 'src', name + '.js'), 'utf8')).join('\n');
 const storage = { value: null, getItem() { return this.value; }, setItem(_key, value) { this.value = value; } };
 const context = vm.createContext({ assert, crypto: { randomUUID }, localStorage: storage });
@@ -506,6 +506,95 @@ const results = vm.runInContext(`
   report.labels = Object.values(PASSIVE_NODES).every(n => {
    try { passiveDescriptions(n.stats || {}); return true; } catch { return false; }
   }) && passiveDescriptions(conversionSource.effect.stats).join(' | ');
+
+  // 11. A weapon class changes the character. Every weapon-type wording in the official tree names
+  // the class it pays ("with Claws", "while wielding a Staff"), and the only thing that decides
+  // whether the model pays it is the base the weapon wears. Each arm below is the same character,
+  // the same gem and the same tree with one node added; only the base differs, so an inert arm
+  // that does not move one bit is the proof that the word is a condition, not decoration.
+  const wearBase = name => {
+   const index = WEAPON_BASES.findIndex(base => base.name === name);
+   assert.ok(index >= 0, 'the shipped base table must carry ' + name + ' for this proof');
+   setBase(state.gear.weapon, index);
+   return WEAPON_BASES[index];
+  };
+  const soloNode = key => {
+   const node = Object.values(PASSIVE_NODES).find(n => Object.hasOwn(n.stats || {}, key) &&
+    Object.keys(n.stats).length === 1);
+   assert.ok(node, 'no single-wording source node for ' + key);
+   return node;
+  };
+  const weaponArms = (key, gem, metric, paid, inert, named) => {
+   const node = soloNode(key);
+   const pairs = Array.isArray(node.stats[key]);
+   const value = pairs ? node.stats[key][0][1] : node.stats[key];
+   const words = named || (pairs ? node.stats[key].map(pair => pair[0]) : []);
+   const arm = name => {
+    const index = WEAPON_BASES.findIndex(base => base.name === name);
+    const base = wearBase(name);
+    equipGem(gem);
+    const off = build(gear, tree()), on = build(gear, tree([node.id]));
+    return { name, cls: base.cls, level: base.level, crit: base.crit,
+     words: [...weaponWords(index)], metric, off: off[metric], on: on[metric] };
+   };
+   return { key, node: node.name, line: node.text.join(' / '), value, words, gem,
+    paid: arm(paid), inert: arm(inert) };
+  };
+  report.weapon = [
+   // Physical Damage with Maces or Sceptres: one line, two classes, and a Sword pays neither.
+   weaponArms('weaponPhys', 'cleave', 'dps', 'Driftwood Club', 'Corroded Blade'),
+   weaponArms('weaponPhys', 'cleave', 'dps', 'Driftwood Sceptre', 'Corroded Blade'),
+   // Attack Speed, crit chance and crit multiplier, each with its own family word.
+   weaponArms('weaponSpeed', 'cleave', 'speed', 'Nailed Fist', 'Corroded Blade'),
+   weaponArms('weaponCrit', 'cleave', 'crit', 'Nailed Fist', 'Corroded Blade'),
+   weaponArms('weaponMulti', 'cleave', 'critMulti', 'Glass Shank', 'Corroded Blade'),
+   // "with Two Handed Melee Weapons" is a hand word: a two-handed base pays it, a one-handed one
+   // does not, whatever family they both belong to.
+   weaponArms('weaponAccuracy', 'cleave', 'accuracy', 'Corroded Blade', 'Glass Shank'),
+   // "<Family> Attacks deal ... with Hits and Ailments" is an attack wording by its own subject.
+   weaponArms('weaponHits', 'cleave', 'dps', 'Nailed Fist', 'Short Bow'),
+   // The wider "while wielding" forms, which reach spells: a Warstaff is a Staff to nobody, the
+   // game keeps those classes apart, so it is the inert arm for both Staff wordings.
+   weaponArms('wieldSpell', 'fireball', 'dps', 'Gnarled Branch', 'Iron Staff'),
+   weaponArms('wieldCrit', 'fireball', 'crit', 'Gnarled Branch', 'Iron Staff'),
+   weaponArms('wieldDamage', 'fireball', 'dps', 'Carved Wand', 'Corroded Blade'),
+   // Elemental Damage with Staves lands on the element the wording names and on the class it names.
+   weaponArms('weaponElemental', 'fireball', 'dps', 'Gnarled Branch', 'Iron Staff'),
+   // The older melee-only keys must stop paying a Bow, which is not a melee weapon at all.
+   weaponArms('meleeDamageAll', 'cleave', 'dps', 'Corroded Blade', 'Short Bow'),
+   weaponArms('meleeMulti', 'cleave', 'critMulti', 'Corroded Blade', 'Short Bow')
+  ];
+  // The base's own numbers are the other half of the class change: the shipped table's attacks per
+  // second and Critical Strike Chance drive the sheet, and the four bases an old save already holds
+  // keep the numbers the model used before any of this existed.
+  report.weaponBase = ['Corroded Blade', 'Longsword', 'Bastard Sword', 'Vaal Greatsword',
+   'Nailed Fist', 'Short Bow', 'Gnarled Branch'].map(name => {
+   const base = wearBase(name);
+   equipGem('cleave');
+   const built = build(gear, tree());
+   return { name, cls: base.cls, aps: base.aps, crit: base.crit, damage: base.dmg,
+    speed: built.speed, critChance: built.crit, dps: built.dps };
+  });
+  // A drop may only draw from bases it can actually put in a character's hands: the Royale
+  // duplicates and the Energy Blades (no physical damage to swing) stay out of the pool.
+  report.weaponDrop = { total: WEAPON_BASES.length, pool: WEAPON_DROP.length,
+   excluded: WEAPON_BASES.map((base, index) => ({ base, index }))
+    .filter(entry => !WEAPON_DROP.includes(entry.index)).map(entry => entry.base.cls + ' / ' + entry.base.name),
+   // Required Level is the drop gate, so a drop at a level can only wear a base that level reaches,
+   // and the table is wide enough that a high-level drop really sees many classes. The band the
+   // engine narrows the pick by is spelled out here rather than sampled, because this gate pins
+   // Math.random and a sample of one proves nothing about a pool.
+   at: [1, 10, 30, 70].map(level => {
+    const reached = WEAPON_DROP.filter(index => WEAPON_BASES[index].level <= level);
+    const near = reached.filter(index => WEAPON_BASES[index].level > level - WEAPON_LEVEL_BAND);
+    const eligible = (near.length ? near : reached).map(index => WEAPON_BASES[index]);
+    const rolled = weaponBaseIndex(level);
+    return { level, classes: new Set(eligible.map(base => base.cls)).size, names: eligible.length,
+     low: Math.min(...eligible.map(base => base.level)),
+     high: Math.max(...eligible.map(base => base.level)),
+     rolled: { name: WEAPON_BASES[rolled].name, level: WEAPON_BASES[rolled].level,
+      inPool: WEAPON_DROP.includes(rolled), reached: WEAPON_BASES[rolled].level <= level } };
+   }) };
 
   report.sources = used;
   report.gemLevels = gemLevels;

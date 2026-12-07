@@ -71,10 +71,7 @@ const rules = [
   [/^(\d+)% increased Damage$/, 'globalDamage'],
   [/^(\d+)% increased Global Damage$/, 'globalDamage'],
   [/^(\d+)% increased Melee Physical Damage$/, 'meleeDamage'],
-  [/^(\d+)% increased Physical Damage with Two Handed Melee Weapons$/, 'twoHandPhys'],
-  [/^Attacks with Two Handed Melee Weapons deal (\d+)% increased Damage with Hits and Ailments$/, 'twoHandHit'],
   [/^(\d+)% increased Attack Speed$/, 'speed'],
-  [/^(\d+)% increased Attack Speed with Two Handed Melee Weapons$/, 'twoHandSpeed'],
   [/^(\d+)% increased Critical Strike Chance$/, 'crit'],
   [/^(\d+)% increased Global Critical Strike Chance$/, 'crit'],
   [/^\+(\d+)% to (?:Global )?Critical Strike Multiplier$/, 'multi'],
@@ -201,6 +198,34 @@ const rules = [
   [/^(\d+)% increased Critical Strike Chance with Bows$/, 'bowCrit'],
   [/^\+(\d+)% to Critical Strike Multiplier with Bows$/, 'bowMulti'],
   [/^(\d+)% increased Accuracy Rating with Bows$/, 'bowAccuracy'],
+  // Weapon-type wordings - "with Swords", "Mace or Sceptre Attacks deal...", "while wielding a
+  // Staff". They are keyed by WHAT the character holds, so they join the one mechanism this build
+  // already uses for a value that carries its own condition: the stat is stored as a list of
+  // [word, number] pairs (like conversion stores its triples) and build() sums only the pairs whose
+  // word the equipped weapon's base satisfies. A Bow base therefore never pays a "with Swords"
+  // bonus and a one-handed base never pays a "with Two Handed Melee Weapons" one.
+  // The words below are exactly the ones the shipped export uses, measured with
+  // tools/test-weapon-bases.mjs, which also fails if a pair names a word no shipped base can hold.
+  // The Bows wordings that already have their own keys above are deliberately not repeated here.
+  [/^(\d+)% increased Physical Damage with (Bows|Axes|Claws|Daggers|Wands|Swords|Maces or Sceptres|Staves|One Handed Melee Weapons|Two Handed Melee Weapons)$/, 'weaponPhys'],
+  [/^(\d+)% increased Attack Speed with (Axes|Claws|Daggers|Wands|Swords|Maces or Sceptres|Staves|One Handed Melee Weapons|Two Handed Melee Weapons)$/, 'weaponSpeed'],
+  [/^(\d+)% increased Critical Strike Chance with (Axes|Claws|Daggers|Wands|Swords|Staves|Maces or Sceptres|Two Handed Melee Weapons)$/, 'weaponCrit'],
+  [/^([-+]?\d+)% to Critical Strike Multiplier with (Axes|Claws|Daggers|Wands|Swords|Staves|Maces or Sceptres|Two Handed Melee Weapons)$/, 'weaponMulti'],
+  [/^(\d+)% increased Accuracy Rating with (Axes|Claws|Daggers|Wands|Swords|Staves|Maces or Sceptres|One Handed Melee Weapons|Two Handed Melee Weapons)$/, 'weaponAccuracy'],
+  [/^(\d+)% increased Elemental Damage with (Wands|Staves|Maces or Sceptres)$/, 'weaponElemental'],
+  // "<Family> Attacks deal N% increased Damage with Hits and Ailments" lands on the attack-wide
+  // increase, the way the two-handed wording always has here: the model has no Ailment stream, so
+  // the Hits half is what it can pay. The same wording WITHOUT the Hits half ("...deal N%
+  // increased Damage with Ailments") stays unmapped on purpose - crediting it to hits would
+  // invent damage of a type the model never deals.
+  [/^(Claw|Dagger|Wand|Sword|Axe|Staff|Mace or Sceptre) Attacks deal (\d+)% increased Damage with Hits and Ailments$/, 'weaponHits'],
+  [/^Attacks with (One Handed Melee Weapons|Two Handed Melee Weapons) deal (\d+)% increased Damage with Hits and Ailments$/, 'weaponHits'],
+  // "while wielding a <type>" is the wider form: it also covers spells and defences, so it gets its
+  // own keys rather than hiding behind the attack-only ones.
+  [/^(\d+)% increased Spell Damage while wielding a Staff$/, 'wieldSpell'],
+  [/^(\d+)% increased Critical Strike Chance while wielding a Staff$/, 'wieldCrit'],
+  [/^([-+]?\d+)% to Critical Strike Multiplier while wielding a Staff$/, 'wieldMulti'],
+  [/^(\d+)% increased Damage while wielding a Wand$/, 'wieldDamage'],
   // Damage over Time wordings land on the perSecond half of the typed buckets, where each gem's
   // own sustained damage sits; the per-hit half never sees them. Multipliers scoped to an
   // ailment, a Charge or another untracked condition ("for Poison", "per Frenzy Power Charge")
@@ -222,6 +247,29 @@ const rules = [
   [/^Mark Skills have (\d+)% increased Cast Speed$/, 'markCastSpeed'],
   [/^(\d+)% increased Cast Speed with Brand Skills$/, 'brandCastSpeed']
 ];
+// The keys whose value is a list of [weapon word, number] pairs rather than a plain number, and the
+// one place that turns poedb/GGG phrasing ("Staves", "Maces or Sceptres") into the canonical word
+// src/engine.js matches a held base against. An unmapped word throws: a wording in a future export
+// that names a weapon class this build cannot hold has to be noticed, not silently ignored.
+const weaponWordKeys = ['weaponPhys', 'weaponSpeed', 'weaponCrit', 'weaponMulti', 'weaponAccuracy',
+  'weaponElemental', 'weaponHits', 'wieldSpell', 'wieldCrit', 'wieldMulti', 'wieldDamage'];
+// The "while wielding a <type>" rules spell the type out in the pattern, so their word is known
+// here instead of captured from the text.
+const weaponWordFixed = { wieldSpell: 'Staff', wieldCrit: 'Staff', wieldMulti: 'Staff',
+  wieldDamage: 'Wand' };
+const WEAPON_WORD_NAMES = {
+  Bows: 'Bow', Axes: 'Axe', Claws: 'Claw', Daggers: 'Dagger', Wands: 'Wand', Swords: 'Sword',
+  Maces: 'Mace', Staves: 'Staff', Claw: 'Claw', Dagger: 'Dagger', Wand: 'Wand', Sword: 'Sword',
+  Axe: 'Axe', Staff: 'Staff',
+  'Maces or Sceptres': ['Mace', 'Sceptre'], 'Mace or Sceptre': ['Mace', 'Sceptre'],
+  'One Handed Melee Weapons': 'One Handed Melee Weapon',
+  'Two Handed Melee Weapons': 'Two Handed Melee Weapon'
+};
+function weaponWordsOf(word) {
+  const name = WEAPON_WORD_NAMES[word];
+  if (!name) throw new Error('weapon wording names an unmapped weapon class: ' + word);
+  return Array.isArray(name) ? name : [name];
+}
 function simulatorStats(lines) {
   const stats = {};
   // One flag per stat line: 1 when a rule implements it, 0 when the line does nothing to the
@@ -261,6 +309,15 @@ function simulatorStats(lines) {
         // "with Attack Skills" keeps its own suffix so the engine can gate it on the gem type
         // as well as the element.
         stats[first.toLowerCase() + (key === 'typedDot' ? 'Dot' : 'AttackDot')] = Number(value);
+      } else if (weaponWordKeys.includes(key)) {
+        // A weapon-type wording carries the word it names, so one key holds a list of
+        // [word, number] pairs and build() only pays the pairs the held base satisfies.
+        // The "<Family> Attacks deal" form names its word first, every other form names it last,
+        // so the capture order is decided by which half is a number - "+25" counts, "Claws" does
+        // not, and the sign of a penalty has to survive the trip.
+        const [word, amount] = weaponWordFixed[key] ? [weaponWordFixed[key], value] :
+         (/^[-+]?\d/.test(value) ? [first, value] : [value, first]);
+        stats[key] = (stats[key] || []).concat(weaponWordsOf(word).map(name => [name, Number(amount)]));
       } else {
         stats[key] = value === undefined ? 1 : Number(value);
       }

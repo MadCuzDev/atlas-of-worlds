@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
-const files = ['passive-reference', 'passive-tree', 'atlas-tree', 'atlas-art', 'atlas-graph', 'passives', 'campaign', 'engine'];
+const files = ['passive-reference', 'passive-tree', 'atlas-tree', 'atlas-art', 'atlas-graph', 'passives', 'campaign', 'weapon-bases', 'engine'];
 const engine = files.map(name => readFileSync(new URL(`../src/${name}.js`, import.meta.url), 'utf8')).join('\n');
 const gemsRef = readFileSync(new URL('../src/gems-reference.js', import.meta.url), 'utf8');
 const gemsJs = readFileSync(new URL('../src/gems.js', import.meta.url), 'utf8');

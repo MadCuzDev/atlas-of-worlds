@@ -24,6 +24,10 @@
     {
       "id": "support-quality",
       "oneLine": "support quality moves a number on only 4 of 261 supports; 16 of 270 lines name a channel, 10 of those sit on supports the engine refuses, and the other 254 lines have no channel and are labelled shown-only"
+    },
+    {
+      "id": "weapon-implicits",
+      "oneLine": "of 308 weapon base implicit lines the build reads the 39 accuracy ones (17 flat, 22 increased, pinned apart); 269 are stored and unpplied because build() never reads an equipped item's modifier lines (docs/BACKLOG.md 4)"
     }
   ]
 }

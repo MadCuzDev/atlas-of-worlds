@@ -28,7 +28,7 @@ const context = vm.createContext({
 // so the order here is the order the browser runs.
 for (const file of ['passive-reference.js', 'passive-tree.js', 'passive-art.js', 'atlas-tree.js',
   'atlas-art.js', 'gems-art.js', 'gem-descs.js', 'gem-quality.js', 'gem-supports.js',
-  'atlas-graph.js', 'passives.js', 'campaign.js', 'gems-reference.js', 'engine.js', 'gems.js']) {
+  'atlas-graph.js', 'passives.js', 'campaign.js', 'gems-reference.js', 'weapon-bases.js', 'engine.js', 'gems.js']) {
   vm.runInContext(readFileSync(path.join(ROOT, 'src', file), 'utf8'), context, { filename: file });
 }
 
@@ -172,7 +172,7 @@ const page = vm.createContext({
 // standing in as an empty map.
 const SHIPPED = ['passive-reference', 'passive-tree', 'passive-art', 'atlas-tree', 'atlas-art',
   'gems-art', 'gem-descs', 'gem-quality', 'gem-supports', 'atlas-graph', 'passives', 'campaign',
-  'campaign-ui', 'gems-reference', 'engine', 'passive-ui', 'atlas-ui', 'pob-import', 'ui', 'gems', 'codex'];
+  'campaign-ui', 'gems-reference', 'weapon-bases', 'engine', 'passive-ui', 'atlas-ui', 'pob-import', 'ui', 'gems', 'codex'];
 vm.runInContext(`const TREE_IMAGES={};\n${SHIPPED.map(f => readFileSync(path.join(ROOT, 'src', f + '.js'), 'utf8')).join('\n')}`, page);
 
 const panel = vm.runInContext(`(() => {

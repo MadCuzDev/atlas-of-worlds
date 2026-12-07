@@ -15,6 +15,8 @@
 // power. The four rows are pinned against the engine's own tables, in slot order.
 import { readFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
 
@@ -132,7 +134,7 @@ for (const group of data.classes)
 const read = file => readFileSync(new URL(`src/${file}.js`, ROOT), 'utf8');
 const sources = ['passive-reference', 'passive-tree', 'passive-art', 'atlas-tree', 'atlas-art',
   'gems-art', 'gem-descs', 'gem-quality', 'gem-supports', 'atlas-graph', 'passives', 'campaign',
-  'gems-reference', 'engine'];
+  'gems-reference', 'weapon-bases', 'engine'];
 const context = vm.createContext({
   console, Math, JSON, Date, Number, Object, Array, Set, Map, String, Boolean, parseInt, parseFloat,
   isNaN, isFinite, RegExp, Error, Promise, setTimeout: () => 0, crypto: { randomUUID },
@@ -144,24 +146,155 @@ try {
   console.error('engine does not load in a vm:', String(error).slice(0, 300));
   process.exit(1);
 }
-const engine = vm.runInContext('({ names: SLOT.weapon[2], bases: BASES.weapon, cls: BASE_CLASS })', context);
-const twoHand = byClass.get('Two Hand Swords');
-engine.names.forEach((name, index) => {
-  const row = twoHand.bases.find(base => base.name === name);
-  const shipped = engine.bases[index];
-  if (!row) {
-    fail(`"${name}" (weapon base index ${index}, what old saves point at) is not in the official table`);
-    return;
-  }
-  if (row.family !== undefined && row.dmg && shipped.physical &&
-    (row.dmg[0] !== shipped.physical[0] || row.dmg[1] !== shipped.physical[1]))
-    fail(`${name}: engine physical ${shipped.physical.join('-')} != official ${row.dmg.join('-')}`);
-  if (shipped.aps !== row.aps) fail(`${name}: engine aps ${shipped.aps} != official ${row.aps}`);
-  if (shipped.level !== row.level) fail(`${name}: engine level ${shipped.level} != official required level ${row.level}`);
-  const groupFamily = twoHand.family;
-  if (engine.cls.weapon !== groupFamily)
-    fail(`${name}: BASE_CLASS.weapon is "${engine.cls.weapon}" but the table calls it a ${groupFamily}`);
+const engine = vm.runInContext(`({
+  names: SLOT.weapon[2], bases: BASES.weapon,
+  // baseClass() is the only class reader now: armour has one class per slot, a weapon carries its
+  // family word on its own row.
+  cls: SLOT.weapon[2].map((_, i) => baseClass('weapon', i)),
+  hands: SLOT.weapon[2].map((_, i) => baseHand('weapon', i)),
+  words: WEAPON_BASES.map((_, i) => [...weaponWords(i)].sort()),
+  drop: WEAPON_DROP, band: WEAPON_LEVEL_BAND,
+  requires: index => weaponRequires(index)
+})`, context);
+const table = data.classes.flatMap(group => group.bases);
+const byId = new Map(data.classes.flatMap(group => group.bases.map(card =>
+  [group.poedbClass + '/' + card.id, [group, card]])));
+// The weapon-type words a class answers, written out here from the official rules rather than read
+// from the engine, so a typo in src/engine.js has nowhere to hide:
+// - the class word is the word the game's own lines use: poedb's "Thrusting One Hand Swords" cards
+//   are still "Swords" in a passive line, and a "Warstaves" card is a "Warstaff", never a "Staff";
+// - the hand word is on every melee class, and a Bow is not a melee weapon at all.
+const CLASS_WORD = {
+  'Claws': 'Claw', 'Daggers': 'Dagger', 'Rune Daggers': 'Dagger', 'Wands': 'Wand',
+  'One Hand Swords': 'Sword', 'Thrusting One Hand Swords': 'Sword', 'Two Hand Swords': 'Sword',
+  'One Hand Axes': 'Axe', 'Two Hand Axes': 'Axe', 'One Hand Maces': 'Mace', 'Two Hand Maces': 'Mace',
+  'Sceptres': 'Sceptre', 'Bows': 'Bow', 'Staves': 'Staff', 'Warstaves': 'Warstaff',
+  'Fishing Rods': 'Fishing Rod',
+};
+const expectedWords = group => {
+  const words = [CLASS_WORD[group.poedbClass]];
+  if (group.family !== 'Bow')
+    words.push(group.hand === 'two' ? 'Two Handed Melee Weapon' : 'One Handed Melee Weapon');
+  return words.sort();
+};
+// The accuracy a card states, in the wording it actually uses. "+N to Accuracy Rating" is a flat
+// rating and "N% increased Global Accuracy Rating" is a multiplier: they are different stats, and the
+// engine reads each as the stat it names.
+const cardFlat = card => {
+  const line = (card.implicits || []).find(text => /^\+\d+ to Accuracy Rating$/.test(text));
+  return line ? Number(/\d+/.exec(line)[0]) : 0;
+};
+const cardPct = card => {
+  const line = (card.implicits || []).find(text => /^\d+% increased Global Accuracy Rating$/.test(text));
+  return line ? Number(/\d+/.exec(line)[0]) : 0;
+};
+// The shipped table row by row, read out of the same engine the browser loads.
+const shipped = vm.runInContext('WEAPON_BASES.map(base => ({ name: base.name, id: base.id, cls: base.cls, ' +
+  'family: base.family, hand: base.hand, dmg: base.dmg, crit: base.crit, aps: base.aps, ' +
+  'range: base.range, level: base.level, str: base.str, dex: base.dex, int: base.int, ' +
+  'implicits: base.implicits, flags: base.flags }))', context);
+// The four rows an old save points at, pinned by index and in order: a save holds the index, so the
+// table's first four rows are part of the save format.
+const LEGACY = ['Corroded Blade', 'Longsword', 'Bastard Sword', 'Vaal Greatsword'];
+// Values come out of a vm context, so lists are compared as joined strings: a cross-realm Array is
+// never deepEqual to a local one.
+assert.equal(shipped.slice(0, 4).map(row => row.name).join(','), LEGACY.join(','),
+  'weapon base indexes 0-3 are the bases existing saves hold, and they must stay first and in order');
+assert.equal(shipped.length, table.length, `src/weapon-bases.js carries ${shipped.length} rows, the pinned table ${table.length}`);
+// The pinned row for a shipped row, matched on page id AND class: the two Energy Blade cards share an
+// id under two classes, so the id alone is not a key.
+const officialRow = row => byId.get(row.cls + '/' + row.id);
+shipped.forEach((row, index) => {
+  const name = row.cls + ' / ' + row.name, base = engine.bases[index], pinned = officialRow(row);
+  if (!pinned) { fail(`${name}: shipped row has no matching row in tools/data/weapon-bases.json`); return; }
+  const [group, card] = pinned;
+  for (const field of ['dmg', 'crit', 'aps', 'range', 'level', 'str', 'dex', 'int', 'flags', 'implicits'])
+    if (JSON.stringify(row[field]) !== JSON.stringify(card[field]))
+      fail(`${name}: shipped ${field} ${JSON.stringify(row[field])} != pinned ${JSON.stringify(card[field])}`);
+  if (row.family !== group.family || row.hand !== group.hand)
+    fail(`${name}: shipped family/hand ${row.family}/${row.hand} != the class group's ${group.family}/${group.hand}`);
+  // And the engine's own view of the same row.
+  if (JSON.stringify(base.physical) !== JSON.stringify(card.dmg))
+    fail(`${name}: engine physical ${JSON.stringify(base.physical)} != official ${JSON.stringify(card.dmg)}`);
+  if (base.aps !== card.aps) fail(`${name}: engine aps ${base.aps} != official ${card.aps}`);
+  if (base.crit !== card.crit) fail(`${name}: engine crit ${base.crit} != official ${card.crit}`);
+  if (base.range !== card.range) fail(`${name}: engine range ${base.range} != official ${card.range}`);
+  if (base.level !== card.level) fail(`${name}: engine level ${base.level} != official required level ${card.level}`);
+  if (engine.cls[index] !== group.family)
+    fail(`${name}: baseClass says "${engine.cls[index]}" but the table calls it a ${group.family}`);
+  if (engine.hands[index] !== group.hand)
+    fail(`${name}: baseHand says "${engine.hands[index]}" but the class group prints ${group.hand} handed`);
+  const wanted = expectedWords(group);
+  if (engine.words[index].join('+') !== wanted.join('+'))
+    fail(`${name}: answers ${engine.words[index].join('+')}, the official rule says ${wanted.join('+')}`);
+  // The accuracy the engine adds has to be the accuracy the card states, in the same wording. The
+  // four bases old saves hold are checked here like any other row: their old flat numbers 40 / 60 /
+  // 90 / 470 came from before the official table existed, and the cards say 40% increased, +60,
+  // 60% increased and +470, so the made-up 90 is gone and two of them moved to the multiplier.
+  if (base.accuracy !== cardFlat(card))
+    fail(`${name}: the engine adds ${base.accuracy} flat accuracy, the card states "${(card.implicits || []).find(t => /^\+\d+ to Accuracy Rating$/.test(t)) || 'no flat accuracy line'}"`);
+  if (base.accuracyPct !== cardPct(card))
+    fail(`${name}: the engine multiplies accuracy by ${base.accuracyPct}%, the card states "${(card.implicits || []).find(t => /^\d+% increased Global Accuracy Rating$/.test(t)) || 'no increased accuracy line'}"`);
+  if (index < 4 && base.crit !== 5)
+    fail(`${name}: the legacy bases carried a flat 5% base crit before the table existed, engine says ${base.crit}`);
+  if (index < 4 && group.hand !== 'two')
+    fail(`${name}: a legacy base is now read as ${group.hand} handed`);
+  // The printed requirement line, against the requirement the card itself states. poedb writes the
+  // level clause only above level 1 - fourteen tier-one cards print "Requires 9 Dex, 6 Int" with no
+  // level at all - so the game says "Requires Level 1" for those, and that rule is asserted here.
+  const printed = engine.requires(index).replace(/\s+/g, ' ');
+  const cardReq = (card.reqText || '').replace(/\s+/g, ' ').trim();
+  const expected = cardReq
+    ? (/Requires Level /.test(cardReq) ? cardReq
+      : `Requires Level ${card.level}, ${cardReq.replace(/^Requires /, '')}`)
+    : `Requires Level ${card.level}`;
+  if (printed !== expected)
+    fail(`${name}: the game prints "${printed}" but the card states "${cardReq || 'no requirements'}"`);
+  if (card.level !== 1 && !/Requires Level /.test(cardReq))
+    fail(`${name}: a base needing level ${card.level} prints no level clause, so the drop gate has nothing to read`);
 });
+// Every word the tree stores on a weapon-type stat has to be a word some base answers, or the line
+// is dead text the player can see on a node and the model will never pay.
+const wordKeys = ['weaponPhys', 'weaponSpeed', 'weaponCrit', 'weaponMulti', 'weaponAccuracy',
+  'weaponElemental', 'weaponHits', 'wieldSpell', 'wieldCrit', 'wieldMulti', 'wieldDamage'];
+const treeWords = new Set(vm.runInContext(`Object.values(PASSIVE_NODES)
+  .flatMap(node => Object.entries(node.stats || {})
+   .filter(([key]) => ${JSON.stringify(wordKeys)}.includes(key))
+   .flatMap(([key, value]) => Array.isArray(value) ? value.map(pair => pair[0]) : []))`, context));
+const answerable = new Set(vm.runInContext('WEAPON_BASES.flatMap((_, i) => [...weaponWords(i)])', context));
+for (const word of treeWords)
+  if (!answerable.has(word)) fail(`the passive tree pays "${word}" and no shipped weapon base answers that word`);
+if (treeWords.size < 11) fail(`the tree only carries ${treeWords.size} weapon words, expected the 11 official ones`);
+
+// The drop pool is the table minus the rows that cannot be handed out: the Royale duplicates would
+// shadow a base of the same name, and the Energy Blades have no damage to swing.
+const pool = data.classes.reduce((n, g) => n + g.bases.filter((b) => !b.flags.includes('variant') && !b.flags.includes('noDamage')).length, 0);
+if (pool < 340) fail(`the drop pool is only ${pool} bases, floor is 340`);
+const expectedPool = shipped.map((base, index) => ({ base, index }))
+  .filter(({ base }) => !base.flags.includes('variant') && base.dmg).map(({ index }) => index);
+if (JSON.stringify(engine.drop) !== JSON.stringify(expectedPool))
+  fail(`WEAPON_DROP holds ${engine.drop.length} indexes, expected the ${expectedPool.length} droppable rows`);
+// Required Level is the drop gate, so no level may roll a base it has not reached. Above the
+// highest printed requirement the band is empty by definition and the engine falls back to the whole
+// reached pool, which is what the band-empty branch is for, so the band is only asserted where it
+// holds bases. Math.random is pinned in this context, so each level has one roll to check.
+for (let level = 1; level <= 96; level++) {
+  const index = vm.runInContext('weaponBaseIndex(' + level + ')', context);
+  const rolled = shipped[index];
+  const reached = expectedPool.filter(i => shipped[i].level <= level);
+  const inBand = reached.filter(i => shipped[i].level > level - engine.band);
+  if (!engine.drop.includes(index)) fail(`a level ${level} drop rolled base ${index}, which is not in the pool`);
+  if (rolled.level > level) fail(`a level ${level} drop rolled "${rolled.name}" needing level ${rolled.level}`);
+  if (inBand.length && rolled.level < level - engine.band)
+    fail(`a level ${level} drop reached below the ${engine.band}-level band at "${rolled.name}"`);
+  if (!reached.length) fail(`a level ${level} drop has no base it could wear`);
+}
+// The shipped table is the emitter's output, byte for byte: a row hand-pasted into src/weapon-bases.js
+// is the failure mode this project has already been burned by.
+const checked = spawnSync(process.execPath, [fileURLToPath(new URL('tools/emit-weapon-table.mjs', ROOT)), '--check'],
+  { encoding: 'utf8' });
+if (checked.status !== 0) fail('src/weapon-bases.js is not what tools/emit-weapon-table.mjs emits: ' +
+  (checked.stdout + checked.stderr).trim().split('\n').slice(-3).join(' | '));
 
 if (problems.length) {
   console.error(`weapon base table: ${problems.length} problems`);
@@ -171,13 +304,9 @@ if (problems.length) {
 
 const families = {};
 for (const group of data.classes) families[group.family] = (families[group.family] || 0) + group.count;
-// The drop pool: the Royale variant rows would shadow an ordinary base of the same name, and the
-// Energy Blade bases have no damage to model, so both stay out of what can drop. Everything else,
-// including the Heist-only bases, is in.
-const pool = data.classes.reduce((n, g) => n + g.bases.filter((b) => !b.flags.includes('variant') && !b.flags.includes('noDamage')).length, 0);
-if (pool < 340) fail(`the drop pool is only ${pool} bases, floor is 340`);
 console.log(`weapon bases: ${data.total} over ${data.classes.length} classes, ${Object.keys(families).length} families ${JSON.stringify(families)}`);
-console.log(`  drop pool: ${pool} of ${data.total} rows (out: ${flags.variant || 0} repeated-name variants, ${flags.noDamage || 0} with no damage)`);
+console.log(`  drop pool: ${pool} of ${data.total} rows (out: ${flags.variant || 0} repeated-name variants, ${flags.noDamage || 0} with no damage), band ${engine.band} levels`);
 console.log(`  kept-and-flagged: ${JSON.stringify(flags)}`);
 console.log(`  floors: ${EXPECTED.map(([name, , , floor]) => `${name} ${byClass.get(name).count}/${floor}`).join(', ')}`);
-console.log(`  seam: the ${engine.names.length} bases old saves point at (${engine.names.join(', ')}) match the official table and still read as ${engine.cls.weapon}`);
+console.log(`  words: the tree pays ${treeWords.size} weapon words, ${answerable.size} are answerable by ${shipped.length} bases`);
+console.log(`  seam: indexes 0-3 (${shipped.slice(0, 4).map(row => row.name).join(', ')}) keep their official numbers, and all ${shipped.length} shipped rows match the pinned table`);

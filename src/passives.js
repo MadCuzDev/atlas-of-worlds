@@ -18,9 +18,21 @@ const PASSIVE_STATS={
  maxRes:['to maximum Elemental Resistances',true],accuracy:['to Accuracy Rating',false],accuracyPct:['increased Accuracy Rating',true],
  suppress:['chance to Suppress Spell Damage',true],leech:['of Physical Attack Damage Leeched as Life',true],
  globalDamage:['increased Damage',true],meleeDamage:['increased Melee Physical Damage',true],
- twoHandPhys:['increased Physical Damage with two-handed melee weapons',true],
- twoHandHit:['increased Damage with Hits from two-handed melee weapons',true],
- twoHandSpeed:['increased Attack Speed with two-handed melee weapons',true],
+ // Weapon-type wordings. Each value is a list of [weapon word, number] pairs, the same shape the
+ // Damage Conversion list uses: the word is the condition, so build() pays only the pairs the
+ // equipped weapon's base actually satisfies.
+ weaponPhys:['increased Physical Damage with a weapon type',true],
+ weaponSpeed:['increased Attack Speed with a weapon type',true],
+ weaponCrit:['increased Critical Strike Chance with a weapon type',true],
+ weaponMulti:['to Critical Strike Multiplier with a weapon type',true],
+ weaponAccuracy:['increased Accuracy Rating with a weapon type',true],
+ weaponElemental:['increased Elemental Damage with a weapon type',true],
+ weaponHits:['increased Damage with Hits from a weapon type',true],
+ // The wider "while wielding a <type>" form, which also reaches spells.
+ wieldSpell:['increased Spell Damage while wielding a weapon type',true],
+ wieldCrit:['increased Critical Strike Chance while wielding a weapon type',true],
+ wieldMulti:['to Critical Strike Multiplier while wielding a weapon type',true],
+ wieldDamage:['increased Damage while wielding a weapon type',true],
  esRecharge:['increased Energy Shield Recharge Rate',true],
  esRechargeDelay:['faster start of Energy Shield Recharge',true],
  fullLifeSuppress:['chance to Suppress Spell Damage while on Full Life',true],
@@ -239,6 +251,11 @@ function passiveDescriptions(stats){
   // Damage Conversion carries [from, to, percent] entries rather than a number.
   if(key==='conversion')return value.map(([from,to,ratio])=>
    ratio+'% of '+passiveElementName(from)+' Damage Converted to '+passiveElementName(to)+' Damage').join('; ');
+  // The weapon-type keys carry [weapon word, number] pairs. A tree node with these always carries
+  // its official wording, which is what the panel shows; the pair form is only the fallback a
+  // stat-only source (a Jewel) would need, and it stays readable instead of crashing.
+  if(Array.isArray(value))return value.map(([word,number])=>
+   (number>0?'+':'')+number+(PASSIVE_STATS[key][1]?'%':'')+' '+PASSIVE_STATS[key][0]+' ('+word+')').join('; ');
   const [label,percent]=PASSIVE_STATS[key];
   const prefix=['str','dex','int'].includes(key)||label.startsWith('to ')?'+':'';
   return prefix+value+(percent?'%':'')+' '+label;

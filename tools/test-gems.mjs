@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
-const files = ['passive-reference', 'passive-tree', 'atlas-tree', 'atlas-art', 'atlas-graph', 'passives', 'campaign', 'engine'];
+const files = ['passive-reference', 'passive-tree', 'atlas-tree', 'atlas-art', 'atlas-graph', 'passives', 'campaign', 'weapon-bases', 'engine'];
 const engine = files.map(name => readFileSync(new URL(`../src/${name}.js`, import.meta.url), 'utf8')).join('\n');
 const gemsRef = readFileSync(new URL('../src/gems-reference.js', import.meta.url), 'utf8');
 const gemsJs = readFileSync(new URL('../src/gems.js', import.meta.url), 'utf8');
@@ -447,7 +447,7 @@ console.log('True-legacy restore test passed.');
 
 // --- Test 14: gemIcon art wiring + PoEDB descriptions via full build chain (gems-art + gem-descs) ---
 {
-  const withArt = ['passive-reference', 'passive-tree', 'atlas-tree', 'atlas-art', 'gems-art', 'gem-descs', 'atlas-graph', 'passives', 'campaign', 'engine'];
+  const withArt = ['passive-reference', 'passive-tree', 'atlas-tree', 'atlas-art', 'gems-art', 'gem-descs', 'atlas-graph', 'passives', 'campaign', 'weapon-bases', 'engine'];
   const artEngine = withArt.map(name => readFileSync(new URL(`../src/${name}.js`, import.meta.url), 'utf8')).join('\n');
   const storage = { value: null, getItem() { return this.value; }, setItem(_key, value) { this.value = value; } };
   const context = vm.createContext({ assert, crypto: { randomUUID }, localStorage: storage });

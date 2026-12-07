@@ -16,7 +16,7 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
 const files = ['passive-reference', 'passive-tree', 'atlas-tree', 'atlas-art', 'atlas-graph',
-  'passives', 'campaign', 'engine', 'gems-reference', 'gems'];
+  'passives', 'campaign', 'weapon-bases', 'engine', 'gems-reference', 'gems'];
 const engine = files.map(name =>
   readFileSync(new URL(`../src/${name}.js`, import.meta.url), 'utf8')).join('\n');
 // The loot roll is random, so the run replaces it with a fixed sequence: the same clears, drawing the

@@ -16,7 +16,7 @@ const read = file => readFileSync(new URL(`../src/${file}.js`, import.meta.url),
 // Same order as src/game.html: data and art first, engine, screens, ui.js, gems.js, then the Codex.
 const sources = ['passive-reference', 'passive-tree', 'passive-art', 'atlas-tree', 'atlas-art',
   'gems-art', 'gem-descs', 'gem-quality', 'gem-supports', 'atlas-graph', 'passives', 'campaign',
-  'campaign-ui', 'gems-reference', 'engine', 'passive-ui', 'atlas-ui', 'pob-import', 'ui', 'gems',
+  'campaign-ui', 'gems-reference', 'weapon-bases', 'engine', 'passive-ui', 'atlas-ui', 'pob-import', 'ui', 'gems',
   'codex'];
 
 const el = () => ({
@@ -181,7 +181,22 @@ const report = vm.runInContext(`(() => {
     blankBox,
     home: (home.match(/data-action="codex-path"/g) || []).length,
     sectionIds: CODEX_SECTIONS.map(s => s.id),
-    gear: CODEX_GEAR.map(g => [g[0], BASE_CLASS[g[0]] || '', (SLOT[g[0]] || [])[2] ? SLOT[g[0]][2].length : 0]),
+    gear: CODEX_GEAR.map(g => [g[0], (SLOT[g[0]] || [])[2] ?
+      [...new Set(SLOT[g[0]][2].map((_, i) => baseClass(g[0], i)))].sort().join('/') : '',
+      (SLOT[g[0]] || [])[2] ? SLOT[g[0]][2].length : 0]),
+    // Row i of the weapon shelf has to print the class of row i of the table: the shelf is the only
+    // place a player reads which of the sixteen official classes a base belongs to.
+    weaponClasses: (() => {
+      const rows = codexLeafRows('gear', 'weapon'), byClass = {};
+      let missing = 0;
+      rows.forEach((row, i) => {
+        const cls = WEAPON_BASES[i].cls;
+        if (!row.tags.includes(cls)) missing++;
+        byClass[cls] = (byClass[cls] || 0) + 1;
+      });
+      return { rows: rows.length, classes: Object.keys(byClass).length, missing,
+        levels: rows.filter((row, i) => /Required Level /.test(row.meta)).length };
+    })(),
     shared: Object.entries(colCount).filter(([c, n]) => n >= 20 && c !== 'lvl').sort((a, b) => b[1] - a[1]),
     types: Object.fromEntries(Object.entries(colTypes).map(([c, s]) => [c, [...s].join('/')])),
     plumbing: [...CODEX_PLUMBING],
@@ -190,7 +205,7 @@ const report = vm.runInContext(`(() => {
 })()`, context);
 
 const { problems, shelves, total, swordHits, orbHits, essenceHits, essenceMore, essenceTotal,
-  noneHits, home, sectionIds, gear, shared, types, plumbing, named,
+  noneHits, home, sectionIds, gear, weaponClasses, shared, types, plumbing, named,
   shelfHits, wideHits, toolsInside, wordedSupport, supportBadged,
   widenTo, widenLabel, sectionWidenTo, sectionWidenLabel, blankBox } = report;
 
@@ -206,7 +221,7 @@ for (const s of shelves) console.log('  ' + s.path.padEnd(20) + String(s.count).
 // --- floors: what the shipped tables hold today, so a refresh that drops a section fails here --
 const floor = {
   'gems/skill': 500, 'gems/support': 250, 'gems/quality': 500, 'gems/levelling': 400,
-  'gear/weapon': 4, 'gear/helmet': 4, 'gear/body': 4, 'gear/gloves': 4, 'gear/boots': 4,
+  'gear/weapon': 352, 'gear/helmet': 4, 'gear/body': 4, 'gear/gloves': 4, 'gear/boots': 4,
   'gear/ring': 4, 'gear/amulet': 4, 'gear/affixes': 10,
   'currency/orbs': 30, 'currency/essences': 100, 'currency/fossils': 2, 'currency/scarabs': 3,
   'maps/tiers': 17, 'maps/mods': 6, 'maps/device': 3, 'bosses/unique': 5, 'campaign/acts': 10,
@@ -224,21 +239,34 @@ for (const group of ['g0', 'g1', 'g2', 'g3']) {
     (found ? found.count + ' recipes' : 'the shelf is missing'));
 }
 assert.ok(shelves.length >= 26, 'expected at least 26 shelves, saw ' + shelves.length);
-assert.ok(total >= 1600, 'the Codex lists ' + total + ' entries, expected at least 1600');
+assert.ok(total >= 2900, 'the Codex lists ' + total + ' entries, expected at least 2900');
 assert.equal(home, sectionIds.length + shelves.length, 'the Codex home links every section and shelf');
 
 // The gear shelves ARE the item classes: each shelf's slot needs a class label to print and has to
-// list exactly the bases the engine holds for that slot. This is the tag the 160 official passive
-// lines saying "with Swords" will read later (docs/PASSIVE-GAPS.md).
+// list exactly the bases the engine holds for that slot. The weapon shelf prints the family word of
+// every row, which is the word the official passive lines key off ("with Swords", "with Bows"), and
+// the row's tags carry the official poedb class the base sits under.
 assert.equal(gear.length, 7, 'the Codex lists seven gear classes, saw ' + gear.length);
 for (const [slot, label, bases] of gear) {
-  assert.ok(/^[A-Z][a-z]+$/.test(label), 'BASE_CLASS[' + slot + '] = "' + label + '" is not a printed class name');
+  for (const word of label.split('/')) {
+    assert.ok(/^[A-Z][A-Za-z ]+$/.test(word),
+      'the ' + slot + ' shelf prints "' + word + '" as an item class');
+  }
   assert.ok(bases >= 4, 'the ' + slot + ' shelf lists ' + bases + ' bases');
   assert.equal(counts['gear/' + slot], bases, 'the ' + slot + ' shelf lists ' + counts['gear/' + slot] +
     ' rows but the engine holds ' + bases + ' bases');
 }
-// Weapons in this build are all swords, and the Codex calls the shelf Swords: the label has to
-// agree with the tag, or the page and the future passive lines drift apart.
+// Sixteen official weapon classes, and every one of them printed on its own rows: a base whose
+// class never reaches the page is content the player cannot look up.
+assert.equal(weaponClasses.missing, 0, weaponClasses.missing +
+  ' weapon rows do not print the class of their own table row');
+assert.equal(weaponClasses.classes, 16, 'the weapon shelf prints ' + weaponClasses.classes +
+  ' official weapon classes, expected all 16');
+assert.equal(weaponClasses.levels, weaponClasses.rows, 'a weapon row without a printed Required Level');
+// The family words are fewer than the classes: poedb splits Swords into three shelves, the game's
+// own wordings say "Sword" for all three.
+assert.equal(gear.find(g => g[0] === 'weapon')[1].split('/').length, 10,
+  'the weapon shelf prints ' + gear.find(g => g[0] === 'weapon')[1] + ' item classes');
 assert.ok(new Set(gear.map(g => g[1])).size >= 6, 'the seven gear classes collapse into fewer than six labels');
 
 // A search has to cross shelves: "sword" is a base name and a gem tag, "orb of alchemy" is a

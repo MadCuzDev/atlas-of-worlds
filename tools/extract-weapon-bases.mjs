@@ -51,6 +51,7 @@ import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { render } from './emit-weapon-table.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '..');
@@ -59,6 +60,7 @@ const TEMP = process.env.LOCALAPPDATA
   : path.join(ROOT, '.cache');
 const CACHE = path.join(TEMP, 'weapon-bases-cache');
 const OUT = path.join(ROOT, 'tools', 'data', 'weapon-bases.json');
+const SRC_TABLE = path.join(ROOT, 'src', 'weapon-bases.js');
 const SOURCE = 'https://poedb.tw/us/';
 
 // family is the display word the game shows and the passive lines key off ("with Swords");
@@ -79,6 +81,10 @@ const CLASSES = [
   { slug: 'Two_Hand_Axes', poedbClass: 'Two Hand Axes', family: 'Axe', hand: 'two' },
   { slug: 'Two_Hand_Maces', poedbClass: 'Two Hand Maces', family: 'Mace', hand: 'two' },
   { slug: 'Warstaves', poedbClass: 'Warstaves', family: 'Staff', hand: 'two' },
+  // poedb prints no one-hand/two-hand line on any card, so hand is a mapping this tool owns and the
+  // gate re-states it. The rod counts as two-handed because poedb itself files every Fishing Rod
+  // icon under Art/2DItems/Weapons/TwoHandWeapons/FishingRods/ - that is the reference's own
+  // statement about the class, and nothing on the card contradicts it.
   { slug: 'Fishing_Rods', poedbClass: 'Fishing Rods', family: 'Fishing Rod', hand: 'two' },
 ];
 
@@ -422,7 +428,12 @@ if (has('check')) {
 }
 
 await atomicWrite(OUT, JSON.stringify(payload, null, 1) + '\n');
+// The shipped page cannot read tools/data, so the same rows go out as a src file. Writing the
+// json without the src table would leave the game on the old numbers while the pinned data moved.
+const table = render(payload);
+await atomicWrite(SRC_TABLE, table);
 console.log(`total ${total} bases across ${classes.length} classes -> ${OUT}`);
+console.log(`shipped table -> ${SRC_TABLE} (${table.length} bytes)`);
 if (failed) {
   console.error('a class did not add up - the data above is not trustworthy');
   process.exit(1);

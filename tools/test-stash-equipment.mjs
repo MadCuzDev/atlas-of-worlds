@@ -15,7 +15,7 @@ const read = file => readFileSync(new URL(`../src/${file}.js`, import.meta.url),
 // Same order as src/game.html (mirrors tools/test-gem-rows.mjs).
 const sources = ['passive-reference', 'passive-tree', 'passive-art', 'atlas-tree', 'atlas-art',
   'gems-art', 'gem-descs', 'gem-quality', 'gem-supports', 'atlas-graph', 'passives', 'campaign',
-  'campaign-ui', 'gems-reference', 'engine', 'passive-ui', 'atlas-ui', 'pob-import', 'ui', 'gems', 'codex'];
+  'campaign-ui', 'gems-reference', 'weapon-bases', 'engine', 'passive-ui', 'atlas-ui', 'pob-import', 'ui', 'gems', 'codex'];
 
 const el = () => ({
   style: {}, dataset: {}, children: [], innerHTML: '', textContent: '', value: '', className: '',

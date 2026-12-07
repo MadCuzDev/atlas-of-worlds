@@ -20,7 +20,7 @@ import vm from 'node:vm';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const BOOT_ORDER = ['passive-reference.js', 'passive-tree.js', 'passive-art.js', 'atlas-tree.js',
   'atlas-art.js', 'gems-art.js', 'gem-descs.js', 'gem-quality.js', 'gem-supports.js',
-  'atlas-graph.js', 'passives.js', 'campaign.js', 'gems-reference.js', 'engine.js'];
+  'atlas-graph.js', 'passives.js', 'campaign.js', 'gems-reference.js', 'weapon-bases.js', 'engine.js'];
 const SHIPPED_ORDER = [...BOOT_ORDER, 'gems.js'];
 
 function page(files, storage = {}) {
@@ -170,42 +170,64 @@ function getSlotBaseNames(context) {
 // ---------------------------------------------------------------------------
 // 5. An index the current table has no room for is REPAIRED, not refused.
 //
-// validSave still caps base at 3 and this gate pins that the validator was not widened:
-// a raw object with base 4 fails validSave directly. What the character never sees is that
-// cap, because migrate resolves every item's base before validSave runs, and a base that
-// matches nothing becomes the slot's first base. The point is the direction of the failure:
-// a rolled-back or narrowed table costs a player a weapon base, never the character.
+// The probe is one past the end of each slot's own base table, so it stays honest as a table
+// grows: the weapon table is the whole official list now, so index 4 is a real base and the
+// row that has no room is 352. validSave refuses that index, and what the character never
+// sees is the refusal, because migrate resolves every item's base before validSave runs and a
+// base that matches nothing becomes the slot's first base. The point is the direction of the
+// failure: a rolled-back or narrowed table costs a player a weapon base, never the character.
 // ---------------------------------------------------------------------------
 {
   const ctx = page(BOOT_ORDER);
   const slots = run(ctx, 'Object.keys(SLOT)');
   const slotBases = getSlotBaseNames(ctx);
   for (const slot of slots) {
+    const tooBig = slotBases[slot].length;
     const ctx2 = page(BOOT_ORDER);
     run(ctx2, `(function(){
       state = starter('Test','marauder');
-      state.gear.${slot}.base = 4;
+      state.gear.${slot}.base = ${tooBig};
       delete state.gear.${slot}.baseName;
       state.gear.${slot}.id = 'test-item';
       save();
     })()`);
     const saved = ctx2.store.get('ashen-atlas-v1');
-    // the validator itself is untouched: base 4 is still outside what it will accept
+    // the validator only accepts an index its own table has room for
     assert.equal(run(ctx2, `validSave(${JSON.stringify(JSON.parse(saved))})`), false,
-      `${slot} base=4 is still outside validSave's cap - the validator was not widened`);
+      `${slot} base=${tooBig} is outside validSave's cap, which follows the slot's table length`);
     // and the character still comes back, on the slot's first base
     const back = page(BOOT_ORDER, { 'ashen-atlas-v1': saved });
     const state = run(back, 'restore()');
-    assert.ok(state, `boot read: ${slot} base=4 keeps the character`);
-    assert.equal(state.gear[slot].base, 0, `boot read: ${slot} base=4 repaired to index 0`);
+    assert.ok(state, `boot read: ${slot} base=${tooBig} keeps the character`);
+    assert.equal(state.gear[slot].base, 0, `boot read: ${slot} base=${tooBig} repaired to index 0`);
     assert.equal(run(back, `revealName(${JSON.stringify(state.gear[slot])})`), slotBases[slot][0],
-      `boot read: ${slot} base=4 reads as "${slotBases[slot][0]}"`);
+      `boot read: ${slot} base=${tooBig} reads as "${slotBases[slot][0]}"`);
 
     const back2 = page(SHIPPED_ORDER, { 'ashen-atlas-v1': saved });
     const state2 = run(back2, 'restore()');
-    assert.ok(state2, `switch read: ${slot} base=4 keeps the character`);
-    assert.equal(state2.gear[slot].base, 0, `switch read: ${slot} base=4 repaired to index 0`);
+    assert.ok(state2, `switch read: ${slot} base=${tooBig} keeps the character`);
+    assert.equal(state2.gear[slot].base, 0, `switch read: ${slot} base=${tooBig} repaired to index 0`);
   }
+  // And the other direction, which is the reason the table could be widened at all: an index the
+  // grown weapon table does have room for is accepted and reads its own official row. The four
+  // bases old saves hold stop at index 3, so 4 is the first row only this landing can hand out.
+  const grown = page(BOOT_ORDER);
+  run(grown, `(function(){
+    state = starter('Test','marauder');
+    state.gear.weapon.base = 4;
+    delete state.gear.weapon.baseName;
+    state.gear.weapon.id = 'test-item';
+    save();
+  })()`);
+  const grownSaved = grown.store.get('ashen-atlas-v1');
+  assert.equal(run(grown, `validSave(${JSON.stringify(JSON.parse(grownSaved))})`), true,
+    'a weapon base index the official table has room for is accepted by validSave');
+  const grownBack = page(BOOT_ORDER, { 'ashen-atlas-v1': grownSaved });
+  const grownState = run(grownBack, 'restore()');
+  assert.ok(grownState, 'boot read: a level-table weapon base keeps the character');
+  assert.equal(grownState.gear.weapon.base, 4, 'boot read: index 4 keeps its index');
+  assert.equal(run(grownBack, `revealName(${JSON.stringify(grownState.gear.weapon)})`), slotBases.weapon[4],
+    `boot read: index 4 reads as "${slotBases.weapon[4]}"`);
 }
 
 // ---------------------------------------------------------------------------

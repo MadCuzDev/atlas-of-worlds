@@ -64,6 +64,10 @@ parts = {
     # update() runs gemDamage() at start-up when a save with socketed gems is restored.
     "GEM_SUPPORTS": (source / "gem-supports.js").read_text(encoding="utf-8"),
     "ATLAS_GRAPH": (source / "atlas-graph.js").read_text(encoding="utf-8"),
+    # The official weapon base table (tools/emit-weapon-table.mjs from tools/data/weapon-bases.json)
+    # is pure data, and must inject BEFORE the engine: engine.js builds SLOT.weapon and BASES.weapon
+    # from it at eval time, so a later marker would leave it in the TDZ and kill the whole script.
+    "WEAPON_BASES": (source / "weapon-bases.js").read_text(encoding="utf-8"),
     "PASSIVES": (source / "passives.js").read_text(encoding="utf-8"),
     "CAMPAIGN": (source / "campaign.js").read_text(encoding="utf-8"),
     "CAMPAIGN_UI": (source / "campaign-ui.js").read_text(encoding="utf-8"),

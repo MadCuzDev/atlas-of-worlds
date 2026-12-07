@@ -32,7 +32,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // of validSave/migrate in gems.js is part of what is being tested.
 const BOOT_ORDER = ['passive-reference.js', 'passive-tree.js', 'passive-art.js', 'atlas-tree.js',
   'atlas-art.js', 'gems-art.js', 'gem-descs.js', 'gem-quality.js', 'gem-supports.js',
-  'atlas-graph.js', 'passives.js', 'campaign.js', 'gems-reference.js', 'engine.js'];
+  'atlas-graph.js', 'passives.js', 'campaign.js', 'gems-reference.js', 'weapon-bases.js', 'engine.js'];
 const SHIPPED_ORDER = [...BOOT_ORDER, 'gems.js'];
 
 // A page context: engine state plus a localStorage that behaves like the browser's, so

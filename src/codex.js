@@ -28,10 +28,11 @@ const CODEX_COL = {
 // and tools/test-codex.mjs asserts a plumbing column never holds a number, so a refresh that turns
 // one into real data has to give it a printed name above instead of hiding it.
 const CODEX_PLUMBING = new Set(['quality_col', 'quality_desc']);
-// Gear shelves of the Codex: one shelf per item class, the same class the passive lines talk
-// about ("with Swords"). The label is checked against BASE_CLASS by the gate.
+// Gear shelves of the Codex: one shelf per equipment slot. A weapon's item class is on its own row
+// of the official table (a Claw, a Bow, a Two Hand Sword), so this shelf is named for the slot, not
+// for one class - it holds all 352 bases, and each row carries its class and Required Level.
 const CODEX_GEAR = [
-  ['weapon', 'Swords', '⚔'], ['helmet', 'Helmets', '♛'], ['body', 'Body armour', '♜'],
+  ['weapon', 'Weapons', '⚔'], ['helmet', 'Helmets', '♛'], ['body', 'Body armour', '♜'],
   ['gloves', 'Gloves', '✋'], ['boots', 'Boots', '♟'], ['ring', 'Rings', '◈'], ['amulet', 'Amulets', '◇']
 ];
 
@@ -203,13 +204,23 @@ function codexGemDetail(slug) {
 function codexBaseRows(slot) {
   return SLOT[slot][2].map((name, i) => {
     const base = BASES[slot][i];
-    return codexRow(slot + ':' + i, name, BASE_CLASS[slot] + ' · item Level ' + base.level,
-      () => codexBaseDetail(slot, i), { tags: [BASE_CLASS[slot], SLOT[slot][0]] });
+    // A weapon base publishes a Required Level and no item level, so the shelf says which of the
+    // two it is looking at instead of calling every number the same thing.
+    const gate = slot === 'weapon' ? 'Required Level ' + base.level : 'item Level ' + base.level;
+    return codexRow(slot + ':' + i, name, baseClass(slot, i) + ' · ' + gate,
+      () => codexBaseDetail(slot, i),
+      // The family word is what the passive lines key off, and the official class is the shelf the
+      // base sits on at poedb, so both are searchable tags here.
+      { tags: [baseClass(slot, i), ...(slot === 'weapon' ? [WEAPON_BASES[i].cls] : []), SLOT[slot][0]] });
   });
 }
 function codexBaseDetail(slot, index) {
   const lines = baseProperties({ slot, base: index, rarity: 'normal' });
-  return `${meter([['Item class', BASE_CLASS[slot]], ['Slot', SLOT[slot][0]], ['Base item Level', BASES[slot][index].level]])}
+  return `${meter([['Item class', baseClass(slot, index)],
+   ...(slot === 'weapon' ? [['Official class', WEAPON_BASES[index].cls],
+     ['Hands', baseHand(slot, index) === 'two' ? 'Two Handed' : 'One Handed']] : []),
+   ['Slot', SLOT[slot][0]],
+   [slot === 'weapon' ? 'Required Level' : 'Base item Level', BASES[slot][index].level]])}
   <ul class="codexList">${lines.map(l => `<li>${l}</li>`).join('')}</ul>
   ${codexNotice('A drop rolls one of these bases and then the modifier families listed under Modifier Families, up to its rarity.')}`;
 }

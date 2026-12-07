@@ -32,7 +32,10 @@ const expect = (list, wanted, message) =>
 
 // build() reaches the per-element keys through the element loops; those are consumed too.
 const elements = ['fire', 'cold', 'lightning', 'chaos', 'physical'];
-const readKeys = new Set([...engine.matchAll(/\bmod\('([a-zA-Z]+)'/g)].map(match => match[1]));
+// wmod() is the second reader: it sums the [word, number] pairs of a weapon-type wording and
+// pays only the pairs the held base answers, so a key read through it is consumed like any
+// mod() key - with the difference that its value is a list, and the word is the condition.
+const readKeys = new Set([...engine.matchAll(/\b(?:w?mod)\('([a-zA-Z]+)'/g)].map(match => match[1]));
 const consumed = new Set(readKeys);
 // Mastery thresholds are resolved in passiveTotals, because only the tree knows which panel an
 // allocated Mastery belongs to, so a key the tree layer reads by name is consumed as well.
@@ -95,9 +98,9 @@ expect([...readKeys].filter(key => !produced.has(key)), [],
 assert.equal(nodes.length, 2357, 'expected the 2357 playable nodes of the shipped export');
 assert.equal(effects.length, 1837, 'expected the 1837 Mastery effects of the shipped export');
 assert.ok(totalLines >= 5227, 'expected the full official stat line set, saw ' + totalLines);
-assert.ok(mappedLines >= 1859, 'mapped stat lines regressed to ' + mappedLines);
-assert.ok(nodesWithStats >= 1175, 'nodes with live stats regressed to ' + nodesWithStats);
-assert.ok(effectsWithStats >= 282, 'Mastery effects with live stats regressed to ' + effectsWithStats);
+assert.ok(mappedLines >= 2114, 'mapped stat lines regressed to ' + mappedLines);
+assert.ok(nodesWithStats >= 1331, 'nodes with live stats regressed to ' + nodesWithStats);
+assert.ok(effectsWithStats >= 286, 'Mastery effects with live stats regressed to ' + effectsWithStats);
 // 7. rules that match nothing in the shipped export need a reason to stay: they only cover
 // official wordings the current export does not use.
 expect(rules.filter(rule => !hits.get(rule)).map(rule => rule[1]),

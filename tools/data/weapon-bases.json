@@ -225,7 +225,8 @@
      "int": 67,
      "reqText": "Requires Level 36, 67 Dex, 67 Int",
      "implicits": [
-      "Grants 15 Life per Enemy Hit Grants 6 Mana per Enemy Hit"
+      "Grants 15 Life per Enemy Hit",
+      "Grants 6 Mana per Enemy Hit"
      ],
      "flags": []
     },
@@ -417,7 +418,8 @@
      "int": 103,
      "reqText": "Requires Level 57, 103 Dex, 103 Int",
      "implicits": [
-      "Grants 28 Life per Enemy Hit Grants 10 Mana per Enemy Hit"
+      "Grants 28 Life per Enemy Hit",
+      "Grants 10 Mana per Enemy Hit"
      ],
      "flags": []
     },
@@ -609,7 +611,8 @@
      "int": 121,
      "reqText": "Requires Level 72, 121 Dex, 121 Int",
      "implicits": [
-      "Grants 38 Life per Enemy Hit Grants 14 Mana per Enemy Hit"
+      "Grants 38 Life per Enemy Hit",
+      "Grants 14 Mana per Enemy Hit"
      ],
      "flags": []
     },
@@ -3684,7 +3687,9 @@
      "int": 0,
      "reqText": "Requires Level 50, 161 Str",
      "implicits": [
-      "Trigger Level 15 Fiery Impact on Melee Hit with this Weapon local use skill on melee hit % [100] Grants Level 15 Fiery Impact"
+      "Trigger Level 15 Fiery Impact on Melee Hit with this Weapon",
+      "local use skill on melee hit % [100]",
+      "Grants Level 15 Fiery Impact"
      ],
      "flags": [
       "heist"
@@ -3710,7 +3715,9 @@
      "int": 0,
      "reqText": "Requires Level 70, 218 Str",
      "implicits": [
-      "Trigger Level 20 Fiery Impact on Melee Hit with this Weapon local use skill on melee hit % [100] Grants Level 20 Fiery Impact"
+      "Trigger Level 20 Fiery Impact on Melee Hit with this Weapon",
+      "local use skill on melee hit % [100]",
+      "Grants Level 20 Fiery Impact"
      ],
      "flags": [
       "heist"
@@ -4796,7 +4803,10 @@
      "int": 86,
      "reqText": "Requires Level 50, 86 Dex, 86 Int",
      "implicits": [
-      "Trigger Level 20 Flame Dash when you use a Socketed Skill 20% increased Cooldown Recovery Rate of Travel Skills local skills granted by item are supported by level x unique trigger support [2] Grants Level 20 Flame Dash"
+      "Trigger Level 20 Flame Dash when you use a Socketed Skill",
+      "20% increased Cooldown Recovery Rate of Travel Skills",
+      "local skills granted by item are supported by level x unique trigger support [2]",
+      "Grants Level 20 Flame Dash"
      ],
      "flags": [
       "heist"
@@ -4822,7 +4832,10 @@
      "int": 121,
      "reqText": "Requires Level 70, 121 Dex, 121 Int",
      "implicits": [
-      "Trigger Level 30 Flame Dash when you use a Socketed Skill 40% increased Cooldown Recovery Rate of Travel Skills local skills granted by item are supported by level x unique trigger support [2] Grants Level 30 Flame Dash"
+      "Trigger Level 30 Flame Dash when you use a Socketed Skill",
+      "40% increased Cooldown Recovery Rate of Travel Skills",
+      "local skills granted by item are supported by level x unique trigger support [2]",
+      "Grants Level 30 Flame Dash"
      ],
      "flags": [
       "heist"
@@ -6465,7 +6478,8 @@
      "int": 86,
      "reqText": "Requires Level 50, 86 Str, 86 Int",
      "implicits": [
-      "Spend Energy Shield before Mana for Costs of Socketed Skills +(100—120) to maximum Energy Shield"
+      "Spend Energy Shield before Mana for Costs of Socketed Skills",
+      "+(100—120) to maximum Energy Shield"
      ],
      "flags": [
       "heist"
@@ -6491,7 +6505,8 @@
      "int": 117,
      "reqText": "Requires Level 70, 117 Str, 117 Int",
      "implicits": [
-      "Spend Energy Shield before Mana for Costs of Socketed Skills +(140—165) to maximum Energy Shield"
+      "Spend Energy Shield before Mana for Costs of Socketed Skills",
+      "+(140—165) to maximum Energy Shield"
      ],
      "flags": [
       "heist"
