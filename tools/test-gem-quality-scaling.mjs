@@ -8,6 +8,7 @@
 // for the skill it is linked to, cannot change anything - printing it as a bonus would be a
 // promise the build does not keep, so src/ui.js labels those rows as shown only.
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -138,14 +139,84 @@ assert.deepStrictEqual(shapedNotRead, [],
   `quality rows that name a channel the engine then skips: ${shapedNotRead.join(' ')}`);
 
 // ---------------------------------------------------------------------------
-// 3. A row the engine cannot use must not be printed as a bonus.
+// 3. A row the engine cannot use must not be printed as a bonus, and a row it can
+//    use must not be labelled dead. Rendered through the real page code: the label
+//    test once asked the row predicate about the interpolated sentence (a string)
+//    and called every support dead while the engine numbers were right.
 // ---------------------------------------------------------------------------
+const dom = () => ({
+  style: {}, dataset: {}, children: [], innerHTML: '', textContent: '', value: '', className: '',
+  classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
+  appendChild() {}, removeChild() {}, remove() {}, setAttribute() {}, removeAttribute() {},
+  getAttribute: () => null, addEventListener() {}, removeEventListener() {}, focus() {}, click() {},
+  querySelector: () => dom(), querySelectorAll: () => [], insertAdjacentHTML() {}, scrollIntoView() {},
+  closest: () => null, cloneNode: () => dom(),
+  getBoundingClientRect: () => ({ top: 0, left: 0, width: 0, height: 0 }),
+});
+const page = vm.createContext({
+  console, crypto: { randomUUID }, localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+  document: { addEventListener() {}, removeEventListener() {}, getElementById: () => dom(),
+    createElement: () => dom(), querySelector: () => dom(), querySelectorAll: () => [],
+    body: dom(), head: dom(), documentElement: dom() },
+  window: { addEventListener() {}, removeEventListener() {}, matchMedia: () => ({ matches: false, addEventListener() {} }),
+    requestAnimationFrame: () => 0, location: { href: 'http://localhost/' }, scrollTo() {} },
+  navigator: { userAgent: 'node' }, location: { href: 'http://localhost/' },
+  requestAnimationFrame: () => 0, cancelAnimationFrame() {},
+  matchMedia: () => ({ matches: false, addEventListener() {} }),
+  setTimeout: () => 0, clearTimeout() {}, setInterval: () => 0, clearInterval() {},
+  Audio: function () { return { play() { return Promise.resolve(); }, pause() {} }; },
+  Image: function () { return {}; },
+  IntersectionObserver: function () { return { observe() {}, disconnect() {} }; },
+});
+// The whole page script, in the order src/game.html injects it, TREE_IMAGES built by build.py
+// standing in as an empty map.
+const SHIPPED = ['passive-reference', 'passive-tree', 'passive-art', 'atlas-tree', 'atlas-art',
+  'gems-art', 'gem-descs', 'gem-quality', 'gem-supports', 'atlas-graph', 'passives', 'campaign',
+  'campaign-ui', 'gems-reference', 'engine', 'passive-ui', 'atlas-ui', 'pob-import', 'ui', 'gems'];
+vm.runInContext(`const TREE_IMAGES={};\n${SHIPPED.map(f => readFileSync(path.join(ROOT, 'src', f + '.js'), 'utf8')).join('\n')}`, page);
+
+const panel = vm.runInContext(`(() => {
+  state = starter('Gate', 'scion', true);
+  state.level = 100;
+  state.gear.weapon = makeItem('weapon', 96, 'rare');
+  Object.assign(state.gear.weapon, { sockets: 3, colors: ['R','G','B'], links: 3 });
+  const gems = [makeGem('cleave', 4, 0), makeGem('faster-attacks-support', 1, 0),
+    makeGem('trap-and-mine-damage-support', 1, 0)];
+  for (const gem of gems) gem.quality = 4;
+  state.gear.weapon.gems = gems;
+  state.activeGemId = gems[0].id;
+  state.gemStash = [makeGem('swift-assembly-support', 1, 0)];
+  state.gemStash[0].quality = 4;
+  return gemPanelBody();
+})()`, page);
+
+const rowOf = name => String(panel).split(/class="gemRow/).slice(1)
+  .find(row => row.includes(`<strong>${name}</strong>`));
+const qualityLine = name => ((rowOf(name) || '').match(/class="gemDesc">(Quality [^<]*)/) || [])[1] || '';
+
+// A channel-shaped sentence is printed as the bonus it can become, wherever that support's own
+// rule is live. Only the largest one applies when a support writes two scopes, so this build never
+// over-grants; a support whose own rule is refused for every skill (a minion link, a state this
+// game does not model) still has the channel, and its number is not reached - closing that last
+// step needs the link to be consulted, which is the recorded gap.
+for (const name of ['Faster Attacks Support', 'Trap and Mine Damage Support']) {
+  const line = qualityLine(name);
+  assert.ok(line, `the ${name} row prints its quality sentence`);
+  assert.ok(!/changes nothing yet|shown only/.test(line),
+    `${name} has a sentence the engine applies, so its row must not be labelled dead: ${line}`);
+}
+// A sentence with no channel at all never moves anything and must never read as a bonus.
+const deadLine = qualityLine('Swift Assembly Support');
+assert.ok(/changes nothing yet/.test(deadLine),
+  `a quality sentence with no channel has to say it changes nothing: ${deadLine}`);
+
 const ui = readFileSync(path.join(ROOT, 'src', 'ui.js'), 'utf8');
 assert.ok(ui.includes('gemQualityLive'), 'src/ui.js has to ask which quality sentences change a number');
-assert.ok(/shown only: no number of this build changes yet/.test(ui),
-  'src/ui.js has to label a support quality row that changes nothing');
-assert.strictEqual((ui.match(/shown only: no number of this build changes yet/g) || []).length, 2,
-  'both gem listings (socketed and in the stash) have to carry the label');
+assert.strictEqual((ui.match(/changes nothing yet/g) || []).length, 2,
+  'both gem listings (socketed and in the stash) have to mark a sentence with no channel');
+assert.ok(!/qe\.lines\.some\(gemQualityLive\)/.test(ui),
+  'the dead test runs on the GEM_QUALITY rows, not on the sentences rendered from them');
+assert.ok(!/qDead/.test(ui), 'the label is per sentence, so no whole-row dead flag is kept around');
 
 console.log(`Gem quality scaling: ${applied.length} of ${liveSupports.length} supports reach the engine and move`
   + ` their own channel by the printed sentence; ${printedOnlyRows} of ${supportRows} rows name no channel.`);

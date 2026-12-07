@@ -5400,15 +5400,20 @@ function gemPanelBody(){
   const desc=gemDescription(gem.slug);
   const q=Math.max(0,Math.min(20,gem.quality||0)),qualityRows=typeof GEM_QUALITY==='object'?GEM_QUALITY[gem.slug]:null;
   const qe=gemQualityEffects(gem);
-  // A support's quality sentence is applied only where this game has a channel for it. Where it
-  // has none, the sentence is still the gem's official text, so it is printed - but it has to say
-  // it changes no number, or the player reads a bonus they are not getting.
-  const qDead=!!(q&&qe&&qe.lines.length)&&gemIsSupport(gem.slug)&&typeof gemQualityLive==='function'&&!qe.lines.some(gemQualityLive);
+  // A support's quality sentence is applied only where this game has a channel for it, and the test
+  // is on the GEM_QUALITY rows, never on the interpolated sentences gemQualityEffects renders: a
+  // sentence is a string, and asking the row predicate about a string calls every row dead.
+  const qRows=(typeof GEM_QUALITY==='object'&&GEM_QUALITY[gem.slug])||[];
+  // One quality sentence at a time: the ones this engine has a channel for print as a bonus, the
+  // rest have to say they change nothing, or the player reads a bonus they are not getting.
+  const qualityText=qe&&qe.lines.length
+    ?qe.lines.map((line,i)=>line+(gemIsSupport(gem.slug)&&typeof gemQualityLive==='function'&&!gemQualityLive(qRows[i])?' (changes nothing yet)':'')).join(' · ')
+    :'';
   // The requirement is printed only when the character does not meet it: that row already carries a
   // warning line, and a gem that works has nothing to apologise for. Where the character is the
   // reason a gem stopped levelling, the XP readout says so instead.
   const unmet=gemUnmet(gem,who),wants=unmet.length?gemRequirementText(gemRequirements(gem.slug,gem.level)):'';
-  return `<div class="gemRow${active?' active':''}${unmet.length?' blocked':''}">${icon?`<img class="gemicon" src="${icon}" alt="">`:''}<span><strong>${d.n}</strong><small>Lvl ${gem.level} · ${slot} socket ${socket+1} (${GEM_SOCKET_NAMES[item.colors[socket]]||item.colors[socket]}) · ${xpText}${d.c==='X'?' · colourless':(gemMatchesSocket(gem.slug,item.colors[socket])?'':' · off-colour')}${wants?' · wants '+wants:''} · Quality +${q}%</small>${unmet.length?`<small class="gemWarn">You still need ${unmet.join(', ')} to use this gem. It is socketed but does nothing.</small>`:''}${q&&qe?`<small class="gemDesc">Quality +${q}% · ${qe.lines.join(' · ')}${qDead?' · shown only: no number of this build changes yet':''}</small>`:''}${desc?`<small class="gemDesc">${desc}</small>`:''}${gemSupportNotes(item,socket,gem,who)}</span><span class="buttonrow gemActions">${gemIsSupport(gem.slug)?'<span class="tag">Support</span>':unmet.length?'<span class="tag failure">Cannot be used</span>':(active?'<span class="tag">Active</span>':btn('Set Active','gem-activate','primary',false,gem.id))}${q<20&&qualityRows&&qualityRows.length&&amount('prism')>0?btn('Use Prism','gem-prism','small',false,item.id+'#'+socket):''}${btn('Remove','gem-remove','warn',false,item.id+'#'+socket)}</span></div>`;
+  return `<div class="gemRow${active?' active':''}${unmet.length?' blocked':''}">${icon?`<img class="gemicon" src="${icon}" alt="">`:''}<span><strong>${d.n}</strong><small>Lvl ${gem.level} · ${slot} socket ${socket+1} (${GEM_SOCKET_NAMES[item.colors[socket]]||item.colors[socket]}) · ${xpText}${d.c==='X'?' · colourless':(gemMatchesSocket(gem.slug,item.colors[socket])?'':' · off-colour')}${wants?' · wants '+wants:''} · Quality +${q}%</small>${unmet.length?`<small class="gemWarn">You still need ${unmet.join(', ')} to use this gem. It is socketed but does nothing.</small>`:''}${q&&qe?`<small class="gemDesc">Quality +${q}% · ${qualityText}</small>`:''}${desc?`<small class="gemDesc">${desc}</small>`:''}${gemSupportNotes(item,socket,gem,who)}</span><span class="buttonrow gemActions">${gemIsSupport(gem.slug)?'<span class="tag">Support</span>':unmet.length?'<span class="tag failure">Cannot be used</span>':(active?'<span class="tag">Active</span>':btn('Set Active','gem-activate','primary',false,gem.id))}${q<20&&qualityRows&&qualityRows.length&&amount('prism')>0?btn('Use Prism','gem-prism','small',false,item.id+'#'+socket):''}${btn('Remove','gem-remove','warn',false,item.id+'#'+socket)}</span></div>`;
  }).join('');
  const free=freeGemSockets();
  const empty=free.map(({item,socket:i})=>`<button type="button" class="stageBtn" data-action="gem-pick" data-value="${item.id}#${i}"><span><strong>Socket a Gem</strong><small>${revealName(item)} · socket ${i+1} (${GEM_SOCKET_NAMES[item.colors[i]]||item.colors[i]})</small></span></button>`);
@@ -5418,13 +5423,19 @@ function gemPanelBody(){
   const d=GEM_DATA[gem.slug];if(!d)return '';
   const icon=gemIcon(gem.slug),q=Math.max(0,Math.min(20,gem.quality||0)),qualityRows=typeof GEM_QUALITY==='object'?GEM_QUALITY[gem.slug]:null;
   const qe=gemQualityEffects(gem);
-  const qDead=!!(q&&qe&&qe.lines.length)&&gemIsSupport(gem.slug)&&typeof gemQualityLive==='function'&&!qe.lines.some(gemQualityLive);
+  const qRows=(typeof GEM_QUALITY==='object'&&GEM_QUALITY[gem.slug])||[];
+  // A support's quality sentence is applied only where this game has a channel for it, and the test
+  // is on the GEM_QUALITY rows, never on the interpolated sentences gemQualityEffects renders: a
+  // sentence is a string, and asking the row predicate about a string calls every row dead.
+  const qualityText=qe&&qe.lines.length
+    ?qe.lines.map((line,i)=>line+(gemIsSupport(gem.slug)&&typeof gemQualityLive==='function'&&!gemQualityLive(qRows[i])?' (changes nothing yet)':'')).join(' · ')
+    :'';
   // The requirement is printed only when the character does not meet it: that row already carries a
   // warning line, and a gem that works has nothing to apologise for. Where the character is the
   // reason a gem stopped levelling, the XP readout says so instead.
   const unmet=gemUnmet(gem,who),wants=unmet.length?gemRequirementText(gemRequirements(gem.slug,gem.level)):'';
   const places=free.map(({item,socket})=>btn('Into '+revealName(item)+' #'+(socket+1),'gem-keep-socket','small',false,gem.id+'#'+item.id+'#'+socket)).join('');
-  return `<div class="gemRow${unmet.length?' blocked':''}">${icon?`<img class="gemicon" src="${icon}" alt="">`:''}<span><strong>${d.n}</strong><small>Lvl ${gem.level} · in your gem stash · ${gemXpLabel(gemXpProgress(gem.slug,gem.level,gem.xp,who))}${wants?' · wants '+wants:''} · Quality +${q}%</small>${unmet.length?`<small class="gemWarn">You still need ${unmet.join(', ')} before this gem can be used.</small>`:''}${q&&qe?`<small class="gemDesc">Quality +${q}% · ${qe.lines.join(' · ')}${qDead?' · shown only: no number of this build changes yet':''}</small>`:''}</span><span class="buttonrow gemActions">${places}${q<20&&qualityRows&&qualityRows.length&&amount('prism')>0?btn('Use Prism','gem-keep-prism','small',false,gem.id):''}${btn('Destroy','gem-keep-discard','warn',false,gem.id)}</span></div>`;
+  return `<div class="gemRow${unmet.length?' blocked':''}">${icon?`<img class="gemicon" src="${icon}" alt="">`:''}<span><strong>${d.n}</strong><small>Lvl ${gem.level} · in your gem stash · ${gemXpLabel(gemXpProgress(gem.slug,gem.level,gem.xp,who))}${wants?' · wants '+wants:''} · Quality +${q}%</small>${unmet.length?`<small class="gemWarn">You still need ${unmet.join(', ')} before this gem can be used.</small>`:''}${q&&qe?`<small class="gemDesc">Quality +${q}% · ${qualityText}</small>`:''}</span><span class="buttonrow gemActions">${places}${q<20&&qualityRows&&qualityRows.length&&amount('prism')>0?btn('Use Prism','gem-keep-prism','small',false,gem.id):''}${btn('Destroy','gem-keep-discard','warn',false,gem.id)}</span></div>`;
  }).join('');
  return `<div class="gemList">${rows||'<p class="notice">No gems socketed yet. Use a socket below to choose any of the '+Object.keys(GEM_DATA).length+' PoEDB skill gems.</p>'}</div>`+
   (empty.length?`<div class="grid2 gemSocketGrid">${empty.join('')}</div>`:'')+
