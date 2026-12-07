@@ -190,3 +190,42 @@ square in the middle of the tile in every font. */
 .stashSection .rowHead{padding-left:6px}
 .stashSection .sectionTitle .symbol{width:26px;text-align:center;line-height:1}
 .stashSection .equipGrid .equipTile{padding-left:5px}
+/* Codex: the same parts the Stash and gem picker already use - .stashTab for the shelf tabs,
+.gemRow's shape for a listing row, .gemicon for the art - so the page reads as the game and not a
+wiki glued on. Rows are buttons, and the caret is the only decoration: an open row's panel is
+printed below the shelf, which is where the eye already is. */
+.codexSearch{display:flex;gap:8px;align-items:center;margin:0 0 13px;flex-wrap:wrap}
+.codexInput{flex:1 1 260px;min-width:0;color:var(--text);border:1px solid #454b48;background:#202425;border-radius:5px;padding:9px 11px;font-size:13px}
+.codexInput:focus{border-color:#846347;outline:2px solid var(--gold);outline-offset:1px}
+.codexTools{display:inline-flex;gap:10px;align-items:center;flex-wrap:wrap}
+.codexCrumb{display:flex;align-items:center;gap:7px;flex-wrap:wrap;color:var(--dim);font-size:12px;margin:-6px 0 12px}
+.codexChips{display:flex;flex-wrap:wrap;gap:7px}
+.codexChip{display:inline-flex;align-items:center;gap:7px;border:1px solid #343a39;background:#202425;border-radius:5px;padding:7px 10px;font-size:13px;color:#c9cecb}
+.codexChip:hover{border-color:#a47c52;background:#2b2923;color:#e6e1d6}
+.codexCount{font:700 11px var(--mono);color:#b1b9b5;border:1px solid #3b4241;border-radius:4px;background:#222727;padding:2px 6px}
+.codexListRows{display:grid;gap:6px;margin:4px 0 10px}
+.codexRow{border:1px solid #343a39;background:#202425;border-radius:6px;min-width:0;padding:8px 9px;text-align:left;display:flex;align-items:center;gap:9px;color:inherit}
+.codexRow:hover{border-color:#a47c52;background:#2b2923}
+.codexRow.open{border-color:#9a704c;background:#2c251e}
+.codexRow>span{flex:1;min-width:0}
+.codexRow strong{font-size:13px;display:block;color:inherit}
+.codexRow small{display:block;font-size:11px;color:var(--muted)}
+.codexBadge{border:1px solid #3b4241;border-radius:4px;background:#222727;color:#b1b9b5;padding:3px 7px;font-size:10px;white-space:nowrap}
+.codexBadge.dim{color:#c0a06a;border-color:#4b4130;background:#2a251d}
+.codexBadge.ok{color:#a2d2b9;border-color:#385044;background:#21332c}
+.codexCaret{margin-left:auto;font:700 14px var(--mono);font-style:normal;color:#8f938f}
+.codexRow.open .codexCaret{color:#edbe7f}
+.codexLead{font-size:13px;color:#c8cecb;margin:0 0 11px}
+.codexList{list-style:none;margin:6px 0 12px;padding:0}
+.codexList li{border-top:1px solid #343a39;padding:6px 0;font-size:13px;color:#c9cecb}
+.codexList li:first-child{border-top:0}
+.codexDetail{border-color:#6b4c2f;background:#1d1c1a}
+.codexTable{margin:10px 0 4px}
+.codexTable summary{cursor:pointer;color:var(--gold);font-weight:650;font-size:13px;padding:3px 0}
+.codexScroll{overflow-x:auto;margin-top:8px}
+.codexGrid{border-collapse:collapse;width:100%;font:12px var(--mono);color:#c9cecb}
+.codexGrid th{text-align:right;padding:5px 7px;border-bottom:1px solid #4a4f4e;color:#b1b9b5;font-weight:700;white-space:nowrap}
+.codexGrid th:first-child,.codexNum{text-align:right}
+.codexGrid td{padding:4px 7px;border-bottom:1px solid #2b302f;white-space:nowrap}
+.codexGrid tbody tr:hover td{background:#222627}
+@media(max-width:625px){.codexRow{padding:7px}.codexSearch{gap:6px}.codexSearch .textbtn{width:100%}}

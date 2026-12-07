@@ -171,6 +171,13 @@ const BASES={
  ring2:[{physical:[1,4],level:2},{life:25,level:4},{res:14,dualRes:true,level:20},{incLife:6,level:80}],
  amulet:[{str:25,level:7},{dex:25,level:7},{dex:20,int:20,level:20},{str:13,dex:13,int:13,level:25}]
 };
+// The item class a base belongs to. Every weapon base this build ships is a sword, so the class
+// reads off the slot. It is display-only: an item already stores slot plus base index, which says
+// everything the class does, and nothing here is written to a save. The Codex shelves gear by it,
+// and the official passive lines that say "with Swords" (docs/PASSIVE-GAPS.md) read this same
+// table when they are implemented, so a future base that is not a sword has to be listed here.
+const BASE_CLASS={weapon:'Sword',helmet:'Helmet',body:'Chest',gloves:'Gloves',boots:'Boots',
+ ring:'Ring',ring2:'Ring',amulet:'Amulet'};
 const average=range=>range?(range[0]+range[1])/2:0;
 function baseProperties(item){
  const b=BASES[item.slot][item.base];

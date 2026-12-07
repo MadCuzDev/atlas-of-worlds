@@ -36,7 +36,7 @@ const decimal=(n,d=1)=>n.toFixed(d);
 const pct=n=>decimal(n*100,1)+'%';
 const escapeHTML=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const actStatus=()=>CAMPAIGN[state.act];
-const navs=[['campaign','⚔','Campaign'],['atlas','⌖','Atlas of Worlds'],['bosses','♜','Bosses'],['forge','⚒','Crafting'],['build','◉','Character'],['passives','✧','Passive Skill Tree'],['stash','▤','Stash']];
+const navs=[['campaign','⚔','Campaign'],['atlas','⌖','Atlas of Worlds'],['bosses','♜','Bosses'],['forge','⚒','Crafting'],['build','◉','Character'],['passives','✧','Passive Skill Tree'],['stash','▤','Stash'],['codex','◍','Codex']];
 const selected=()=>SLOT[selectedItem]?state.gear[selectedItem]:state.bag.find(i=>i.id===selectedItem);
 const donorItem=()=>state.bag.find(i=>i.id===selectedDonor);
 const ref=(label,url)=>`<a class="poeref" href="${url}" target="_blank" rel="noopener noreferrer">${label}</a>`;
@@ -357,8 +357,8 @@ function gemComparisonPanel(){
  const more=kept.length>16?`<p class="notice">${kept.length-16} more kept gems are listed on the Build screen.</p>`:'';
  return `<section class="panel">${panelTitle('Kept Gems vs Active Gem','⚔',current?`<span class="tag">${(GEM_DATA[current.gem.slug]||{}).n||'Gem'} · ${fmt(b.dps)} DPS</span>`:'<span class="tag">No active gem</span>')}<div class="gemList">${rows}</div>${more}<p class="notice">Each tag is the effective DPS this gem would give in place of your active gem. Socket them from the gem panel on the Build screen.</p><div class="buttonrow">${btn('Manage Gems','nav','small',false,'build')}</div></section>`;
 }
-const views={campaign,atlas,bosses:bossScreen,forge,build:buildScreen,passives:passiveScreen,stash,tracker};
-const activeFocus=element=>Object.entries(element?.dataset||{}).filter(([k])=>['action','value','map','scarab','selectItem','donor','treeSearch','treeJewel','atlasSearch'].includes(k));
+const views={campaign,atlas,bosses:bossScreen,forge,build:buildScreen,passives:passiveScreen,stash,tracker,codex:codexScreen};
+const activeFocus=element=>Object.entries(element?.dataset||{}).filter(([k])=>['action','value','map','scarab','selectItem','donor','treeSearch','treeJewel','atlasSearch','codexSearch'].includes(k));
 function update(preserveFocus=true,keepTree=false){
  const focused=document.activeElement;
  const focus=preserveFocus?activeFocus(focused):null;
@@ -613,6 +613,21 @@ document.addEventListener('click',event=>{
  let error='';
  switch(action){
   case 'nav':if(Object.hasOwn(views,value))setView(value);break;
+   // The Codex is read-only, so its actions only move the shelf, the page and the search box.
+  case 'codex-path':codexNavigate(value);break;
+  case 'codex-open':{
+   // A row clicked from a search or a section overview moves onto the shelf that holds it and
+   // opens there, so the detail always sits under the path the entry was found on.
+   const leaf=button.dataset.codexLeaf||codexPath;
+   if(leaf.includes('/')&&leaf!==codexPath){codexPath=leaf;codexShown=CODEX_PAGE;codexOpen=value;}
+   else codexOpen=codexOpen===value?'':value;
+   break;
+  }
+  case 'codex-more':codexShown+=CODEX_PAGE;break;
+    // Widening a search keeps the words the player typed; only the breadcrumb and a path chip
+    // reset them.
+  case 'codex-search-all':codexPath=value;codexOpen='';codexShown=CODEX_PAGE;break;
+  case 'codex-clear':codexQuery='';break;
   case 'act':if(actUnlocked(Number(value)))state.act=Number(value);break;
   case 'view-stages':$('#stages').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});return;
    // break, not return: the tail of this handler calls afterAction(), and afterAction()
@@ -883,6 +898,16 @@ document.addEventListener('input',event=>{
   if(gemPicker)gemPicker.query=event.target.value;
   const box=$('#gemResults');
   if(box)box.innerHTML=gemPickerResults();
+  return;
+ }
+ if(Object.hasOwn(event.target.dataset,'codexSearch')){
+  // Only the list below the search box and the buttons beside it are repainted, so the caret
+  // survives a keystroke: the input node itself is never replaced.
+  codexQuery=event.target.value;codexOpen='';codexShown=CODEX_PAGE;
+  const box=$('#codexBody');
+  if(box)box.innerHTML=codexBody();
+  const tools=$('#codexTools');
+  if(tools)tools.innerHTML=codexSearchTools();
   return;
  }
  if(!Object.hasOwn(event.target.dataset,'treeSearch'))return;

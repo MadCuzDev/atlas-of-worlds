@@ -79,6 +79,9 @@ parts = {
     "GEMS_REFERENCE": (source / "gems-reference.js").read_text(encoding="utf-8"),
     # gems.js wraps starter/migrate/validSave, so it must stay AFTER the engine.
     "GEMS": (source / "gems.js").read_text(encoding="utf-8"),
+    # The Codex (src/codex.js) is a screen, not data: it reads the tables above when a player opens
+    # it, so it is injected last and never runs at start-up. It cannot affect a save read.
+    "CODEX": (source / "codex.js").read_text(encoding="utf-8"),
 }
 
 for name, content in parts.items():

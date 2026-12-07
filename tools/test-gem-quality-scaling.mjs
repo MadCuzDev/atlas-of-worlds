@@ -172,7 +172,7 @@ const page = vm.createContext({
 // standing in as an empty map.
 const SHIPPED = ['passive-reference', 'passive-tree', 'passive-art', 'atlas-tree', 'atlas-art',
   'gems-art', 'gem-descs', 'gem-quality', 'gem-supports', 'atlas-graph', 'passives', 'campaign',
-  'campaign-ui', 'gems-reference', 'engine', 'passive-ui', 'atlas-ui', 'pob-import', 'ui', 'gems'];
+  'campaign-ui', 'gems-reference', 'engine', 'passive-ui', 'atlas-ui', 'pob-import', 'ui', 'gems', 'codex'];
 vm.runInContext(`const TREE_IMAGES={};\n${SHIPPED.map(f => readFileSync(path.join(ROOT, 'src', f + '.js'), 'utf8')).join('\n')}`, page);
 
 const panel = vm.runInContext(`(() => {

@@ -13,7 +13,7 @@ const read = file => readFileSync(new URL(`../src/${file}.js`, import.meta.url),
 // is built by build.py from the passive export, so an empty map stands in for it here.
 const sources = ['passive-reference', 'passive-tree', 'passive-art', 'atlas-tree', 'atlas-art',
   'gems-art', 'gem-descs', 'gem-quality', 'gem-supports', 'atlas-graph', 'passives', 'campaign',
-  'campaign-ui', 'gems-reference', 'engine', 'passive-ui', 'atlas-ui', 'pob-import', 'ui', 'gems'];
+  'campaign-ui', 'gems-reference', 'engine', 'passive-ui', 'atlas-ui', 'pob-import', 'ui', 'gems', 'codex'];
 
 const el = () => ({
   style: {}, dataset: {}, children: [], innerHTML: '', textContent: '', value: '', className: '',
