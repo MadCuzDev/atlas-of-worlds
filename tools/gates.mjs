@@ -26,6 +26,7 @@ const gaps = (JSON.parse(readFileSync(`${root}tools/gate-gaps.json`, 'utf8')).ga
 const gates = [
   { name: 'passive coverage', file: 'test-passive-coverage.mjs' },
   { name: 'Atlas coverage', file: 'test-atlas-coverage.mjs' },
+  { name: 'Atlas Map hooks', file: 'test-atlas-maps.mjs' },
   { name: 'passive effects', file: 'test-passive-effects.mjs' },
   { name: 'gems', file: 'test-gems.mjs' },
   { name: 'gem data', file: 'test-gems-data.mjs', args: ['--offline'] },

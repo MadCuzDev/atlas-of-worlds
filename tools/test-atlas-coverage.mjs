@@ -79,7 +79,7 @@ assert.deepEqual(Object.values(nodes).filter(node => node.kind !== 'mastery' && 
 // 2. every declared key is read by the map model, and no node is wired to an undeclared one. A key
 // that atlasEffects() never reads would light up a node that still changes nothing.
 const keys = Object.keys(shipped.stats);
-assert.ok(keys.length >= 14, 'expected the 14 shipped Atlas stat keys, saw ' + keys.length);
+assert.ok(keys.length >= 18, 'expected the 18 shipped Atlas stat keys, saw ' + keys.length);
 const unread = keys.filter(key => !new RegExp("percent\\('" + key + "'\\)").test(graphSource));
 assert.deepEqual(unread, [], 'ATLAS_STATS keys that atlasEffects() never reads');
 const used = new Set();
@@ -111,9 +111,9 @@ const liveNodes = Object.values(nodes).filter(node => (node.text || []).length &
 assert.equal(Object.keys(nodes).length, 1118, 'the shipped Atlas graph has 1118 nodes');
 assert.equal(shipped.allocatable, 968, 'expected 968 allocatable Atlas nodes');
 assert.equal(shipped.points, 150, 'expected the official 150 Atlas point budget');
-assert.ok(liveLines >= 177, 'expected at least 177 Atlas modifier lines to reach the map model, saw ' + liveLines);
-assert.ok(liveNodes >= 171, 'expected at least 171 fully simulated Atlas nodes, saw ' + liveNodes);
-assert.ok(deadLines <= 935, 'expected at most 935 unconsumed Atlas lines, saw ' + deadLines);
+assert.ok(liveLines >= 243, 'expected at least 243 Atlas modifier lines to reach the map model, saw ' + liveLines);
+assert.ok(liveNodes >= 233, 'expected at least 233 fully simulated Atlas nodes, saw ' + liveNodes);
+assert.ok(deadLines <= 869, 'expected at most 869 unconsumed Atlas lines, saw ' + deadLines);
 assert.equal(shipped.note(nodes[Object.keys(nodes).find(id => shipped.sim[id] === 'none' && nodes[id].text.length)]),
   'Not implemented · this node does not change your Maps yet.',
   'an unimplemented Atlas node must say so in its note');

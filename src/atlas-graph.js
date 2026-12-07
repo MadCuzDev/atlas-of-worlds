@@ -12,7 +12,11 @@ const ATLAS_STATS={
  mapEffect:['% increased effect of Explicit Modifiers on your Maps',true],
  shrineEffect:['% increased Shrine Buff effect and duration',true],
  boxLoot:['% increased Quantity of Items in Strongboxes',true],
- boxAgain:['% chance for Strongboxes to open again',true]
+ boxAgain:['% chance for Strongboxes to open again',true],
+ mapSupply:['% increased Maps found in your Maps',true],
+ mapTierUp:['% chance for Maps found to become 1 tier higher',true],
+ monsterLife:['% more Monster Life in your Maps',true],
+ monsterDamage:['% more Monster Damage in your Maps',true]
 };
 const ATLAS_KIND={start:'Atlas Start',small:'Atlas Passive',notable:'Notable',mastery:'Mastery',keystone:'Keystone',gateway:'Atlas Gateway'};
 const ATLAS_ICONS={start:'◆',small:'•',notable:'◉',mastery:'✦',keystone:'★',gateway:'∞'};
@@ -79,8 +83,8 @@ function atlasEffects(tree=state.atlas){
   strongbox:percent('strongbox')/100,shrine:percent('shrine')/100,
   essence:(percent('essence')+percent('essenceMany'))/100,
   packSize:percent('packSize'),monsters,
-  life:1+percent('packSize')*.008+monsters*.002,
-  pressure:1+percent('packSize')*.006+monsters*.002,
+  life:1+percent('packSize')*.008+monsters*.002+percent('monsterLife')/100,
+  pressure:1+percent('packSize')*.006+monsters*.002+percent('monsterDamage')/100,
   reward:1+percent('rarity')*.006+percent('packSize')*.004+monsters*.002,
   loot:percent('rarity')/100,
   boxReward:.12+(percent('boxLoot')+percent('boxAgain'))/100,
@@ -89,13 +93,20 @@ function atlasEffects(tree=state.atlas){
   essenceTier:clamp(.45+percent('essenceTier')/100,.45,.85),
   harvestChance:clamp(.25+percent('harvest')/100*.4,.25,.65),
   harvestExtra:clamp(percent('harvest')/100*.2,0,.5),
+  // Raw percentages, read by the Map device (src/engine.js start): the chance that the Map you
+  // commission is one the Atlas already gave you, and the chance that such a found Map arrives
+  // a tier higher than the one you asked for.
+  mapSupply:percent('mapSupply'),mapTierUp:percent('mapTierUp'),
   values:t
  };
 }
 function atlasDescriptions(stats){
+ // Every ATLAS_STATS label already starts with the '%' it is measured in ("% increased Pack Size in
+ // your Maps"), so the number goes in front of the words and the label's own leading sign is dropped:
+ // "2% increased Maps found in your Maps", never "2% % increased Maps found in your Maps".
  return Object.entries(stats).map(([key,value])=>{
   const [label,percent]=ATLAS_STATS[key];
-  return value+(percent?'%':'')+' '+label;
+  return value+(percent?'%':'')+' '+label.replace(/^%\s*/,'');
  });
 }
 const atlasNodeLines=node=>node.text.length?node.text:atlasDescriptions(node.stats);

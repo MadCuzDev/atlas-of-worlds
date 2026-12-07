@@ -194,7 +194,7 @@ function atlas(){
 function atlasMapPanels(){
  const m=state.map,d=encounterData('map',m.tier-1);
  const opt=(k,label,on,enabled=true)=>`<option value="${k}" ${on?'selected':''} ${enabled?'':'disabled'}>${label}</option>`;
- const mechanics=mapMechanics(m);
+ const mechanics=mapMechanics(m),foundChance=atlasEffects();
  const price=mapPrice(m).map(([k,n])=>n+' '+CURRENCY[k][0]+(amount(k)<n?' (need more)':'')).join(' · ');
  const active=Boolean(state.active);
  return `<section class="panel">${panelTitle('Map Device','⌖','<span class="tag">'+state.mapWins.filter(Boolean).length+' / 17 tiers cleared</span>')}
@@ -203,7 +203,7 @@ function atlasMapPanels(){
  <div class="field"><label for="quality">Quality</label><select id="quality" data-map="quality">${[0,5,10,15,20].map(n=>opt(n,n+'%',m.quality===n)).join('')}</select></div></div>
  <div class="scarabs">${SCARABS.map(([k,n,label])=>`<label class="check" title="${n} ${label}"><input type="checkbox" data-scarab="${k}" ${m.scarabs.includes(k)?'checked':''}> ${CURRENCY[k][0]} (${amount(k)})</label>`).join('')}</div>
  <label class="check"><input type="checkbox" data-map="repeat" ${m.repeat?'checked':''}> Repeat map until currency runs out</label>
- <div class="notice">${ref(MAPS[m.tier-1],poeUrl(MAPS[m.tier-1]))}<br>${m.mods.length?m.mods.map(k=>MAP_MODS[k][0]).join(' · '):'No explicit modifiers'}<br>${mechanics.boxes} Strongboxes · ${mechanics.essences} Imprisoned Monsters · ${mechanics.shrines} Shrines<br>${price?'Each run costs '+price:'No currency cost'}</div>
+ <div class="notice">${ref(MAPS[m.tier-1],poeUrl(MAPS[m.tier-1]))}<br>${m.mods.length?m.mods.map(k=>MAP_MODS[k][0]).join(' · '):'No explicit modifiers'}<br>${mechanics.boxes} Strongboxes · ${mechanics.essences} Imprisoned Monsters · ${mechanics.shrines} Shrines<br>${price?'Each run costs '+price:'No currency cost'}${foundChance.mapSupply>0?'<br>'+fmt(foundChance.mapSupply)+'% of Maps arrive already found, so that run costs nothing'+(foundChance.mapTierUp>0?' · '+fmt(foundChance.mapTierUp)+'% of those arrive a tier higher':''):''}</div>
  <div class="buttonrow artisanActions">${btn('Run Map','map-run','primary')}${btn('Apply Chaos Orb','map-roll','',m.rarity!=='rare')}${active?btn('Leave Area','stop','warn'):''}</div>
  </section><section class="panel">${panelTitle('Map Stats','◈',d.survival<.72?'<span class="tag failure">Likely defeat</span>':'')}${estimate(d)}</section>
   ${atlasEffectsPanel()}`;

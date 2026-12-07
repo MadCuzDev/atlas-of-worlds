@@ -65,12 +65,19 @@ function position(node) {
 // Engine stat rules: every key here is consumed by atlasTotals() in src/engine.js.
 // Anything the incremental map model cannot express stays out of this table and
 // is reported on the node as not implemented.
+//
+// Match shape. Most rules match the WHOLE line, because the export also carries near misses that
+// mean something else ("Additional Strongboxes in your Maps" is extra content, "Strongboxes in your
+// Maps have X% increased Chance to be Revealed" is not). The two tail-matched rules are therefore
+// deliberately narrower than the exact rule beside them: on the official export each reaches fewer
+// lines than the exact rule it generalises, so a tail match cannot silently widen a count. The
+// map-supply and monster-scaling rules below match a whole line with the number as the wildcard.
 const rules = [
   [/^Your Maps have \+(\d+)% (?:\[SurpassChance\|Surpassing Chance\] )?to contain a Strongbox$/, 'strongbox'],
   [/^Your Maps have \+(\d+)% (?:\[SurpassChance\|Surpassing Chance\] )?to contain a Shrine$/, 'shrine'],
   [/^Your Maps have \+(\d+)% (?:\[SurpassChance\|Surpassing Chance\] )?to contain an Imprisoned Monster$/, 'essence'],
   [/^Imprisoned Monsters in your Maps have (\d+)% chance to have an additional Essence$/, 'essence'],
-  [/^Imprisoned Monsters in your Maps have (\d+)% chance to have (\d+) additional Essences$/, 'essenceMany'],
+  [/^Imprisoned Monsters in your Maps have (\d+)% chance to have (\d+) additional Essences$/, m => ['essenceMany', Number(m[1]) * Number(m[2])]],
   [/^Essences found in your Maps have (\d+)% chance to be a tier higher$/, 'essenceTier'],
   [/^(\d+)% increased Rarity of Items found in your Maps$/, 'rarity'],
   [/^(\d+)% increased Pack Size in your Maps$/, 'packSize'],
@@ -80,18 +87,36 @@ const rules = [
   [/^(\d+)% increased (?:effect|duration) of Shrine Buffs on players granted by Shrines in your Maps$/, 'shrineEffect'],
   [/^(\d+)% increased Quantity of Items contained in Strongboxes in your Maps$/, 'boxLoot'],
   [/^Strongboxes opened in your Maps have (\d+)% chance to be openable again$/, 'boxAgain'],
-  [/^Your Maps have \+(\d+)% (?:\[SurpassChance\|Surpassing Chance\] )?to contain Sacred Flora$/, 'harvest']
+  [/^Your Maps have \+(\d+)% (?:\[SurpassChance\|Surpassing Chance\] )?to contain Sacred Flora$/, 'harvest'],
+  // Content counts, whole line or trailing tail. The tail forms appear in the export as
+  // "Additional Shrines in your Maps" and "Additional Strongboxes in your Maps", the same content
+  // the exact forms above describe; they reach 3 and 1 lines, fewer than the 22 and 15 the exact
+  // forms reach, so the pair cannot inflate a count.
+  [/^(?:Additional|Extra) (Shrines|Strongboxes) in your Maps$/, (m, what) => [what === 'Shrines' ? 'shrine' : 'strongbox', 100]],
+  [/^(?:Additional|Extra) Imprisoned Monsters in your Maps$/, () => ['essence', 100]],
+  // How many Maps the Atlas gives you (src/engine.js mapSupply) and how often one arrives a tier
+  // higher (mapTierUp). Both are per Map award, not per Map modifier, which is why they sit apart
+  // from the content-count rules above.
+  [/^(\d+)% increased Maps found in your Maps$/, 'mapSupply'],
+  [/^Tier \d+-\d+ Maps found have (\d+)% chance to become 1 tier higher$/, 'mapTierUp'],
+  [/^Unique Monsters in your Maps have (\d+)% increased Item Rarity$/, 'rarity'],
+  // Monster scaling inside a Map, matched per direction on purpose: the export carries both "more
+  // Life" and "less Life", and only the increases reach the engine.
+  [/^Monsters in your Maps have (\d+)% more Life$/, 'monsterLife'],
+  [/^Monsters in your Maps deal (\d+)% more Damage$/, 'monsterDamage']
 ];
 function engineStats(lines) {
   const stats = {};
   let mapped = 0;
   for (const line of lines) {
-    for (const [pattern, key] of rules) {
+    for (const [pattern, rule] of rules) {
       const match = line.match(pattern);
       if (!match) continue;
-      const value = Number(match[1]);
+      // A rule normally names its engine key and takes the line's first number. A rule whose wording
+      // carries a number of objects rather than a percentage returns both key and value itself.
+      const [key, value] = typeof rule === 'function' ? rule(match) : [rule, Number(match[1])];
       if (!(value > 0)) continue;
-      stats[key] = (stats[key] || 0) + (key === 'essenceMany' ? value * Number(match[2]) : value);
+      stats[key] = (stats[key] || 0) + value;
       mapped++;
       break;
     }

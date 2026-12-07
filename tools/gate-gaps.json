@@ -3,7 +3,7 @@
   "gaps": [
     {
       "id": "atlas-mod-wiring",
-      "oneLine": "935 of 1112 Atlas modifier lines change nothing; 68 are cheap to wire, 692 need league content (docs/ATLAS-GAPS.md)"
+      "oneLine": "869 of 1112 Atlas modifier lines change nothing; the 68 cheap ones are wired bar 2 refused wordings, 692 need league content (docs/ATLAS-GAPS.md)"
     },
     {
       "id": "essence-crafting",

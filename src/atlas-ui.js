@@ -371,7 +371,7 @@ function atlasEffectsPanel(){
   .map(([key,[label,percent]])=>[label,fmt(totals[key])+(percent?'%':'')]);
  return `<section class="panel">${panelTitle('Atlas Modifiers In Effect','✧','<span class="tag">'+state.atlas.allocated.length+' allocated</span>')}
  ${rows.length?meter(rows):'<p class="summaryText">No allocated Atlas passive changes your Maps yet. Every node whose modifiers are not simulated says so in its tooltip.</p>'}
- <p class="summaryText">Chance modifiers add one Strongbox, Shrine or Imprisoned Monster per 100%. Pack size, rarity, map effect, Shrine buffs, Essence tiers and Harvest chances feed the map model. The rest of the official export is shown for fidelity and does nothing here.</p></section>`;
+ <p class="summaryText">Chance modifiers add one Strongbox, Shrine or Imprisoned Monster per 100%. Pack size, rarity, map effect, Shrine buffs, Essence tiers and Harvest chances feed the map model. Maps found is a chance that the Map the device asks for arrives free, sometimes a tier higher, and the monster life and damage lines make the Map itself harder. The rest of the official export is shown for fidelity and does nothing here.</p></section>`;
 }
 function atlasTreePanel(){
  applyAtlasArt();

@@ -49,19 +49,22 @@ Keystone work is still the biggest single win for build identity: of the 48, 9 a
 
 | System | Total | Unwired | Reachable without new content |
 |---|---|---|---|
-| Atlas nodes | 1118 (968 allocatable) | 786 carry at least one line that does nothing | 67 |
-| Atlas modifier lines | 1112 | 935 | 68 |
-| Atlas stat keys | 14 in `ATLAS_STATS` (`src/atlas-graph.js:1-16`) | 18 keystones and 4 gateways carry nothing | 2 (`mapSupply`, `mapTierUp`) |
+| Atlas nodes | 1118 (968 allocatable) | 876 change nothing (233 fully live, 8 partly) | 2, both refused on purpose |
+| Atlas modifier lines | 1112 | 869 | 68 measured, 66 wired 2026-12-07 |
+| Atlas stat keys | 18 in `ATLAS_STATS` (`src/atlas-graph.js:1-20`) | 18 keystones and 4 gateways carry nothing | none left |
 
-Re-measured 2026-12-07 by `tools/atlas-line-audit.mjs`; the previous rows of this table had the line
+Re-measured 2026-12-07 by `tools/atlas-line-audit.mjs`; an earlier version of this table had the line
 and node counts swapped (935 lines, 786 nodes) and counted 15 keys. `docs/ATLAS-GAPS.md` is the
-deliverable: it splits the 935 by what wiring them would cost, and the answer is that **692 lines on
+deliverable: it splits the 869 by what wiring them would cost, and the answer is that **692 lines on
 605 nodes belong to league content this game does not run** (Expedition 59, Threads 56, Mercenary 49,
 Conquerors 47, Ritual 38, Blight 37, Abyss 36, Legion 35, and 23 more families), so the Atlas tree is
-not three levers away the way the passive tree was. The measured cheap batch is 68 lines on 67 nodes,
-58 of them `X% increased Maps found in your Maps` and `Tier 1-15 Maps found have X% chance to become
-1 tier higher` - both hooking knobs the map model already computes, and both acting on the loop that
-feeds itself, since every map tier clear pays an Atlas point and character XP.
+not three levers away the way the passive tree was. The cheap batch that measurement found - 68 lines
+on 67 nodes, 58 of them `X% increased Maps found in your Maps` and `Tier 1-15 Maps found have X%
+chance to become 1 tier higher` - landed the same day as `mapSupply`, `mapTierUp`, `monsterLife`,
+`monsterDamage`, hooked by `foundMap()` in `start('map')`: a Map the Atlas found is a run the device
+does not charge for, and may arrive one tier higher, never past `tierUnlocked()`. Both act on the loop
+that feeds itself, since every map tier clear pays an Atlas point and character XP. The two lines that
+batch refused, and why, are in `docs/ATLAS-GAPS.md`.
 
 ## 4. Defined but never usable
 

@@ -207,6 +207,17 @@ function mapMechanics(m){
   shrines:(m.scarabs.includes('scarabA')?3:0)+added('shrine')
  };
 }
+// The Atlas offers "X% increased Maps found in your Maps" and "Maps found have X% chance to become
+// 1 tier higher". This game commissions a Map from the device instead of carrying one in a bag, so
+// the honest reading is a chance that the Map you commission is one the Atlas already gave you: the
+// run costs no currency, and such a found Map can arrive one tier higher, held to the same ladder
+// the device list uses. One roll per run, so it can never hand out a stack of Maps.
+function foundMap(index){
+ const {mapSupply:supply,mapTierUp:tierUp}=atlasEffects();
+ if(!(supply>0)||Math.random()>=supply/100)return {index,found:false};
+ const higher=index+1<MAX_MAP_TIER&&tierUnlocked(index+2)&&Math.random()<tierUp/100;
+ return {index:higher?index+1:index,found:true,tier:higher};
+}
 const SKILLS = {
  cleave:['Cleave','A melee attack that hits enemies in an arc.',1,1,0],
  volley:['Heavy Strike','Single-target attack with a chance to deal Double Damage.',1.27,1,-.10],
@@ -772,10 +783,18 @@ function start(mode,index,map=state.map,stage){
  if(mode!=='campaign'&&!campaignDone())return 'Defeat Kitava, the Insatiable, to unlock the endgame.';
  if(mode==='map'){
   if(!tierUnlocked(index+1))return 'Clear the previous map tier first.';
-  const cost=mapPrice(map);
-  const missing=cost.find(([key,count])=>amount(key)<count);
-  if(missing)return 'You need '+missing[1]+' '+CURRENCY[missing[0]][0]+'.';
-  for(const [key,n] of cost)spend(key,n);
+  const found=foundMap(index);
+  if(!found.found){
+   const cost=mapPrice(map);
+   const missing=cost.find(([key,count])=>amount(key)<count);
+   if(missing)return 'You need '+missing[1]+' '+CURRENCY[missing[0]][0]+'.';
+   for(const [key,n] of cost)spend(key,n);
+  }
+  if(found.index!==index){
+   index=found.index;
+   map={...map,tier:index+1};
+   log('Found a Tier '+(index+1)+' Map on the Atlas · the device cost nothing.','◇','gold');
+  }else if(found.found)log('Found that Map on the Atlas already · the device cost nothing.','◇','gold');
  }
  if(mode==='boss'){
   const [,tier,invitation]=BOSSES[index];
