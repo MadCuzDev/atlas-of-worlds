@@ -8,7 +8,8 @@
 //
 // Ground truth, in the shipped data:
 //   ATLAS_TREE (src/atlas-tree.js) carries each node's official modifier lines as `l`, the wired
-//   subset as `s`, and `u` = how many of `l` this build does not consume.
+//   subset as `s`, and `u` = how many of `l` this build does not consume. On Mastery nodes, which
+//   the export ships without any lines, `u` is a flag rather than a count.
 //   ATLAS_STATS (src/atlas-graph.js) lists the keys the model consumes; atlasTotals() sums them
 //   over the allocated nodes, atlasEffects() turns the totals into the multipliers encounterData()
 //   and rewardItems() use, and mapMechanics() turns the chance keys into the number of Strongboxes,
@@ -121,8 +122,11 @@ const byKind = {};
 for (const node of Object.values(nodes)) byKind[node.kind] = (byKind[node.kind] || 0) + 1;
 console.log('nodes ' + Object.keys(nodes).length + ' (' + Object.entries(byKind).map(([k, v]) => k + ' ' + v).join(', ') +
   ') · ' + shipped.allocatable + ' allocatable · point budget ' + shipped.points);
+const masteryFlag = Object.values(nodes).filter(node => node.kind === 'mastery' && !(node.text || []).length && node.missing).length;
 console.log('official modifier lines ' + totalLines + ' · matched by a generator rule ' + (totalLines - rows.length) +
   ' · not consumed ' + rows.length + ' · nodes whose `u` disagrees with the rules ' + disagreement);
+console.log('`u` is a line count only on nodes that carry official text; ' + masteryFlag +
+  ' Mastery nodes carry it as a flag, with no text at all, and are not counted in the lines above');
 console.log('nodes by simulation: fully live ' + Object.values(nodes).filter(node => (node.text || []).length && !node.missing).length +
   ' · partly ' + shipped.partial.size + ' · nothing ' + shipped.unsimulated.size);
 console.log('keys the model consumes (' + Object.keys(shipped.stats).length + '): ' + Object.keys(shipped.stats).join(', '));
@@ -131,10 +135,9 @@ const names = {
   A: 'A cheap now · a new exact rule in tools/read-atlas-export.mjs plus the listed hook',
   B: 'B unclassified · read the wording before judging',
   C: 'C needs content this game does not run',
-  D: 'D needs a property of an object the model does not represent',
-  X: 'X SHOULD NOT HAPPEN · a line matches a rule but is still marked unconsumed'
+  D: 'D needs a property of an object the model does not represent'
 };
-for (const tier of ['A', 'B', 'C', 'D', 'X']) {
+for (const tier of ['A', 'B', 'C', 'D']) {
   const mine = rows.filter(row => row.tier === tier);
   if (!mine.length && tier !== 'X') continue;
   const perKey = {};

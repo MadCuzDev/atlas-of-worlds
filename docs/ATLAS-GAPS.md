@@ -1,14 +1,16 @@
 # Atlas modifiers this build cannot simulate
 
-Measured on `master` at `3b0ff58` (2026-12-07) by `tools/atlas-line-audit.mjs`, which walks the
+Measured on `master` at `e89ba03` (2026-12-07) by `tools/atlas-line-audit.mjs`, which walks the
 shipped graph (`src/atlas-tree.js` through `ATLAS_NODES` in `src/atlas-graph.js`) and treats a line
 as unconsumed when no rule in `tools/read-atlas-export.mjs` matches it. That is the same test the
 generator uses to write `s` and `u`, so the report and the in-game "Not simulated" legend cannot
-drift apart: the tool prints `nodes whose u disagrees with the rules 0`. Reproduce every number:
+drift apart: the tool prints `nodes whose u disagrees with the rules 0`, and
+`tools/test-atlas-coverage.mjs` fails the build if they ever do. Reproduce every number:
 
 ```bash
 node tools/atlas-line-audit.mjs            # the counts and the table below
 node tools/atlas-line-audit.mjs --lines    # every unconsumed line with its tier and node id
+node tools/test-atlas-coverage.mjs         # the same counts, as a gate
 ```
 
 ## What is live
@@ -31,6 +33,12 @@ ships without effects and which cannot be allocated at all).
 The two earlier counts in `docs/BACKLOG.md` were swapped and one key was miscounted: the line count
 is 935 unconsumed, not 1084; the node count is 786, not 935; and `ATLAS_STATS` has 14 keys, not 15.
 Corrected here and in the backlog.
+
+One shape to know before reading the data: `u` on a node is a **count of its own lines**, but on the
+149 Mastery nodes it is a **flag** - the official export gives them no lines at all, so they carry
+`u: 1` with an empty `l`. They are not part of the 1112 lines, cannot be allocated
+(`validAtlasTree`, `src/atlas-graph.js:56`), and their tooltip says the export gives them no effects.
+`tools/test-atlas-coverage.mjs` pins that shape, so a regeneration cannot turn it into a fake count.
 
 ## The honest split of the 935
 
@@ -83,5 +91,10 @@ is derived at read time by `atlasTotals()` and must never be written into the sa
 Mastery nodes (149) stay unallocatable and stay labelled: the official Atlas export
 (`grindinggear/atlastree-export`, linked from the Atlas screen's sources line) carries no Mastery
 effects, so there is no wording to wire. Gateway nodes connect orbits and carry no modifiers.
-Both are recorded in `tools/gate-gaps.json` as `atlas-mod-wiring`, and the coverage gate for the
-Atlas tree is a gap entry rather than a floor until a batch like tier A lands.
+Both are recorded in `tools/gate-gaps.json` as `atlas-mod-wiring`, whose one-line count is the
+measured 935. The coverage gate `tools/test-atlas-coverage.mjs` (in `node tools/gates.mjs`) does not
+fail on that backlog: it fails on the honesty around it - `u` matching the generator's own rules on
+every node, the node's stat bundle being exactly what those rules produce, every declared
+`ATLAS_STATS` key being read by `atlasEffects()`, the "Not implemented" label being present wherever
+nothing is simulated, and floors at 177 wired lines across 171 nodes with at most 935 unwired, so a
+regeneration cannot quietly lose Atlas wiring.

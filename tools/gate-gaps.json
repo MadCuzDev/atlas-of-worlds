@@ -1,7 +1,7 @@
 {
   "$comment": "Documented gaps: known unwired areas that are backlog scope, not regressions. tools/gates.mjs prints this count and never fails on these. docs/BACKLOG.md holds the detail behind each id; add an entry only next to a BACKLOG section that measures it.",
   "gaps": [
-    { "id": "atlas-mod-wiring", "oneLine": "1084 of 1112 Atlas modifier lines change nothing" },
+    { "id": "atlas-mod-wiring", "oneLine": "935 of 1112 Atlas modifier lines change nothing; 68 are cheap to wire, 692 need league content (docs/ATLAS-GAPS.md)" },
     { "id": "essence-crafting", "oneLine": "105 essence currencies can never be spent" },
     { "id": "support-quality", "oneLine": "support gem quality is display-only; no way to spend quality on supports" },
     { "id": "ascendancies", "oneLine": "no ascendancy choice or nodes" },
