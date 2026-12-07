@@ -6,3 +6,6 @@ opencode.json
 # Gate run records (evidence per run, judged after the fact, never shipped)
 .atlas-runs/
 
+# Browser smoke seeds: they seed a save into a browser origin, never shipped
+dist/seed-*.html
+

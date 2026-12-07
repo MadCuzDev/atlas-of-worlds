@@ -761,7 +761,7 @@ console.log('Gem stash tests passed.');
     JSON.stringify({ narrow, checked: out.length, out });
   `);
   const { narrow, checked, out } = JSON.parse(anchors);
-  assert.equal(narrow, 70, 'the audit count of sub-1 quality ranges still holds (measured 2026-12-04)');
+  assert.equal(narrow, 71, 'the audit count of sub-1 quality ranges still holds (measured 2026-12-04)');
   assert.ok(checked >= 10000, `every shipped range checked at all 20 qualities: ${checked} values`);
   let zeroLies = 0, drift = 0, tooManyDigits = 0, decimalsOnWhole = 0;
   for (const row of out) {

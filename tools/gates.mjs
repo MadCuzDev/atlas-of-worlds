@@ -30,6 +30,7 @@ const gates = [
   { name: 'gems', file: 'test-gems.mjs' },
   { name: 'gem data', file: 'test-gems-data.mjs', args: ['--offline'] },
   { name: 'gem quality data', file: 'test-gem-quality-data.mjs' },
+  { name: 'gem quality scaling', file: 'test-gem-quality-scaling.mjs' },
   { name: 'gem support data', file: 'test-gem-supports-data.mjs' },
   { name: 'gem rows', file: 'test-gem-rows.mjs' },
   { name: 'stash shelves', file: 'test-stash-equipment.mjs' },

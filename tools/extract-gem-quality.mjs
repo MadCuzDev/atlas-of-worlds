@@ -129,11 +129,6 @@ function main() {
   const census = new Map();
   let lines = 0, hooked = 0, skipped = 0, missing = [];
   for (const [slug, gem] of Object.entries(gems)) {
-    // Support gems are in the reference too, but PoEDB gives them no "Additional Effects
-    // From Quality" block: their quality column is the gem's own experience or cooldown
-    // bonus, not a scaling of the supported skill. Modelling support quality is a separate
-    // step (docs/BACKLOG.md), so they are skipped here rather than reported as missing.
-    if ((gem.t || []).includes('Support')) continue;
     const file = path.join(CACHE, slug + '.html');
     if (!existsSync(file)) { missing.push(slug); continue; }
     const parsed = parseQualityBlock(readFileSync(file, 'utf8'));

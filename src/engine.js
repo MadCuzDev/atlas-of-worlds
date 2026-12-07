@@ -1362,6 +1362,26 @@ function supportRules(entry, skill, who) {
     }
     status.applies = true;
     status.why = '';
+    // Support's own quality (from Gemcutter's Prisms) scales its effect numerically.
+    // gemQualityEffects returns { more, dmg, speed, byType, lines } from GEM_QUALITY[slug].
+    if (gem.quality > 0) {
+      const qe = typeof gemQualityEffects === 'function'
+        ? gemQualityEffects({ ...gem, level: status.level, quality: gem.quality })
+        : null;
+      if (qe) {
+        // Apply the quality 'more' multiplier to the support's overall more and per-type more
+        if (qe.more !== 1) {
+          out.more *= qe.more;
+          for (const [type, mult] of Object.entries(qe.byType)) {
+            out.moreType[type] = (out.moreType[type] || 1) * mult;
+          }
+        }
+        // Apply the quality speed multiplier
+        if (qe.speed !== 1) out.speed *= qe.speed;
+        // Quality-interpolated lines are shown via UI separately from supportRules so they
+        // appear once, not both here and in src/ui.js; the numeric hooks above do the scaling.
+      }
+    }
     // A support can bite on one line and be refused on another ("Awakened Brutality" gives the
     // critical multiplier to a spell but its physical damage line needs a physical skill). The
     // player sees the applied numbers, so the refused half has to be named too, or the number
