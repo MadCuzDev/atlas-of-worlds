@@ -251,7 +251,7 @@ function forge(){
  }).join('');
  const protectedMods=item.locks.map(l=>({pre:'Prefixes Cannot Be Changed',suf:'Suffixes Cannot Be Changed',attack:'Cannot Roll Attack Modifiers',caster:'Cannot Roll Caster Modifiers',multi:'Can Have up to 3 Crafted Modifiers'}[l])).join(' · ');
  const donors=awakenerDonors(item);
- const source=item.rarity==='relic'?'Tabula Rasa':SLOT[item.slot][2][item.base];
+ const source=resolveBaseName(item);
  return screenTitle('Crafting','Use currency or the Crafting Bench on equipped items or items in your stash.')+
  `<section class="panel">${panelTitle('Item','⚒')}
  <div class="field"><label for="craftItem">Item</label><select id="craftItem" data-select-item><optgroup label="Equipped">${Object.entries(state.gear).map(([slot,i])=>itemOption(i,slot)).join('')}</optgroup><optgroup label="Equipment stash">${state.bag.map(i=>itemOption(i,i.id)).join('')}</optgroup></select></div>

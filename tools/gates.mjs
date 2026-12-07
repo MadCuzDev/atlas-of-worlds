@@ -44,6 +44,7 @@ const gates = [
   { name: 'campaign', file: 'test-campaign.mjs' },
   { name: 'character slots', file: 'test-characters.mjs' },
   { name: 'save roundtrip', file: 'test-save-roundtrip.mjs' },
+  { name: 'item identity', file: 'test-item-identity.mjs' },
   { name: 'src syntax', file: 'check-src-syntax.mjs' },
 ];
 

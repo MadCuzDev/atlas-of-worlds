@@ -2572,16 +2572,28 @@ const give=(key,count=1)=>{state.cash[key]=amount(key)+count;};
 const spend=(key,count=1)=>{if(amount(key)<count)return false;give(key,-count);return true;};
 const clone=value=>JSON.parse(JSON.stringify(value));
 const id=()=>globalThis.crypto?.randomUUID?.() || Math.random().toString(36).slice(2);
+// An item's base is the pair (index, name): SLOT's third entry is the name list and BASES is
+// the row that same index reads for damage and armour, so every writer has to move the two
+// halves together. Writing one without the other is what makes a stale index show one base
+// and hit like another once the tables grow.
+const setBase=(item,index)=>{
+ const list=SLOT[item.slot]?.[2];
+ if(!list||!Number.isInteger(index)||index<0||index>=list.length)return false;
+ item.base=index;item.baseName=list[index];
+ return true;
+};
 function makeItem(slot,ilvl,rarity='normal',starter=false){
  const quality=0, base=starter?0:BASES[slot].findLastIndex((b,index)=>index===0||ilvl>=b.level);
  const item={id:id(),slot,ilvl,base,rarity,quality,sockets:JEWELLERY.includes(slot)?0:1,links:1,
-  colors:JEWELLERY.includes(slot)?[]:['R'],mods:[],locks:[],implicit:[],corrupt:false};
+  colors:JEWELLERY.includes(slot)?[]:['R'],mods:[],locks:[],implicit:[],corrupt:false,
+  baseName:SLOT[slot][2][base]};
  if(rarity==='relic')makeTabula(item);
  else if(rarity!=='normal')reroll(item,rarity);
  return item;
 }
 function makeTabula(item){
- item.base=0;item.rarity='relic';item.mods=[];item.implicit=[];item.sockets=6;item.links=6;item.colors=Array(6).fill('W');
+ item.rarity='relic';item.mods=[];item.implicit=[];item.sockets=6;item.links=6;item.colors=Array(6).fill('W');
+ setBase(item,0);
 }
 function migrate(x){
  if(!x||x.v!==1)return x;
@@ -2633,6 +2645,18 @@ function migrate(x){
  if(x.gear&&!Object.hasOwn(x.gear,'ring2'))x.gear.ring2=makeItem('ring2',1,'normal',true);
  migrateCampaign(x);
  if(x.cash&&x.cash.essence){x.cash.essGreed7=(x.cash.essGreed7||0)+x.cash.essence;delete x.cash.essence;}
+ // An item's base is a NAME, not an index. A base table grows between builds, and an index
+ // that is out of the current table would be refused by validSave - and a refusal is not a
+ // warning, it is a deleted character (readSlot answers null, the page opens character
+ // creation, and creating a character writes over the only copy of that slot). So the base
+ // is resolved HERE, before validSave ever sees the save: the saved baseName wins, a save
+ // that predates baseName keeps its index, and a base that matches nothing falls back to
+ // the slot's first base. resolveBaseName rewrites the index to match, so every reader
+ // after this one sees the same base. This runs even for terminology===2 saves.
+ for(const item of [...Object.values(x.gear||{}),...(Array.isArray(x.bag)?x.bag:[])]){
+  resolveBaseName(item);
+  if(item?.imprint)resolveBaseName(item.imprint);
+ }
  if(x.terminology===2)return x;
  for(const [k,to] of [['craft','spark'],['key','polaric'],['crest','flux']]){
   if(x.cash?.[k])x.cash[to]=(x.cash[to]||0)+x.cash[k];
@@ -2785,8 +2809,35 @@ function reroll(item,rarity,count,forced,bias){
  }
  item.locks=[];
 }
+// Resolve an item's base name from its baseName field (preferred) or base index (fallback).
+// For relics, always returns 'Tabula Rasa'. If baseName is present but not found in the
+// current SLOT table, repairs the item to that slot's index-0 base and returns that name.
+function resolveBaseName(item){
+ // A relic is Tabula Rasa, which is the slot's first base. Its index is normalised too: a
+ // relic that kept an index from a table this build no longer has would label itself correctly
+ // and be powered by an undefined BASES row.
+ if(item?.rarity==='relic'){setBase(item,0);return 'Tabula Rasa';}
+ const slotBases = SLOT[item?.slot]?.[2];
+ if(!slotBases) return 'Unknown';
+ if(typeof item.baseName==='string'&&item.baseName){
+  const idx = slotBases.indexOf(item.baseName);
+  // The name wins, and the index is moved to match: BASES is read by index, so a name and
+  // an index that disagree would label the item one base and power it as another.
+  if(setBase(item,idx)) return item.baseName;
+  setBase(item,0);
+  return slotBases[0];
+ }
+ // No baseName: fall back to index
+ if(Number.isInteger(item.base) && item.base >= 0 && item.base < slotBases.length){
+  setBase(item,item.base);
+  return slotBases[item.base];
+ }
+ // Invalid index: repair to index 0
+ setBase(item,0);
+ return slotBases[0];
+}
 function revealName(item){
- return item.rarity==='relic'?'Tabula Rasa':SLOT[item.slot][2][item.base];
+ return resolveBaseName(item);
 }
 function rarityLabel(item){return {normal:'Normal',magic:'Magic',rare:'Rare',relic:'Unique'}[item.rarity];}
 function poeUrl(name){
@@ -3176,7 +3227,7 @@ function completeQuest(key,level){
  }else if(items?.slot){
   if(state.bag.length<42){
    const item=makeItem(items.slot,level);
-   item.base=items.base;
+   setBase(item,items.base);
    state.bag.unshift(item);
   }else{give('spark',2);reward='2 × '+CURRENCY.spark[0]+' (stash equipment full)';}
  }else if(items)for(const [currency,count] of Object.entries(items))give(currency,count);
@@ -5252,7 +5303,7 @@ function forge(){
  }).join('');
  const protectedMods=item.locks.map(l=>({pre:'Prefixes Cannot Be Changed',suf:'Suffixes Cannot Be Changed',attack:'Cannot Roll Attack Modifiers',caster:'Cannot Roll Caster Modifiers',multi:'Can Have up to 3 Crafted Modifiers'}[l])).join(' · ');
  const donors=awakenerDonors(item);
- const source=item.rarity==='relic'?'Tabula Rasa':SLOT[item.slot][2][item.base];
+ const source=resolveBaseName(item);
  return screenTitle('Crafting','Use currency or the Crafting Bench on equipped items or items in your stash.')+
  `<section class="panel">${panelTitle('Item','⚒')}
  <div class="field"><label for="craftItem">Item</label><select id="craftItem" data-select-item><optgroup label="Equipped">${Object.entries(state.gear).map(([slot,i])=>itemOption(i,slot)).join('')}</optgroup><optgroup label="Equipment stash">${state.bag.map(i=>itemOption(i,i.id)).join('')}</optgroup></select></div>
