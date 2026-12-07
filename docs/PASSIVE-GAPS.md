@@ -48,9 +48,15 @@ inventing a number for it would make the ✕ marks lie.
 ## The cheapest honest wins left, in order
 
 1. **Weapon base classes.** Give items a base class and add one `classAny()` gate, and the biggest
-   family opens up. Six families alone are ~66 lines: "increased Physical Damage with Maces or
-   Sceptres" 15, "… with Axes" 12, "Attack Speed with Wands" 11, "Critical Strike Chance with
-   Swords" 11, "Attack Speed with Claws" 9, "Attack Speed with Axes" 8.
+   family opens up. Re-measured 2026-12-07 over the shipped tree and the shipped rules table
+   (`Temp/weapon-class-recheck.mjs`, same enumeration as this file's generator): **462** stat lines
+   on **230** nodes name a weapon class (the 606 above also counts "while holding a Shield" and
+   "Main Hand Weapon", which need held-item state, not a base class); **404** of them are still
+   unmapped, and **160 lines on 114 nodes** need nothing else - strip the class phrase and the rest
+   of the wording is already a live rule, so a base-class tag alone switches them on. By class:
+   Maces or Sceptres 35, Swords 31, Wands 30, Axes 25, Claws 24, Staves 12, Bows 3. The
+   prerequisite is mechanical: `build()` only knows which of the four generic `BASES.weapon`
+   prototypes is equipped, so no existing `mod()` key can be scoped to one class.
 2. **Per-attribute scaling** ("X% increased Evasion Rating per 10 Intelligence"). `build()` already
    knows every attribute; this is arithmetic, not a new system.
 3. **A duration and cooldown number.** Unblocks "Skill Effect Duration" 18, "Stance Skills have +#
