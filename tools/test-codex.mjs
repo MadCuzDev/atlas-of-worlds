@@ -112,6 +112,61 @@ const report = vm.runInContext(`(() => {
       readsForward(plain, 'the panel of ' + row.id);
     }
   }
+  // A clicked row is a PAGE of its own now, and a hover previews that same body: the shelf list has
+  // to be gone under it, the entry's own name has to be the heading, the shelf has to stay one action
+  // away, and every row a list draws has to resolve back to its entry through the shelf printed on it.
+  const entryPages = [];
+  for (const path of ['gear/weapon', 'gear/amulet', 'gems/skill', 'gems/support', 'currency/orbs',
+    'atlas/nodes', 'campaign/acts', 'passives/stats']) {
+    const [sectionId, subId] = path.split('/');
+    const leaf = codexLeaf(sectionId, subId);
+    codexNavigate(path);
+    const rows = codexLeafRows(sectionId, subId);
+    const list = codexBody();
+    // A row in the middle of the shelf, so both neighbours exist wherever the shelf has three rows.
+    const at = Math.min(3, Math.floor((rows.length - 1) / 2));
+    const row = rows[at];
+    codexOpen = row.id;
+    const page = codexBody(), screen = codexScreen(), detail = row.detail(), preview = codexPreviewHtml(row, leaf);
+    entryPages.push({
+      path, rows: rows.length, at,
+      listed: Math.min(rows.length, CODEX_PAGE),
+      // A hover looks its row up by the shelf printed on the row; a row that does not resolve is a row
+      // whose preview silently does nothing.
+      hoverMisses: rows.filter(each => codexRowAt(path, each.id) !== each).length,
+      leafMarks: list.split('data-codex-leaf="' + path + '"').length - 1,
+      entryPage: page.split('class="panel codexDetail codexEntry"').length - 1,
+      listRows: page.split('class="codexRow"').length - 1,
+      detailTwice: page.split(detail).length - 1,
+      heading: screen.includes('<h1>' + row.name + '</h1>'),
+      // The breadcrumb names the entry and offers the way back, so a player who opens an entry from a
+      // search still sees which shelf it came from and can get there.
+      crumbBack: screen.includes('\u203a</span>' + escapeHTML(row.name)) &&
+        screen.split('data-action="codex-close"').length - 1 >= 2,
+      back: page.includes('data-action="codex-close">Back to ' + escapeHTML(leaf.label)),
+      steps: page.split('class="btn small codexStep"').length - 1,
+      position: page.includes('entry ' + (rows.indexOf(row) + 1) + ' of ' + rows.length),
+      previewHasName: preview.includes(escapeHTML(row.name)),
+      previewHasDetail: preview.includes(detail),
+      // The old behaviour: the detail appended under a list that stayed on screen.
+      oldAppend: /class="panel codexDetail">/.test(page)
+    });
+    codexOpen = '';
+  }
+  // A row clicked out of a search result lands on the shelf that holds it, and the entry page then
+  // counts itself against the filtered shelf, not the whole of it.
+  codexNavigate('gems/skill');
+  codexQuery = 'fire';
+  const fireRows = codexRowsOf('gems', 'skill', 'fire');
+  codexOpen = fireRows[0].id;
+  const firePage = codexBody();
+  const fireEntry = {
+    named: firePage.includes(fireRows[0].name),
+    filtered: firePage.includes('entry 1 of ' + fireRows.length) && /matching “fire”/.test(firePage),
+    smallerThanShelf: fireRows.length < codexLeafCount('gems', 'skill')
+  };
+  codexQuery = ''; codexOpen = ''; codexNavigate('');
+
   // The section pages, with no leaf picked yet.
   for (const section of CODEX_SECTIONS) {
     codexNavigate(section.id);
@@ -173,6 +228,7 @@ const report = vm.runInContext(`(() => {
   }
   return {
     problems, shelves, total, swordHits, orbHits, essenceHits, essenceMore, essenceTotal, noneHits,
+    entryPages, fireEntry,
     shelfHits, wideHits, toolsInside, wordedSupport,
     supportBadged: supportRows.filter(r => r.badge).length,
     widenTo: widen ? widen[1] : null, widenLabel: widen ? widen[2] : null,
@@ -206,7 +262,7 @@ const report = vm.runInContext(`(() => {
 
 const { problems, shelves, total, swordHits, orbHits, essenceHits, essenceMore, essenceTotal,
   noneHits, home, sectionIds, gear, weaponClasses, shared, types, plumbing, named,
-  shelfHits, wideHits, toolsInside, wordedSupport, supportBadged,
+  shelfHits, wideHits, toolsInside, wordedSupport, supportBadged, entryPages, fireEntry,
   widenTo, widenLabel, sectionWidenTo, sectionWidenLabel, blankBox } = report;
 
 if (problems.length) {
@@ -293,6 +349,39 @@ assert.ok(/whole Codex/.test(sectionWidenLabel || ''), 'the section widen button
 // The keystroke handler repaints #codexTools only, so the buttons have to be inside that span.
 assert.ok(toolsInside, 'the search buttons are not inside <span id="codexTools">, so typing would never show them');
 assert.ok(!/codex-search-all|codex-clear/.test(blankBox), 'an empty search box still offers search buttons');
+// The row behaviour the player asked for: hovering a Codex row previews the entry, clicking it opens a
+// page for that one entry instead of printing the details under the list. Pinned as rendered output,
+// because that is what both the hover and the click read.
+assert.equal(entryPages.length, 8, 'the entry-page check only ran on ' + entryPages.length + ' shelves');
+for (const e of entryPages) {
+  assert.equal(e.hoverMisses, 0, e.hoverMisses + ' rows of ' + e.path +
+    ' cannot be looked up from the shelf printed on the row, so hovering them would do nothing');
+  assert.equal(e.leafMarks, e.listed, 'the ' + e.path + ' list names its shelf on ' + e.leafMarks +
+    ' of the ' + e.listed + ' rows it draws');
+  assert.equal(e.entryPage, 1, 'opening a ' + e.path + ' row does not render an entry page');
+  assert.equal(e.listRows, 0, 'the ' + e.path + ' entry page still draws the shelf list under the entry');
+  assert.ok(!e.oldAppend, 'the detail of a ' + e.path + ' row is still appended under the list');
+  assert.equal(e.detailTwice, 1, 'the ' + e.path + ' entry page prints its detail ' + e.detailTwice + ' times');
+  assert.ok(e.heading, 'an open ' + e.path + ' entry does not name itself in the screen heading');
+  assert.ok(e.crumbBack, 'the breadcrumb of an open ' + e.path + ' entry cannot step back to its shelf');
+  assert.ok(e.back, 'the ' + e.path + ' entry page has no action back to the shelf it came from');
+  assert.ok(e.position, 'the ' + e.path + ' entry page does not say which entry of its shelf it is');
+  assert.ok(e.previewHasName && e.previewHasDetail, 'the hover preview of a ' + e.path +
+    ' row shows less than the page that row opens');
+}
+// The neighbours on the shelf: an entry in the middle of a shelf steps to both sides, and the buttons
+// only disappear at the ends, where there is genuinely nothing on that side.
+for (const e of entryPages) {
+  const wants = (e.at > 0 ? 1 : 0) + (e.at < e.rows - 1 ? 1 : 0);
+  assert.equal(e.steps, wants, 'the ' + e.path + ' entry page offers ' + e.steps +
+    ' neighbour buttons where its shelf calls for ' + wants);
+}
+// A row clicked out of a search result opens on the shelf that holds it and counts itself against the
+// matches on screen, never against the whole shelf.
+assert.ok(fireEntry.named, 'a gem clicked out of a "fire" search does not open its own page');
+assert.ok(fireEntry.smallerThanShelf && fireEntry.filtered,
+  'an entry opened from a search does not count itself against the filtered shelf');
+
 // The rule the user chose: content this build cannot use yet is listed and badged, never hidden.
 const essences = shelves.find(s => s.path === 'currency/essences');
 assert.ok(essences.badge >= 100, 'the Essences shelf badges only ' + essences.badge +

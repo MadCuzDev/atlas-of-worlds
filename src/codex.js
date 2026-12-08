@@ -38,6 +38,13 @@ const CODEX_GEAR = [
 
 let codexPath = '', codexQuery = '', codexOpen = '', codexShown = CODEX_PAGE;
 const codexCache = new Map();
+// codexOpen is the ENTRY the screen is on, not a row expanded inside the list: on a shelf path it
+// replaces the list with that entry's own page. The hover preview keeps its own anchor state, in the
+// shape the passive and Atlas tooltips already use.
+// `var`, not `let`: this file injects AFTER ui.js, and ui.js hides every open preview from update(),
+// which runs while its own boot code executes. A hoisted function declaration may reach these, a
+// temporal-dead-zone binding would throw and take the whole screen down with it.
+var codexTooltipAnchor = null, codexTooltipDismiss;
 
 const codexBadge = (text, tone = '') => `<span class="codexBadge${tone ? ' ' + tone : ''}">${text}</span>`;
 const codexNotice = text => `<p class="notice">${text}</p>`;
@@ -440,10 +447,90 @@ function codexSearchResults(sectionId) {
   return codexNotice(hits ? hits + ' Codex entries match “' + codexQuery.trim() + '”.' : 'No Codex entry matches “' + codexQuery.trim() + '”.') + (panels || '');
 }
 function codexRowHtml(row, path) {
-  return `<button type="button" class="codexRow${codexOpen === row.id ? ' open' : ''}" data-action="codex-open" data-value="${row.id}" data-codex-leaf="${path}">
+  // The caret points forward because the row is a way into a page, not a disclosure that opens in
+  // place. data-codex-leaf is what a hover reads to find this row again in its own shelf.
+  return `<button type="button" class="codexRow" data-action="codex-open" data-value="${row.id}" data-codex-leaf="${path}">
   ${row.icon ? `<img class="gemicon" src="${row.icon}" alt="">` : ''}
   <span><strong>${escapeHTML(row.name)}</strong><small>${escapeHTML(row.meta)}</small></span>
-  ${row.badge ? codexBadge(row.badge, 'dim') : ''}<i class="codexCaret" aria-hidden="true">${codexOpen === row.id ? '−' : '+'}</i></button>`;
+  ${row.badge ? codexBadge(row.badge, 'dim') : ''}<i class="codexCaret" aria-hidden="true">›</i></button>`;
+}
+// A row is addressable by the shelf it was drawn from plus its own id, so the hover preview needs no
+// second copy of the row data and cannot drift from the list.
+const codexRowAt = (path, id) => {
+  const [section, sub] = String(path || '').split('/');
+  return codexLeafRows(section, sub).find(row => row.id === id) || null;
+};
+// The entry the screen is on: only a shelf path holds one, and a path change or a search drops it.
+// A query the entry no longer matches drops it too, so the page never shows an entry the shelf its
+// breadcrumb names would not list.
+function codexEntryRow() {
+  const [sectionId, subId] = codexPath.split('/');
+  if (!codexOpen || !codexLeaf(sectionId, subId)) return null;
+  return codexRowsOf(sectionId, subId, codexQuery.trim().toLowerCase()).find(row => row.id === codexOpen) || null;
+}
+// The preview and the page print the same body from row.detail(): a hover can never promise more than
+// the click delivers, and the click never hides a fact the preview showed.
+const codexPreviewHtml = (row, leaf) => `<div class="passiveTooltipKind">${escapeHTML(leaf ? leaf.label : 'Codex')}</div>
+  <strong>${escapeHTML(row.name)}</strong>
+  ${row.meta ? `<p class="codexPreviewMeta">${escapeHTML(row.meta)}</p>` : ''}
+  ${row.detail()}
+  <p class="codexPreviewHint">Click to open the full entry.</p>`;
+// The test vm has no DOM: the tooltip only ever runs from a browser event, and every read of the
+// element goes through here, so a headless render never reaches for one. A declaration, so ui.js can
+// hide a preview from its boot-time update() even though this file injects after it.
+function codexTooltipElement() {
+  return typeof document === 'object' && document.getElementById ? document.getElementById('codexTooltip') : null;
+}
+function hideCodexTooltip() {
+  clearTimeout(codexTooltipDismiss);
+  if (codexTooltipAnchor) codexTooltipAnchor.removeAttribute('aria-describedby');
+  codexTooltipAnchor = null;
+  const tip = codexTooltipElement();
+  if (tip) tip.hidden = true;
+}
+function queueCodexTooltipDismiss() {
+  clearTimeout(codexTooltipDismiss);
+  codexTooltipDismiss = setTimeout(hideCodexTooltip, 180);
+}
+function showCodexTooltip(anchor) {
+  const tip = codexTooltipElement(), row = codexRowAt(anchor.dataset.codexLeaf, anchor.dataset.value);
+  if (!tip || !row) return;
+  hideCodexTooltip();
+  const [sectionId, subId] = String(anchor.dataset.codexLeaf || '').split('/');
+  tip.innerHTML = codexPreviewHtml(row, codexLeaf(sectionId, subId));
+  tip.hidden = false;
+  codexTooltipAnchor = anchor;
+  anchor.setAttribute('aria-describedby', tip.id);
+  // The same clamp the passive board uses: below the row when there is room, above it when there is
+  // not, beside it when neither side fits, so a preview is never cut off by a screen edge.
+  const box = anchor.getBoundingClientRect(), { width, height } = tip.getBoundingClientRect();
+  const inset = 10, gap = 8;
+  let left = box.left + (box.width - width) / 2;
+  let top = box.bottom + gap;
+  if (top + height > innerHeight - inset) {
+    top = box.top - gap - height;
+    if (top < inset) {
+      top = box.top;
+      left = box.right + gap + width <= innerWidth - inset ? box.right + gap : box.left - gap - width;
+    }
+  }
+  tip.style.left = clamp(left, inset, Math.max(inset, innerWidth - width - inset)) + 'px';
+  tip.style.top = clamp(top, inset, Math.max(inset, innerHeight - height - inset)) + 'px';
+}
+// The entry page: the shelf stays one click away in the breadcrumb and the back button, and the
+// neighbours on the same shelf are here too, so reading 352 weapon bases is a walk down the shelf
+// rather than a search per base.
+function codexEntryPage(rows, row, leaf, section) {
+  const at = rows.indexOf(row);
+  const step = (offset, label) => {
+    const other = rows[at + offset];
+    return other ? `<button type="button" class="btn small codexStep" data-action="codex-open" data-value="${other.id}" data-codex-leaf="${codexPath}" title="${escapeHTML(label + ': ' + other.name)}">${escapeHTML(label)}<small>${escapeHTML(other.name)}</small></button>` : '';
+  };
+  return `<section class="panel codexDetail codexEntry">${panelTitle(row.name, leaf.symbol, row.badge ? codexBadge(row.badge, 'dim') : '')}
+  ${row.meta ? `<p class="codexLead">${escapeHTML(row.meta)}</p>` : ''}
+  ${row.detail()}
+  <div class="buttonrow codexEntryNav">${step(-1, 'Previous entry')}<button type="button" class="btn small" data-action="codex-close">Back to ${escapeHTML(leaf.label)}</button>${step(1, 'Next entry')}</div>
+  <p class="notice">${escapeHTML(section.label)} › ${escapeHTML(leaf.label)} · entry ${at + 1} of ${rows.length}${codexQuery.trim() ? ' matching “' + escapeHTML(codexQuery.trim()) + '”' : ''} on this shelf.</p></section>`;
 }
 // The screen: heading, breadcrumb and search stay put; everything below them is codexBody(), so a
 // keystroke repaints only the list and the search box keeps the caret (the Atlas and passive
@@ -452,10 +539,13 @@ function codexScreen() {
   const [sectionId] = codexPath.split('/');
   const section = codexSection(sectionId);
   const leaf = codexLeaf(sectionId, codexPath.split('/')[1]);
+  const entry = codexEntryRow();
   const crumb = codexPath ? `<div class="codexCrumb"><button type="button" class="textbtn" data-action="codex-path" data-value="">Codex</button><span>›</span>${
-    leaf ? `<button type="button" class="textbtn" data-action="codex-path" data-value="${section.id}">${section.label}</button><span>›</span>${leaf.label}` : section.label}</div>` : '';
-  return screenTitle(leaf ? leaf.label : section ? section.label : 'Codex',
-    leaf ? section.label + ' · every entry read straight from the tables this build ships'
+    leaf ? `<button type="button" class="textbtn" data-action="codex-path" data-value="${section.id}">${section.label}</button><span>›</span>${
+      entry ? `<button type="button" class="textbtn" data-action="codex-close">${leaf.label}</button><span>›</span>${escapeHTML(entry.name)}` : leaf.label}` : section.label}</div>` : '';
+  return screenTitle(entry ? entry.name : leaf ? leaf.label : section ? section.label : 'Codex',
+    entry ? `${section.label} › ${leaf.label} · one entry, read straight from the tables this build ships`
+      : leaf ? section.label + ' · every entry read straight from the tables this build ships'
       : 'Everything this build ships, shelf by shelf: ' + codexLeaves('').reduce((n, l) => n + codexLeafCount(l.section.id, l.sub.id), 0) + ' entries. Content the tables carry but the engine cannot use yet is listed and badged, never hidden.')
     + crumb + codexSearch() + `<div id="codexBody">${codexBody()}</div>`;
 }
@@ -476,10 +566,12 @@ function codexBody() {
   }
   const rows = codexRowsOf(sectionId, subId, codexQuery.trim().toLowerCase());
   const opened = codexOpen ? rows.find(row => row.id === codexOpen) : null;
+  // A clicked row IS the page now: the list is replaced rather than left above a panel, so the entry
+  // the player asked for is what they are looking at, with its own name in the heading.
+  if (opened) return codexEntryPage(rows, opened, leaf, section);
   return `<section class="panel">${panelTitle(leaf.label, leaf.symbol, `<span class="tag">${rows.length}</span>`)}
     ${rows.length > codexShown ? codexNotice('Showing the first ' + codexShown + ' of ' + rows.length + '.') : ''}
     <div class="codexListRows">${rows.slice(0, codexShown).map(row => codexRowHtml(row, codexPath)).join('') || codexNotice('Nothing on this shelf matches “' + codexQuery.trim() + '”.')}</div>
-    ${rows.length > codexShown ? `<div class="buttonrow"><button type="button" class="btn small" data-action="codex-more">Show ${CODEX_PAGE} more</button></div>` : ''}</section>`
-    + (opened ? `<section class="panel codexDetail">${panelTitle(opened.name, leaf.symbol, opened.badge ? codexBadge(opened.badge, 'dim') : '')}${opened.detail()}</section>` : '');
+    ${rows.length > codexShown ? `<div class="buttonrow"><button type="button" class="btn small" data-action="codex-more">Show ${CODEX_PAGE} more</button></div>` : ''}</section>`;
 }
 function codexNavigate(path) { codexPath = path; codexOpen = ''; codexShown = CODEX_PAGE; codexQuery = ''; }

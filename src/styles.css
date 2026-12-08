@@ -205,8 +205,7 @@ printed below the shelf, which is where the eye already is. */
 .codexCount{font:700 11px var(--mono);color:#b1b9b5;border:1px solid #3b4241;border-radius:4px;background:#222727;padding:2px 6px}
 .codexListRows{display:grid;gap:6px;margin:4px 0 10px}
 .codexRow{border:1px solid #343a39;background:#202425;border-radius:6px;min-width:0;padding:8px 9px;text-align:left;display:flex;align-items:center;gap:9px;color:inherit}
-.codexRow:hover{border-color:#a47c52;background:#2b2923}
-.codexRow.open{border-color:#9a704c;background:#2c251e}
+.codexRow:hover,.codexRow:focus-visible{border-color:#a47c52;background:#2b2923}
 .codexRow>span{flex:1;min-width:0}
 .codexRow strong{font-size:13px;display:block;color:inherit}
 .codexRow small{display:block;font-size:11px;color:var(--muted)}
@@ -214,12 +213,33 @@ printed below the shelf, which is where the eye already is. */
 .codexBadge.dim{color:#c0a06a;border-color:#4b4130;background:#2a251d}
 .codexBadge.ok{color:#a2d2b9;border-color:#385044;background:#21332c}
 .codexCaret{margin-left:auto;font:700 14px var(--mono);font-style:normal;color:#8f938f}
-.codexRow.open .codexCaret{color:#edbe7f}
+.codexRow:hover .codexCaret,.codexRow:focus-visible .codexCaret{color:#edbe7f}
 .codexLead{font-size:13px;color:#c8cecb;margin:0 0 11px}
 .codexList{list-style:none;margin:6px 0 12px;padding:0}
 .codexList li{border-top:1px solid #343a39;padding:6px 0;font-size:13px;color:#c9cecb}
 .codexList li:first-child{border-top:0}
 .codexDetail{border-color:#6b4c2f;background:#1d1c1a}
+/* A Codex row previews its entry on hover and opens that entry on click, and both print the same
+   body: the preview is the page's own text, capped to the viewport, with a wide per-level table
+   scrolling inside it instead of widening the box past the screen. */
+.codexTooltip{width:min(460px,calc(100vw - 20px));max-width:min(460px,calc(100vw - 20px));
+ /* A gem row's entry carries a per-level table forty rows deep. The preview keeps the shelf readable
+    instead of covering it, and the page the click opens still prints the whole table. */
+ max-height:min(66vh,560px);padding:11px 13px;font-size:12px;
+ /* Clicks pass straight through the preview to the row underneath it: a preview that could be clicked
+    would swallow the click that opens the entry, which is the one action it exists to lead to. */
+ pointer-events:none}
+.codexTooltip strong{font-size:17px}
+.codexTooltip .codexGrid{font-size:11px}
+.codexPreviewMeta{margin:0}
+.codexPreviewHint{color:#9c9a8f;font-size:11px}
+/* The neighbours on the same shelf sit either side of the way back, so walking 352 weapon bases is
+   one button per step instead of a search per base. */
+.codexEntryNav{flex-wrap:wrap;margin-top:15px}
+.codexEntryNav .btn{flex:1;min-width:132px}
+.codexStep{flex-direction:column;align-items:flex-start;gap:1px;text-align:left;padding:5px 9px}
+.codexStep small{font-size:11px;font-weight:500;color:var(--muted);overflow:hidden;white-space:nowrap;text-overflow:ellipsis;max-width:100%}
+@media(max-width:625px){.codexEntryNav .btn{min-width:0}.codexTooltip{font-size:11px}}
 .codexTable{margin:10px 0 4px}
 .codexTable summary{cursor:pointer;color:var(--gold);font-weight:650;font-size:13px;padding:3px 0}
 .codexScroll{overflow-x:auto;margin-top:8px}

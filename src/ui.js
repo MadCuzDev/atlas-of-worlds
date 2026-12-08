@@ -365,6 +365,7 @@ function update(preserveFocus=true,keepTree=false){
  if(!keepTree){
   hidePassiveTooltip();
   hideAtlasTooltip();
+  hideCodexTooltip();
   treeRememberScroll();
   atlasRememberScroll();
   $('.shell').classList.toggle('tree-open',view==='passives'||view==='atlas');
@@ -559,6 +560,13 @@ function focusScreenHeading(){
  heading.setAttribute('tabindex','-1');
  heading.focus({preventScroll:true});
 }
+// Opening an entry, and going back from one, is a page change: both repaint #screen from the first
+// row, so both start at the top with the new heading focused rather than at a scroll position that
+// now belongs to different content.
+function codexScreenTop(){
+ window.scrollTo({top:0,behavior:'instant'});
+ focusScreenHeading();
+}
 function showCharacterCreation(){
  const creation=$('#characterCreation');
  const classes=Object.entries(PASSIVE_CLASSES).map(([key,{name,str,dex,int}])=>`<label class="classChoice"><input type="radio" name="classId" value="${key}" required>
@@ -617,11 +625,21 @@ document.addEventListener('click',event=>{
   case 'codex-path':codexNavigate(value);break;
   case 'codex-open':{
    // A row clicked from a search or a section overview moves onto the shelf that holds it and
-   // opens there, so the detail always sits under the path the entry was found on.
+   // opens there, so the entry always sits under the path it was found on. The entry replaces the
+   // shelf list now, so the view starts at the top of it and the keyboard lands on its heading.
    const leaf=button.dataset.codexLeaf||codexPath;
    if(leaf.includes('/')&&leaf!==codexPath){codexPath=leaf;codexShown=CODEX_PAGE;codexOpen=value;}
    else codexOpen=codexOpen===value?'':value;
-   break;
+   afterAction();
+   codexScreenTop();
+   return;
+  }
+  case 'codex-close':{
+   // Back to the shelf the entry came from, with the search words the player typed still in the box.
+   codexOpen='';
+   afterAction();
+   codexScreenTop();
+   return;
   }
   case 'codex-more':codexShown+=CODEX_PAGE;break;
     // Widening a search keeps the words the player typed; only the breadcrumb and a path chip
@@ -904,6 +922,9 @@ document.addEventListener('input',event=>{
   // Only the list below the search box and the buttons beside it are repainted, so the caret
   // survives a keystroke: the input node itself is never replaced.
   codexQuery=event.target.value;codexOpen='';codexShown=CODEX_PAGE;
+  // The keystroke replaces the rows, and a preview anchored to a row that is no longer there would
+  // keep showing an entry the new list does not contain.
+  hideCodexTooltip();
   const box=$('#codexBody');
   if(box)box.innerHTML=codexBody();
   const tools=$('#codexTools');
@@ -917,12 +938,45 @@ document.addEventListener('input',event=>{
  updateTreeQuery(treeScene,treeView.query.trim().toLowerCase(),(node,query)=>passiveNodeMatches(node,query,state.passiveTree));
 });
 document.addEventListener('keydown',event=>{
- if(event.key==='Escape'){hidePassiveTooltip();hideAtlasTooltip();}
+ if(event.key!=='Escape')return;
+ hidePassiveTooltip();hideAtlasTooltip();hideCodexTooltip();
+ // A preview alone just closes. An open entry is a page of its own, so Escape leaves it the way the
+ // Back button does, with the search words the player typed kept.
+ if(codexOpen&&view==='codex'){codexOpen='';window.scrollTo({top:0,behavior:'instant'});update();}
 });
 document.addEventListener('pointerdown',event=>{
  if(passiveTooltipAnchor&&!event.target.closest(passiveNodeSelector+', #passiveTooltip'))hidePassiveTooltip();
  if(atlasTooltipAnchor&&!event.target.closest(atlasNodeSelector+', #atlasTooltip'))hideAtlasTooltip();
+ if(codexTooltipAnchor&&!event.target.closest(codexRowSelector+', #codexTooltip'))hideCodexTooltip();
 });
+// A Codex row is not a disclosure any more - hovering previews the entry, clicking opens its page - so
+// the preview is wired on the document, where it survives the wholesale repaints #codexBody gets from a
+// keystroke or a page change. Touch is left out exactly as the two boards do it: a tap should open the
+// entry, not preview it first.
+const codexRowSelector='.codexRow';
+document.addEventListener('pointerover',event=>{
+ if(event.pointerType==='touch')return;
+ const row=event.target.closest(codexRowSelector);
+ if(row&&!row.contains(event.relatedTarget))showCodexTooltip(row);
+});
+document.addEventListener('pointerout',event=>{
+ if(event.pointerType==='touch')return;
+ const row=event.target.closest(codexRowSelector);
+ if(row&&row===codexTooltipAnchor&&!row.contains(event.relatedTarget)&&!row.matches(':focus-visible'))queueCodexTooltipDismiss();
+});
+document.addEventListener('focusin',event=>{
+ if(event.target.matches(codexRowSelector)&&event.target.matches(':focus-visible'))showCodexTooltip(event.target);
+});
+document.addEventListener('focusout',event=>{
+ if(event.target===codexTooltipAnchor)hideCodexTooltip();
+});
+// The preview is fixed to the viewport while the page scrolls under it, so scrolling drops it the way
+// the tree and Atlas viewports drop theirs.
+document.addEventListener('scroll',()=>{
+ if(codexTooltipAnchor&&!codexTooltipAnchor.matches(':focus-visible'))hideCodexTooltip();
+},{passive:true});
+// The preview box never takes the pointer (pointer-events:none), so there is nothing to hold open when
+// the pointer leaves it: it is dismissed by leaving the row.
 $('#passiveTooltip').addEventListener('pointerenter',()=>clearTimeout(passiveTooltipDismiss));
 $('#passiveTooltip').addEventListener('pointerleave',()=>{
  if(!passiveTooltipAnchor?.matches(':focus-visible'))queuePassiveTooltipDismiss();
@@ -934,6 +988,7 @@ $('#atlasTooltip').addEventListener('pointerleave',()=>{
 window.addEventListener('resize',()=>{
  hidePassiveTooltip();
  hideAtlasTooltip();
+ hideCodexTooltip();
  const viewport=$('#treeViewport');
  if(viewport)treeSchedulePaint(viewport);
  const atlasViewport=$('#atlasViewport');
